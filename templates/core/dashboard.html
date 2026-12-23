@@ -99,7 +99,12 @@
   <section class="card stack-sm">
     <div class="card-header-row">
       <h2>Low Stock</h2>
-      <a href="{% url 'inventory:list' %}?status=low" class="btn btn-secondary btn-sm">View all</a>
+      <div class="inline-actions">
+        <a href="{% url 'shopping:list' %}" class="btn btn-primary btn-sm">
+          Shopping List{% if summary.shopping_open %} ({{ summary.shopping_open }}){% endif %}
+        </a>
+        <a href="{% url 'inventory:list' %}?status=low" class="btn btn-secondary btn-sm">View all</a>
+      </div>
     </div>
     <ul class="activity-list">
       {% for prod in summary.low_stock_products %}

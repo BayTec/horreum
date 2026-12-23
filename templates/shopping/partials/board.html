@@ -1,0 +1,280 @@
+{% load inventory_tags %}
+<div id="shopping-board" class="stack-md">
+  {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  {% if toast %}
+    <div class="undo-toast" role="status" aria-live="polite">
+      <span>{{ toast }}</span>
+    </div>
+  {% endif %}
+
+  <!-- Quick Add Card -->
+  <section class="card stack-sm" x-data="{ mode: 'adhoc' }">
+    <div class="card-header-row">
+      <h2>Add Item</h2>
+      {% if products %}
+        <div class="segmented-control" role="tablist" aria-label="Add mode">
+          <button type="button" class="seg-btn" :class="{ active: mode === 'adhoc' }" @click="mode = 'adhoc'">Quick Item</button>
+          <button type="button" class="seg-btn" :class="{ active: mode === 'product' }" @click="mode = 'product'">From Catalog</button>
+        </div>
+      {% endif %}
+    </div>
+
+    <form
+      method="post"
+      action="{% url 'shopping:item_add' %}"
+      hx-post="{% url 'shopping:item_add' %}"
+      hx-target="#shopping-board"
+      hx-swap="outerHTML"
+      class="stack-sm"
+    >
+      {% csrf_token %}
+      <input type="hidden" name="mode" :value="mode">
+
+      <div class="stack-sm" x-show="mode === 'adhoc'">
+        <div class="form-row-2">
+          <div class="field">
+            <label for="shop-name">Item name</label>
+            <input id="shop-name" type="text" name="name" placeholder="e.g. Lemons, Dish Soap">
+          </div>
+          <div class="inline-form-row">
+            <div class="field field-short">
+              <label for="shop-qty-adhoc">Qty</label>
+              <input id="shop-qty-adhoc" type="number" name="quantity" value="1" min="0.01" step="any" inputmode="decimal">
+            </div>
+            <div class="field field-grow">
+              <label for="shop-unit">Unit <span class="muted">(optional)</span></label>
+              <input id="shop-unit" type="text" name="unit" list="shop-unit-options" placeholder="pcs, pack, L...">
+              <datalist id="shop-unit-options">
+                {% for u in unit_choices %}
+                  <option value="{{ u }}"></option>
+                {% endfor %}
+              </datalist>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {% if products %}
+        <div class="form-row-2" x-show="mode === 'product'" x-cloak>
+          <div class="field">
+            <label for="shop-product">Product</label>
+            <select id="shop-product" name="product">
+              <option value="">— Select a product —</option>
+              {% for prod in products %}
+                <option value="{{ prod.pk }}">{{ prod.name }} ({{ prod.unit }}){% if prod.category %} · {{ prod.category.name }}{% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="shop-qty-prod">Quantity</label>
+            <input id="shop-qty-prod" type="number" name="quantity" value="1" min="0.01" step="any" inputmode="decimal" :disabled="mode !== 'product'">
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="inline-form-row">
+        <div class="field field-grow">
+          <label for="shop-notes" class="sr-only">Note</label>
+          <input id="shop-notes" type="text" name="notes" placeholder="Optional note (e.g. organic, brand, store aisle)">
+        </div>
+        <button type="submit" class="btn btn-primary">+ Add</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- To Buy List -->
+  <section class="card stack-sm">
+    <div class="card-header-row">
+      <h2>To Buy <span class="muted">({{ unchecked_items|length }})</span></h2>
+    </div>
+
+    {% if unchecked_items %}
+      <ul class="shop-list">
+        {% for item in unchecked_items %}
+          <li class="shop-row">
+            <form
+              method="post"
+              action="{% url 'shopping:item_toggle' pk=item.pk %}"
+              hx-post="{% url 'shopping:item_toggle' pk=item.pk %}"
+              hx-target="#shopping-board"
+              hx-swap="outerHTML"
+            >
+              {% csrf_token %}
+              <button type="submit" class="shop-check-btn" aria-label="Check off {{ item.display_name }}"></button>
+            </form>
+
+            <div class="shop-item-main">
+              <div class="item-title-row">
+                {% if item.product %}
+                  <a href="{% url 'inventory:product_detail' pk=item.product.pk %}" class="shop-item-name lot-name-link">{{ item.display_name }}</a>
+                {% else %}
+                  <span class="shop-item-name">{{ item.display_name }}</span>
+                {% endif %}
+                {% if item.source == "low_stock" %}
+                  <span class="badge badge-warning">Low stock</span>
+                {% elif item.source == "expiring" %}
+                  <span class="badge badge-danger">Expiring</span>
+                {% endif %}
+              </div>
+              {% if item.notes %}
+                <span class="muted">{{ item.notes }}</span>
+              {% endif %}
+            </div>
+
+            <div class="shop-item-actions">
+              <div class="qty-stepper" aria-label="Quantity stepper">
+                <form
+                  method="post"
+                  action="{% url 'shopping:item_quantity' pk=item.pk %}"
+                  hx-post="{% url 'shopping:item_quantity' pk=item.pk %}"
+                  hx-target="#shopping-board"
+                  hx-swap="outerHTML"
+                >
+                  {% csrf_token %}
+                  <input type="hidden" name="delta" value="-1">
+                  <button type="submit" class="qty-stepper-btn" aria-label="Decrease quantity"{% if item.quantity <= 1 %} disabled{% endif %}>−</button>
+                </form>
+                <span class="qty-stepper-val">{{ item.quantity|fmt_qty }}{% if item.display_unit %} <span class="qty-unit">{{ item.display_unit }}</span>{% endif %}</span>
+                <form
+                  method="post"
+                  action="{% url 'shopping:item_quantity' pk=item.pk %}"
+                  hx-post="{% url 'shopping:item_quantity' pk=item.pk %}"
+                  hx-target="#shopping-board"
+                  hx-swap="outerHTML"
+                >
+                  {% csrf_token %}
+                  <input type="hidden" name="delta" value="1">
+                  <button type="submit" class="qty-stepper-btn" aria-label="Increase quantity">+</button>
+                </form>
+              </div>
+              <form
+                method="post"
+                action="{% url 'shopping:item_delete' pk=item.pk %}"
+                hx-post="{% url 'shopping:item_delete' pk=item.pk %}"
+                hx-target="#shopping-board"
+                hx-swap="outerHTML"
+              >
+                {% csrf_token %}
+                <button type="submit" class="icon-btn" aria-label="Remove {{ item.display_name }}">&times;</button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">Your list is empty. Add an item above{% if suggestions %} or pick from the suggestions below{% endif %}.</p>
+    {% endif %}
+  </section>
+
+  <!-- Checked Items / Put Away -->
+  {% if checked_items %}
+    <section class="card stack-sm">
+      <div class="card-header-row">
+        <h2>Checked <span class="muted">({{ checked_items|length }})</span></h2>
+        <div class="inline-actions">
+          <a href="{% url 'shopping:put_away' %}" class="btn btn-primary btn-sm">Put Away ({{ checked_items|length }})</a>
+          <form
+            method="post"
+            action="{% url 'shopping:clear_checked' %}"
+            hx-post="{% url 'shopping:clear_checked' %}"
+            hx-target="#shopping-board"
+            hx-swap="outerHTML"
+            hx-confirm="Remove all {{ checked_items|length }} checked item(s) without adding them to inventory?"
+          >
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger-ghost btn-sm">Clear Checked</button>
+          </form>
+        </div>
+      </div>
+
+      <ul class="shop-list">
+        {% for item in checked_items %}
+          <li class="shop-row shop-row-checked">
+            <form
+              method="post"
+              action="{% url 'shopping:item_toggle' pk=item.pk %}"
+              hx-post="{% url 'shopping:item_toggle' pk=item.pk %}"
+              hx-target="#shopping-board"
+              hx-swap="outerHTML"
+            >
+              {% csrf_token %}
+              <button type="submit" class="shop-check-btn checked" aria-label="Uncheck {{ item.display_name }}">✓</button>
+            </form>
+
+            <div class="shop-item-main">
+              <span class="shop-item-name">{{ item.display_name }}</span>
+              <span class="muted">{{ item.quantity|fmt_qty }}{% if item.display_unit %} {{ item.display_unit }}{% endif %}{% if item.notes %} · {{ item.notes }}{% endif %}</span>
+            </div>
+
+            <form
+              method="post"
+              action="{% url 'shopping:item_delete' pk=item.pk %}"
+              hx-post="{% url 'shopping:item_delete' pk=item.pk %}"
+              hx-target="#shopping-board"
+              hx-swap="outerHTML"
+            >
+              {% csrf_token %}
+              <button type="submit" class="icon-btn" aria-label="Remove {{ item.display_name }}">&times;</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <!-- Suggestions -->
+  {% if suggestions %}
+    <section class="card stack-sm">
+      <div class="card-header-row">
+        <div>
+          <h2>Suggestions <span class="muted">({{ suggestions|length }})</span></h2>
+          <p class="muted">Based on low-stock minimums and expiring batches not yet on your list.</p>
+        </div>
+        <form
+          method="post"
+          action="{% url 'shopping:suggestions_add_all' %}"
+          hx-post="{% url 'shopping:suggestions_add_all' %}"
+          hx-target="#shopping-board"
+          hx-swap="outerHTML"
+        >
+          {% csrf_token %}
+          <button type="submit" class="btn btn-secondary btn-sm">Add All</button>
+        </form>
+      </div>
+
+      <ul class="activity-list">
+        {% for s in suggestions %}
+          <li class="activity-row">
+            <div class="activity-main">
+              <div class="meta-row">
+                <a href="{% url 'inventory:product_detail' pk=s.product.pk %}" class="lot-name-link">{{ s.product.name }}</a>
+                {% if s.source == "low_stock" %}
+                  <span class="badge badge-warning">Low stock</span>
+                {% else %}
+                  <span class="badge badge-danger">Expiring</span>
+                {% endif %}
+                <span class="qty-pill">{{ s.suggested_quantity|fmt_qty }} <span class="qty-unit">{{ s.product.unit }}</span></span>
+              </div>
+              <span class="activity-meta">{{ s.reason }}</span>
+            </div>
+            <form
+              method="post"
+              action="{% url 'shopping:suggestion_add' product_id=s.product.pk %}"
+              hx-post="{% url 'shopping:suggestion_add' product_id=s.product.pk %}"
+              hx-target="#shopping-board"
+              hx-swap="outerHTML"
+            >
+              {% csrf_token %}
+              <input type="hidden" name="quantity" value="{{ s.suggested_quantity|fmt_qty }}">
+              <input type="hidden" name="source" value="{{ s.source }}">
+              <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+</div>

@@ -658,6 +658,8 @@ def get_dashboard_summary(expiring_days: int = EXPIRING_SOON_DAYS) -> dict:
         .select_related("product", "location", "from_location", "user")[:6]
     )
 
+    from shopping.models import ShoppingListItem
+
     return {
         "expired_lots": list(expired_qs[:6]),
         "expired_count": expired_count,
@@ -670,5 +672,6 @@ def get_dashboard_summary(expiring_days: int = EXPIRING_SOON_DAYS) -> dict:
         "total_items": StockLot.objects.count(),
         "total_products": Product.objects.count(),
         "locations": Location.objects.count(),
+        "shopping_open": ShoppingListItem.objects.filter(checked=False).count(),
         "recent_events": recent_events,
     }

@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% load inventory_tags %}
+{% block title %}Put Away Checked Items · Horreum{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'shopping:list' %}">Shopping List</a>
+  <span class="breadcrumb-sep" aria-hidden="true">/</span>
+  <span class="breadcrumb-current">Put Away</span>
+</nav>
+
+<div class="page-header page-header-wrap">
+  <div>
+    <h1>Put Away Checked Items</h1>
+    <p class="muted">Confirm where each purchased item goes in your inventory. Leave expiry blank if it doesn't need one.</p>
+  </div>
+</div>
+
+{% if error %}
+  <div class="alert alert-error" role="alert">{{ error }}</div>
+{% endif %}
+
+{% if rows %}
+  <form method="post" class="stack-md">
+    {% csrf_token %}
+
+    {% for row in rows %}
+      <section class="card put-away-card stack-sm" x-data="{ action: '{{ row.action }}' }">
+        <input type="hidden" name="item_ids" value="{{ row.item.pk }}">
+
+        <div class="put-away-header">
+          <div class="stack-xs">
+            <div class="meta-row">
+              <h2>{{ row.item.display_name }}</h2>
+              {% if row.item.product %}
+                <span class="badge badge-ok">Catalog</span>
+              {% else %}
+                <span class="badge badge-neutral">Ad-hoc (creates product if placed)</span>
+              {% endif %}
+            </div>
+            {% if row.item.notes %}
+              <p class="muted">{{ row.item.notes }}</p>
+            {% endif %}
+          </div>
+
+          <div class="field field-action">
+            <label for="action-{{ row.item.pk }}" class="sr-only">Action</label>
+            <select id="action-{{ row.item.pk }}" name="action_{{ row.item.pk }}" x-model="action">
+              <option value="place">Place in inventory</option>
+              <option value="discard">Clear without placing</option>
+              <option value="keep">Keep checked</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="stack-sm" x-show="action === 'place'" x-transition>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="qty-{{ row.item.pk }}">Quantity{% if row.item.product %} ({{ row.item.product.unit }}){% endif %}</label>
+              <input id="qty-{{ row.item.pk }}" type="number" name="quantity_{{ row.item.pk }}" value="{{ row.quantity }}" min="0.01" step="any" inputmode="decimal">
+            </div>
+            <div class="field">
+              <label for="loc-{{ row.item.pk }}">Location</label>
+              <select id="loc-{{ row.item.pk }}" name="location_{{ row.item.pk }}">
+                {% for value, label in location_choices %}
+                  <option value="{{ value }}"{% if row.location_id == value %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="exp-{{ row.item.pk }}">Expiry date <span class="muted">(optional)</span></label>
+              <input id="exp-{{ row.item.pk }}" type="date" name="expires_at_{{ row.item.pk }}" value="{{ row.expires_at }}">
+            </div>
+            {% if not row.item.product %}
+              <div class="field">
+                <label for="unit-{{ row.item.pk }}">Unit for new product</label>
+                <select id="unit-{{ row.item.pk }}" name="unit_{{ row.item.pk }}">
+                  {% for val, label in unit_choices %}
+                    <option value="{{ val }}"{% if row.unit == val %} selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            {% else %}
+              <div class="field">
+                <label for="notes-{{ row.item.pk }}">Batch note <span class="muted">(optional)</span></label>
+                <input id="notes-{{ row.item.pk }}" type="text" name="notes_{{ row.item.pk }}" value="{{ row.notes }}">
+              </div>
+            {% endif %}
+          </div>
+
+          {% if not row.item.product %}
+            <div class="field">
+              <label for="notes-{{ row.item.pk }}">Batch note <span class="muted">(optional)</span></label>
+              <input id="notes-{{ row.item.pk }}" type="text" name="notes_{{ row.item.pk }}" value="{{ row.notes }}">
+            </div>
+          {% endif %}
+        </div>
+      </section>
+    {% endfor %}
+
+    <div class="inline-actions">
+      <button type="submit" class="btn btn-primary">Confirm Put Away</button>
+      <a href="{% url 'shopping:list' %}" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+{% else %}
+  <section class="card empty-state stack-sm">
+    <h2>No checked items</h2>
+    <p class="muted">Check off items on your shopping list as you buy them, then come back here to put them away into inventory.</p>
+    <div>
+      <a href="{% url 'shopping:list' %}" class="btn btn-primary">Back to Shopping List</a>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

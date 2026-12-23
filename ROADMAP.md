@@ -27,7 +27,7 @@
 - Live HTMX search and filters (`Category`, `Location`, `Low Stock`, `Expiring`, `Expired`)
 - Dashboard cards populated with real expiring/low-stock/total/location counts
 
-### Milestone 4 — Shopping List, Tests & Open-Source Polish
+### Milestone 4 — Shopping List, Tests & Open-Source Polish (Done)
 - `ShoppingListItem` model (linked `Product` or ad-hoc text, `source`: manual / low_stock / expiring)
 - Live suggestion panel based on `min_quantity` and expiring/expired stock
 - Mobile check-off and "Put checked items away" flow directly into inventory
@@ -36,7 +36,7 @@
 ---
 
 ## Post-v1 Backlog (Unscheduled)
-- **Alternative products:** Link substitute brands/suppliers (e.g. alternate oat milk when the primary one is out of stock).
+- **Product variations (per stock batch):** Attach specific brands or variations to individual `StockLot` batches under a generic `Product` (e.g. generic product `Beer` with batches for `Krombacher Pils` or `Früh Kölsch`), so you can track overall stock for the base item while seeing exactly which variations are on hand.
 - **Price tracking:** Record purchase prices on products/lots and track price changes over time.
 - **Usage statistics:** Monthly consumption metrics (e.g. milk per month), item turnover rate, and price trend charts.
 - **Barcode scanning:** EAN/UPC scanning with OpenFoodFacts auto-fill.
@@ -45,3 +45,7 @@
 - **AI agent integrations:** Recipe and meal suggestions based on available and soon-to-expire stock.
 - **Top-level / hierarchical categories:** Group categories under top-level parent categories (e.g. `Tools` → `Hand Tools`, `Power Tools`), supporting parent/child category organization and filtering by either top-level or subcategory.
 - **Multilanguage support (i18n):** Internationalize UI strings and date/number formatting (Django i18n/l10n) with a selectable household or per-user language.
+- **Bottom overlay toasts:** Anchor toast notifications (such as Undo) as a floating overlay at the bottom of the viewport so they are easier to reach with a thumb on mobile and never cause the page layout to jump when appearing or disappearing.
+- **Purchase units & base unit conversion:** Define one base tracking unit per `Product` alongside optional purchase/pack units with conversion factors (e.g. base unit `bottle`, purchase unit `box` = `24` bottles), so adding 1 box automatically adds 24 bottles to stock.
+- **Quantity selector for "+ Shop" on product detail:** Allow choosing a quantity (multiple pieces at once, not just 1) when adding a product to the shopping list from its product detail page.
+- **Configurable display timezone:** Let the household (or individual users) select a timezone in Settings; keep stored timestamps unchanged (UTC) and convert all displayed dates/times in the UI to the selected timezone.

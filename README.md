@@ -1,10 +1,20 @@
 # Horreum
 
-Self-hosted, mobile-first home inventory manager built with **Django 6.1.4**, **Python 3.15**, **HTMX**, **Alpine.js**, and **SQLite** (PostgreSQL-ready).
+Self-hosted, mobile-first home inventory manager built with **Django 6.1.4**, **Python 3.15**, **HTMX 2**, **Alpine.js 3**, and **SQLite** (PostgreSQL-ready).
 
-Track what you have, where it sits down to the exact shelf spot (with printable QR codes), when it expires, and what belongs on your shopping list — all in a single Docker container.
+Track what you have, where it sits down to the exact shelf spot (with printable QR codes), when it expires, and what belongs on your shopping list — all in a single Docker container with zero Node.js build step.
 
-> **Status:** Milestone 1 complete (project scaffold, first-run setup, household auth, mobile PWA shell, and Docker Compose). See [ROADMAP.md](ROADMAP.md) for Milestones 2–4 and post-v1 ideas.
+## Features (v1)
+
+- **Zero-config Docker setup:** Single container with SQLite (WAL mode) and auto-generated persistent `SECRET_KEY` in `/data/.secret_key`.
+- **Shared household access:** First-run `/setup/` wizard creates the initial admin account, with household member management in **Settings**.
+- **Flexible location hierarchy:** Organize `Room / Area → Storage Unit → Shelf → Spot / Container`, bulk-generate shelf grids (e.g. `3 × 4`), and assign short uppercase QR codes.
+- **QR scanning & printable labels:** Direct `/q/<code>/` URLs for native phone cameras, built-in camera scanner (`html5-qrcode`), and print-ready SVG QR label sheets (`segno`).
+- **Inventory & stock lots:** Separate `Product` catalog and `StockLot` batches across multiple locations and expiry dates. `default_shelf_life_days` is completely optional.
+- **Instant mobile actions with Undo:** One-tap `−1` take, `+1` add, custom take, move (relocate, split, or merge), adjust, and reliable **Undo** directly on QR spot pages and product pages.
+- **Live dashboard & filtering:** Home screen highlights expired, expiring soon, low-stock items, and recent activity. Live HTMX search and filters on `/inventory/`.
+- **Smart shopping list:** Add ad-hoc items or catalog products, pull live suggestions from low-stock and expiring batches, check off items while shopping, and put purchased items straight back into inventory.
+- **Installable PWA:** Mobile-first light/dark UI with web app manifest and service worker.
 
 ## Quick Start (Docker Compose)
 
@@ -17,7 +27,19 @@ Track what you have, where it sits down to the exact shelf spot (with printable 
 
 All persistent data (SQLite database and auto-generated `.secret_key`) lives in the `horreum_data` volume mounted at `/data`.
 
-See [.env.example](.env.example) for optional configuration (`HORREUM_BASE_URL`, `CSRF_TRUSTED_ORIGINS`, `DATABASE_URL`, `TZ`, etc.).
+## Configuration
+
+Copy `.env.example` to `.env` if you want to customize defaults:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `HORREUM_BASE_URL` | *(empty — uses request host)* | Public base URL encoded into printed QR codes (e.g. `https://horreum.home`). |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1,testserver` | Comma-separated allowed hostnames (`*` when `DEBUG=true`). |
+| `CSRF_TRUSTED_ORIGINS` | *(empty)* | Comma-separated HTTPS origins for reverse-proxy deployments. |
+| `SECRET_KEY` | *(auto-generated in `/data/.secret_key`)* | Optional fixed Django secret key. |
+| `DATABASE_URL` | *(empty — SQLite in `/data/db.sqlite3`)* | Optional PostgreSQL connection URL via `dj-database-url`. |
+| `TZ` | `UTC` | Timezone for dates and expiry calculations. |
+| `DEBUG` | `false` | Set `true` only for local development. |
 
 ## HTTPS Note for PWA & Camera QR Scanning
 
@@ -26,6 +48,18 @@ Modern mobile browsers require **HTTPS** (except on `localhost`) to:
 - Grant camera permission for the in-app QR scanner
 
 For home networks, run Horreum behind a reverse proxy with TLS (such as Caddy, Traefik, Nginx Proxy Manager, or Tailscale Serve) and set `HORREUM_BASE_URL` and `CSRF_TRUSTED_ORIGINS` to your `https://` origin.
+
+## Architecture
+
+- **Backend:** Django `6.1.4` on Python `>=3.15` (`gunicorn` + `whitenoise`)
+- **Frontend:** Django Templates + vendored HTMX `2.0.4`, Alpine.js `3.14.9`, and `html5-qrcode` `2.3.8` in `static/vendor/` + custom CSS (`static/css/horreum.css`)
+- **Apps:**
+  - `core` — First-run setup, auth, household members, dashboard, PWA manifest/service worker, `/health/`
+  - `locations` — Location hierarchy, bulk grid creator, `/q/<code>/`, QR scanner, SVG label sheets
+  - `inventory` — `Category`, `Product`, `StockLot`, `StockEvent` with domain logic isolated in `inventory/services.py`
+  - `shopping` — `ShoppingListItem`, low-stock/expiring suggestions, put-away flow in `shopping/services.py`
+
+Domain logic is intentionally isolated in per-app `services.py` modules so future REST API (e.g. Django Ninja) and AI agent integrations can reuse it directly.
 
 ## Local Development
 
@@ -36,8 +70,17 @@ python3 -m venv .venv
 DEBUG=true .venv/bin/python manage.py runserver
 ```
 
-Run tests and system checks:
+Run checks and tests:
 ```bash
 .venv/bin/python manage.py check
-.venv/bin/python manage.py test
+.venv/bin/python manage.py makemigrations --check --dry-run
+.venv/bin/python manage.py test -v 2
 ```
+
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for completed v1 milestones and planned post-v1 ideas (alternative products, price tracking, usage statistics, barcode scanning, notifications, REST API, and AI recipe suggestions).
+
+## License
+
+Horreum is open-source software licensed under the [MIT License](LICENSE).
