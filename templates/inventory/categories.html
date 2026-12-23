@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Categories · Horreum{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'inventory:list' %}">Inventory</a>
+  <span class="breadcrumb-sep" aria-hidden="true">/</span>
+  <span class="breadcrumb-current">Categories</span>
+</nav>
+
+<div class="page-header page-header-wrap">
+  <div>
+    <h1>Categories</h1>
+    <p class="muted">Group products for faster filtering across your inventory.</p>
+  </div>
+  <a href="{% url 'inventory:list' %}" class="btn btn-secondary btn-sm">Back to Inventory</a>
+</div>
+
+{% include "inventory/partials/category_list.html" %}
+{% endblock %}

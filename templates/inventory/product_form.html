@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}{% if is_edit %}Edit {{ product.name }}{% else %}New Product{% endif %} · Horreum{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{% if is_edit %}Edit {{ product.name }}{% else %}New Product{% endif %}</h1>
+    <p class="muted">{% if is_edit %}Update product details, minimum stock target, or optional shelf-life hint.{% else %}Add an item to your catalog. You can optionally place opening stock right away.{% endif %}</p>
+  </div>
+</div>
+
+<section class="card">
+  <form method="post" class="stack-md" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="field">
+      <label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+      {{ form.name }}
+      {% if form.name.errors %}<ul class="field-errors">{% for e in form.name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <div class="form-row-2">
+      <div class="field">
+        <label for="{{ form.category.id_for_label }}">{{ form.category.label }} <span class="muted">(optional)</span></label>
+        {{ form.category }}
+        {% if form.category.errors %}<ul class="field-errors">{% for e in form.category.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="field">
+        <label for="{{ form.unit.id_for_label }}">{{ form.unit.label }}</label>
+        {{ form.unit }}
+        {% if form.unit.errors %}<ul class="field-errors">{% for e in form.unit.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div class="field">
+        <label for="{{ form.min_quantity.id_for_label }}">Minimum stock</label>
+        {{ form.min_quantity }}
+        {% if form.min_quantity.help_text %}<span class="field-help">{{ form.min_quantity.help_text }}</span>{% endif %}
+        {% if form.min_quantity.errors %}<ul class="field-errors">{% for e in form.min_quantity.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="field">
+        <label for="{{ form.default_location.id_for_label }}">Default location <span class="muted">(optional)</span></label>
+        {{ form.default_location }}
+        {% if form.default_location.errors %}<ul class="field-errors">{% for e in form.default_location.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div class="field">
+        <label for="{{ form.default_shelf_life_days.id_for_label }}">Default shelf life (days) <span class="muted">(optional)</span></label>
+        {{ form.default_shelf_life_days }}
+        {% if form.default_shelf_life_days.help_text %}<span class="field-help">{{ form.default_shelf_life_days.help_text }}</span>{% endif %}
+        {% if form.default_shelf_life_days.errors %}<ul class="field-errors">{% for e in form.default_shelf_life_days.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="field">
+        <label for="{{ form.barcode.id_for_label }}">Barcode <span class="muted">(optional)</span></label>
+        {{ form.barcode }}
+        {% if form.barcode.errors %}<ul class="field-errors">{% for e in form.barcode.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }} <span class="muted">(optional)</span></label>
+      {{ form.notes }}
+      {% if form.notes.errors %}<ul class="field-errors">{% for e in form.notes.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    {% if not is_edit %}
+      <div class="divider"></div>
+      <div class="stack-sm">
+        <div>
+          <h2>Opening Stock <span class="muted">(optional)</span></h2>
+          <p class="muted">Leave quantity blank if you just want to create the product catalog entry.</p>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="{{ form.initial_quantity.id_for_label }}">{{ form.initial_quantity.label }}</label>
+            {{ form.initial_quantity }}
+            {% if form.initial_quantity.errors %}<ul class="field-errors">{% for e in form.initial_quantity.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+          <div class="field">
+            <label for="{{ form.initial_location.id_for_label }}">{{ form.initial_location.label }}</label>
+            {{ form.initial_location }}
+            {% if form.initial_location.errors %}<ul class="field-errors">{% for e in form.initial_location.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="{{ form.initial_expires_at.id_for_label }}">{{ form.initial_expires_at.label }} <span class="muted">(optional)</span></label>
+            {{ form.initial_expires_at }}
+            {% if form.initial_expires_at.errors %}<ul class="field-errors">{% for e in form.initial_expires_at.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+          <div class="field">
+            <label for="{{ form.initial_notes.id_for_label }}">{{ form.initial_notes.label }} <span class="muted">(optional)</span></label>
+            {{ form.initial_notes }}
+            {% if form.initial_notes.errors %}<ul class="field-errors">{% for e in form.initial_notes.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="inline-actions">
+      <button type="submit" class="btn btn-primary">{% if is_edit %}Save Changes{% else %}Create Product{% endif %}</button>
+      <a href="{{ cancel_url }}" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

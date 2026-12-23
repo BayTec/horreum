@@ -13,7 +13,7 @@ from django.templatetags.static import static
 from django.views.decorators.http import require_GET, require_POST
 
 from horreum import __version__
-from locations.models import Location
+from inventory.services import get_dashboard_summary
 
 from .forms import HouseholdUserCreateForm, LoginForm, SetupForm
 
@@ -67,12 +67,7 @@ class HorreumLogoutView(LogoutView):
 
 @login_required
 def dashboard_view(request):
-    summary = {
-        "expiring_soon": 0,
-        "low_stock": 0,
-        "total_items": 0,
-        "locations": Location.objects.count(),
-    }
+    summary = get_dashboard_summary()
     return render(
         request,
         "core/dashboard.html",

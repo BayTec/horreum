@@ -1,0 +1,506 @@
+from datetime import timedelta
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from locations.models import Location
+
+from .models import Category, Product, StockEvent, StockLot
+from .services import (
+    adjust_lot,
+    filter_products,
+    format_quantity,
+    get_dashboard_summary,
+    get_spot_stock,
+    move_lot,
+    place_stock,
+    take_stock,
+    undo_event,
+)
+
+User = get_user_model()
+
+
+class InventoryServiceTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="member", password="Member!Password#1")
+        self.pantry = Location.objects.create(name="Pantry", kind=Location.Kind.ROOM, code="PANTRY")
+        self.shelf = Location.objects.create(
+            name="Shelf A", parent=self.pantry, kind=Location.Kind.SHELF, code="SHF-A"
+        )
+        self.spot1 = Location.objects.create(
+            name="Spot 1", parent=self.shelf, kind=Location.Kind.SPOT, code="SP-1"
+        )
+        self.spot2 = Location.objects.create(
+            name="Spot 2", parent=self.shelf, kind=Location.Kind.SPOT, code="SP-2"
+        )
+        self.cat_dairy = Category.objects.create(name="Dairy", sort_order=1)
+        self.cat_paper = Category.objects.create(name="Household", sort_order=2)
+        self.milk = Product.objects.create(
+            name="Oat Milk",
+            category=self.cat_dairy,
+            unit=Product.Unit.L,
+            min_quantity=Decimal("2"),
+            default_location=self.spot1,
+            default_shelf_life_days=14,
+        )
+        # Non-perishable product with strictly optional default_shelf_life_days=None
+        self.tp = Product.objects.create(
+            name="Toilet Paper",
+            category=self.cat_paper,
+            unit=Product.Unit.ROLL,
+            min_quantity=Decimal("4"),
+            default_shelf_life_days=None,
+        )
+
+    def test_format_quantity(self):
+        self.assertEqual(format_quantity(Decimal("3.00")), "3")
+        self.assertEqual(format_quantity(Decimal("1.50")), "1.5")
+        self.assertEqual(format_quantity(Decimal("0.00")), "0")
+        self.assertEqual(format_quantity(Decimal("2.25")), "2.25")
+
+    def test_place_stock_merges_matching_lots_and_rejects_non_positive(self):
+        today = timezone.localdate()
+        exp = today + timedelta(days=10)
+        lot1, ev1 = place_stock(
+            product=self.milk, quantity=Decimal("2"), location=self.spot1, expires_at=exp, user=self.user
+        )
+        lot2, ev2 = place_stock(
+            product=self.milk, quantity=Decimal("1.5"), location=self.spot1, expires_at=exp, user=self.user
+        )
+        self.assertEqual(lot1.pk, lot2.pk)
+        self.assertEqual(lot2.quantity, Decimal("3.50"))
+        self.assertEqual(StockLot.objects.count(), 1)
+        self.assertTrue(ev1.undo_payload["created"])
+        self.assertFalse(ev2.undo_payload["created"])
+
+        # Different expiry creates a separate lot
+        lot3, _ = place_stock(
+            product=self.milk,
+            quantity=Decimal("1"),
+            location=self.spot1,
+            expires_at=today + timedelta(days=20),
+            user=self.user,
+        )
+        self.assertNotEqual(lot1.pk, lot3.pk)
+        self.assertEqual(StockLot.objects.count(), 2)
+
+        with self.assertRaises(ValueError):
+            place_stock(product=self.milk, quantity=Decimal("0"), location=self.spot1)
+
+    def test_take_stock_decrement_and_fractional_depletion(self):
+        lot, _ = place_stock(
+            product=self.milk, quantity=Decimal("1.5"), location=self.spot1, user=self.user
+        )
+        remaining, ev1 = take_stock(lot=lot, quantity=Decimal("1"), user=self.user)
+        self.assertIsNotNone(remaining)
+        self.assertEqual(remaining.quantity, Decimal("0.50"))
+        self.assertEqual(ev1.delta, Decimal("-1.00"))
+
+        # Taking 1 from remaining 0.5 depletes and deletes cleanly
+        remaining2, ev2 = take_stock(lot=remaining, quantity=Decimal("1"), user=self.user)
+        self.assertIsNone(remaining2)
+        self.assertEqual(ev2.delta, Decimal("-0.50"))
+        self.assertEqual(StockLot.objects.count(), 0)
+
+        # Undo restores deleted lot with 0.50
+        undo_event(event=ev2, user=self.user)
+        restored = StockLot.objects.get()
+        self.assertEqual(restored.quantity, Decimal("0.50"))
+        self.assertEqual(restored.location, self.spot1)
+
+    def test_move_lot_relocate_merge_and_partial_split(self):
+        exp = timezone.localdate() + timedelta(days=5)
+        lot_a, _ = place_stock(
+            product=self.milk, quantity=Decimal("3"), location=self.spot1, expires_at=exp, user=self.user
+        )
+
+        # Cannot move to the same location
+        with self.assertRaises(ValueError):
+            move_lot(lot=lot_a, target_location=self.spot1, user=self.user)
+
+        # Full relocate
+        moved, ev_reloc = move_lot(lot=lot_a, target_location=self.spot2, user=self.user)
+        self.assertEqual(moved.pk, lot_a.pk)
+        self.assertEqual(moved.location, self.spot2)
+        self.assertEqual(ev_reloc.from_location, self.spot1)
+        self.assertEqual(ev_reloc.location, self.spot2)
+
+        # Undo relocate
+        undo_event(event=ev_reloc, user=self.user)
+        lot_a.refresh_from_db()
+        self.assertEqual(lot_a.location, self.spot1)
+
+        # Partial split move to spot2
+        split_lot, ev_split = move_lot(
+            lot=lot_a, target_location=self.spot2, quantity=Decimal("1"), user=self.user
+        )
+        lot_a.refresh_from_db()
+        self.assertEqual(lot_a.quantity, Decimal("2.00"))
+        self.assertEqual(split_lot.quantity, Decimal("1.00"))
+        self.assertEqual(split_lot.location, self.spot2)
+
+        # Undo partial split merges back
+        undo_event(event=ev_split, user=self.user)
+        self.assertEqual(StockLot.objects.count(), 1)
+        lot_a.refresh_from_db()
+        self.assertEqual(lot_a.quantity, Decimal("3.00"))
+        self.assertEqual(lot_a.location, self.spot1)
+
+        # Full merge into existing matching lot at spot2
+        place_stock(
+            product=self.milk, quantity=Decimal("2"), location=self.spot2, expires_at=exp, user=self.user
+        )
+        merged, ev_merge = move_lot(lot=lot_a, target_location=self.spot2, user=self.user)
+        self.assertEqual(StockLot.objects.count(), 1)
+        self.assertEqual(merged.quantity, Decimal("5.00"))
+
+        # Undo merge restores both lots
+        undo_event(event=ev_merge, user=self.user)
+        self.assertEqual(StockLot.objects.count(), 2)
+        self.assertEqual(StockLot.objects.get(location=self.spot1).quantity, Decimal("3.00"))
+        self.assertEqual(StockLot.objects.get(location=self.spot2).quantity, Decimal("2.00"))
+
+    def test_adjust_and_undo_all_including_deleted_location(self):
+        exp_old = timezone.localdate() + timedelta(days=3)
+        exp_new = timezone.localdate() + timedelta(days=12)
+        lot, ev_add = place_stock(
+            product=self.tp, quantity=Decimal("6"), location=self.spot1, expires_at=exp_old, notes="A", user=self.user
+        )
+
+        # Adjust quantity/expiry/notes
+        updated, ev_adj = adjust_lot(
+            lot=lot, new_quantity=Decimal("8"), expires_at=exp_new, notes="B", user=self.user
+        )
+        self.assertEqual(updated.quantity, Decimal("8.00"))
+        self.assertEqual(updated.expires_at, exp_new)
+        self.assertEqual(updated.notes, "B")
+
+        # Undo adjust restores everything
+        undo_event(event=ev_adj, user=self.user)
+        updated.refresh_from_db()
+        self.assertEqual(updated.quantity, Decimal("6.00"))
+        self.assertEqual(updated.expires_at, exp_old)
+        self.assertEqual(updated.notes, "A")
+
+        # Adjust to 0 deletes lot
+        removed, ev_zero = adjust_lot(lot=updated, new_quantity=Decimal("0"), user=self.user)
+        self.assertIsNone(removed)
+        self.assertEqual(StockLot.objects.count(), 0)
+
+        # Deleting the location before undo must still restore the lot with location=None
+        self.spot1.delete()
+        undo_event(event=ev_zero, user=self.user)
+        restored = StockLot.objects.get()
+        self.assertEqual(restored.quantity, Decimal("6.00"))
+        self.assertIsNone(restored.location)
+
+        # Double-undo rejected
+        with self.assertRaises(ValueError):
+            undo_event(event=ev_zero, user=self.user)
+
+        # Undo ADD event
+        undo_event(event=ev_add, user=self.user)
+        ev_add.refresh_from_db()
+        self.assertTrue(ev_add.is_undone)
+
+    def test_filter_products_preserves_exact_total_quantity(self):
+        today = timezone.localdate()
+        # Two lots of milk: 2 in spot1 (expiring soon), 3 in spot2 (expired) => total MUST be 5
+        place_stock(product=self.milk, quantity=Decimal("2"), location=self.spot1, expires_at=today + timedelta(days=3))
+        place_stock(product=self.milk, quantity=Decimal("3"), location=self.spot2, expires_at=today - timedelta(days=1))
+        # Toilet paper: 1 roll (below min 4, no expiry)
+        place_stock(product=self.tp, quantity=Decimal("1"), location=self.spot1, expires_at=None)
+
+        # Location filter at parent Pantry must include both spots and keep milk total == 5
+        by_pantry = list(filter_products(location_id=self.pantry.pk))
+        milk_row = next(p for p in by_pantry if p.pk == self.milk.pk)
+        self.assertEqual(milk_row.total_quantity, Decimal("5.00"))
+        self.assertEqual(milk_row.lot_count, 2)
+
+        # Location filter at spot1 must STILL report total_quantity == 5 (Exists, not join filter)
+        by_spot1 = list(filter_products(location_id=self.spot1.pk))
+        milk_spot1 = next(p for p in by_spot1 if p.pk == self.milk.pk)
+        self.assertEqual(milk_spot1.total_quantity, Decimal("5.00"))
+
+        # Status filters
+        self.assertEqual(list(filter_products(status="low")), [self.tp])
+        self.assertEqual(list(filter_products(status="expiring")), [self.milk])
+        self.assertEqual(list(filter_products(status="expired")), [self.milk])
+        self.assertEqual(filter_products(status="expiring").first().total_quantity, Decimal("5.00"))
+        self.assertEqual(list(filter_products(status="out")), [])
+
+        # Category and search
+        self.assertEqual(list(filter_products(category_id=self.cat_paper.pk)), [self.tp])
+        self.assertEqual(list(filter_products(search="oat")), [self.milk])
+
+        # Dashboard summary
+        summary = get_dashboard_summary()
+        self.assertEqual(summary["expired_count"], 1)
+        self.assertEqual(summary["expiring_soon_count"], 1)
+        self.assertEqual(summary["expiring_soon"], 2)
+        self.assertEqual(summary["low_stock"], 1)
+        self.assertEqual(summary["total_items"], 3)
+        self.assertEqual(summary["total_products"], 2)
+        self.assertEqual(summary["locations"], 4)
+
+        # Spot stock child counts at shelf level
+        shelf_stock = get_spot_stock(self.shelf)
+        self.assertEqual(shelf_stock["child_lot_counts"][self.spot1.pk], 2)
+        self.assertEqual(shelf_stock["child_lot_counts"][self.spot2.pk], 1)
+
+
+class InventoryViewTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_superuser(
+            username="owner",
+            email="owner@example.com",
+            password="Owner!Password#1",
+        )
+        self.room = Location.objects.create(name="Pantry", kind=Location.Kind.ROOM, code="PANTRY")
+        self.spot1 = Location.objects.create(
+            name="Spot 1", parent=self.room, kind=Location.Kind.SPOT, code="SP1"
+        )
+        self.spot2 = Location.objects.create(
+            name="Spot 2", parent=self.room, kind=Location.Kind.SPOT, code="SP2"
+        )
+        self.cat = Category.objects.create(name="Pantry Goods")
+        self.pasta = Product.objects.create(
+            name="Pasta",
+            category=self.cat,
+            unit=Product.Unit.PACK,
+            min_quantity=Decimal("2"),
+            default_location=self.spot1,
+        )
+
+    def test_inventory_routes_require_login(self):
+        urls = [
+            reverse("inventory:list"),
+            reverse("inventory:product_create"),
+            reverse("inventory:product_detail", args=[self.pasta.pk]),
+            reverse("inventory:product_edit", args=[self.pasta.pk]),
+            reverse("inventory:category_list"),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                res = self.client.get(url)
+                self.assertRedirects(res, f"{reverse('core:login')}?next={url}")
+
+    def test_product_crud_with_opening_stock(self):
+        self.client.force_login(self.user)
+        create_res = self.client.post(
+            reverse("inventory:product_create"),
+            {
+                "name": "Rice",
+                "category": self.cat.pk,
+                "unit": Product.Unit.KG,
+                "min_quantity": "1",
+                "default_location": self.spot1.pk,
+                "default_shelf_life_days": "",  # explicitly optional
+                "barcode": "",
+                "notes": "Basmati",
+                "initial_quantity": "2",
+                "initial_location": self.spot1.pk,
+                "initial_expires_at": "",
+                "initial_notes": "Bag A",
+            },
+        )
+        rice = Product.objects.get(name="Rice")
+        self.assertIsNone(rice.default_shelf_life_days)
+        self.assertRedirects(create_res, reverse("inventory:product_detail", args=[rice.pk]))
+        self.assertEqual(rice.lots.count(), 1)
+        self.assertEqual(rice.lots.first().quantity, Decimal("2.00"))
+
+        edit_res = self.client.post(
+            reverse("inventory:product_edit", args=[rice.pk]),
+            {
+                "name": "Jasmine Rice",
+                "category": self.cat.pk,
+                "unit": Product.Unit.KG,
+                "min_quantity": "2",
+                "default_location": self.spot2.pk,
+                "default_shelf_life_days": "365",
+                "barcode": "12345",
+                "notes": "",
+            },
+        )
+        self.assertRedirects(edit_res, reverse("inventory:product_detail", args=[rice.pk]))
+        rice.refresh_from_db()
+        self.assertEqual(rice.name, "Jasmine Rice")
+        self.assertEqual(rice.default_shelf_life_days, 365)
+
+        del_res = self.client.post(reverse("inventory:product_delete", args=[rice.pk]))
+        self.assertRedirects(del_res, reverse("inventory:list"))
+        self.assertFalse(Product.objects.filter(pk=rice.pk).exists())
+
+    def test_category_crud_htmx_and_redirect(self):
+        self.client.force_login(self.user)
+        add_res = self.client.post(
+            reverse("inventory:category_create"),
+            {"name": "Snacks", "sort_order": 5},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(add_res.status_code, 200)
+        self.assertContains(add_res, "Snacks")
+        snacks = Category.objects.get(name="Snacks")
+
+        edit_res = self.client.post(
+            reverse("inventory:category_edit", args=[snacks.pk]),
+            {"name": "Healthy Snacks", "sort_order": 3},
+        )
+        self.assertRedirects(edit_res, reverse("inventory:category_list"))
+        snacks.refresh_from_db()
+        self.assertEqual(snacks.name, "Healthy Snacks")
+
+        del_res = self.client.post(
+            reverse("inventory:category_delete", args=[snacks.pk]),
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(del_res.status_code, 200)
+        self.assertNotContains(del_res, "Healthy Snacks")
+
+    def test_inventory_list_htmx_filter(self):
+        self.client.force_login(self.user)
+        place_stock(product=self.pasta, quantity=Decimal("1"), location=self.spot1)
+
+        res = self.client.get(
+            reverse("inventory:list"),
+            {"status": "low", "q": "pas"},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertTemplateUsed(res, "inventory/partials/product_list.html")
+        self.assertContains(res, "Pasta")
+        self.assertContains(res, "Low stock")
+
+    def test_spot_detail_place_take_move_adjust_undo_htmx(self):
+        self.client.force_login(self.user)
+
+        # Place existing product via HTMX on spot page
+        place_res = self.client.post(
+            reverse("inventory:stock_place"),
+            {
+                "context": "spot",
+                "location_code": self.spot1.code,
+                "location": self.spot1.pk,
+                "mode": "existing",
+                "product": self.pasta.pk,
+                "quantity": "3",
+                "expires_at": "",
+                "notes": "",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(place_res.status_code, 200)
+        self.assertTemplateUsed(place_res, "inventory/partials/spot_stock_panel.html")
+        self.assertContains(place_res, "Pasta")
+        self.assertContains(place_res, "Undo")
+
+        lot = StockLot.objects.get(product=self.pasta, location=self.spot1)
+        self.assertEqual(lot.quantity, Decimal("3.00"))
+
+        # Quick-create a NEW product directly from spot page
+        new_prod_res = self.client.post(
+            reverse("inventory:stock_place"),
+            {
+                "context": "spot",
+                "location_code": self.spot1.code,
+                "location": self.spot1.pk,
+                "mode": "new",
+                "new_product_name": "Olive Oil",
+                "new_product_unit": Product.Unit.BOTTLE,
+                "new_product_category": self.cat.pk,
+                "new_product_min_quantity": "1",
+                "quantity": "2",
+                "expires_at": "",
+                "notes": "",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(new_prod_res.status_code, 200)
+        self.assertContains(new_prod_res, "Olive Oil")
+        self.assertTrue(Product.objects.filter(name="Olive Oil").exists())
+
+        # Take 1 via HTMX
+        take_res = self.client.post(
+            reverse("inventory:lot_take", args=[lot.pk]),
+            {"context": "spot", "location_code": self.spot1.code, "quantity": "1"},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(take_res.status_code, 200)
+        lot.refresh_from_db()
+        self.assertEqual(lot.quantity, Decimal("2.00"))
+        self.assertContains(take_res, "Undo")
+
+        # Undo that take event
+        take_event = StockEvent.objects.filter(action=StockEvent.Action.TAKE).latest("id")
+        undo_res = self.client.post(
+            reverse("inventory:event_undo", args=[take_event.pk]),
+            {"context": "spot", "location_code": self.spot1.code},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(undo_res.status_code, 200)
+        lot.refresh_from_db()
+        self.assertEqual(lot.quantity, Decimal("3.00"))
+
+        # Adjust lot quantity via HTMX
+        adj_res = self.client.post(
+            reverse("inventory:lot_adjust", args=[lot.pk]),
+            {
+                "context": "spot",
+                "location_code": self.spot1.code,
+                "quantity": "5",
+                "expires_at": "",
+                "notes": "Counted",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(adj_res.status_code, 200)
+        lot.refresh_from_db()
+        self.assertEqual(lot.quantity, Decimal("5.00"))
+        self.assertEqual(lot.notes, "Counted")
+
+        # Move lot to spot2 via HTMX
+        move_res = self.client.post(
+            reverse("inventory:lot_move", args=[lot.pk]),
+            {
+                "context": "spot",
+                "location_code": self.spot1.code,
+                "target_location": self.spot2.pk,
+                "quantity": "",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(move_res.status_code, 200)
+        lot.refresh_from_db()
+        self.assertEqual(lot.location, self.spot2)
+
+        # Spot detail GET renders child lot counts on parent room
+        room_res = self.client.get(reverse("qr_spot", args=[self.room.code]))
+        self.assertEqual(room_res.status_code, 200)
+        self.assertContains(room_res, "Olive Oil")
+        self.assertContains(room_res, "Pasta")
+
+    def test_dashboard_shows_live_inventory_cards(self):
+        self.client.force_login(self.user)
+        today = timezone.localdate()
+        place_stock(
+            product=self.pasta,
+            quantity=Decimal("1"),
+            location=self.spot1,
+            expires_at=today + timedelta(days=2),
+            user=self.user,
+        )
+        dash = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(dash.status_code, 200)
+        self.assertEqual(dash.context["summary"]["expiring_soon"], 1)
+        self.assertEqual(dash.context["summary"]["low_stock"], 1)
+        self.assertEqual(dash.context["summary"]["total_items"], 1)
+        self.assertEqual(dash.context["summary"]["locations"], 3)
+        self.assertContains(dash, "Expiring &amp; Expired")
+        self.assertContains(dash, "Low Stock")
+        self.assertContains(dash, "Recent Activity")
+        self.assertContains(dash, "Pasta")

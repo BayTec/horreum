@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load inventory_tags %}
 {% block title %}{{ location.name }} [{{ location.code }}] · Horreum{% endblock %}
 
 {% block content %}
@@ -36,14 +37,8 @@
   </div>
 </div>
 
-<!-- Items in Spot (Milestone 3 placeholder) -->
-<section class="card stack-sm">
-  <div class="card-header-row">
-    <h2>Items in this spot</h2>
-    <span class="badge badge-warning">Milestone 3</span>
-  </div>
-  <p class="muted">One-tap Take (-1), Place item, and Move stock lot workflows will live right here in Milestone 3.</p>
-</section>
+<!-- Items in Spot -->
+{% include "inventory/partials/spot_stock_panel.html" %}
 
 <!-- Child Locations / Shelf Grid -->
 {% if children %}
@@ -68,9 +63,14 @@
                 <a href="{% url 'qr_spot' code=child.code %}" class="spot-tile">
                   <span class="spot-tile-name">{{ child.name }}</span>
                   <span class="code-pill">{{ child.code }}</span>
-                  {% if child.column %}
-                    <span class="spot-tile-pos">Col {{ child.column }}</span>
-                  {% endif %}
+                  <span class="spot-tile-pos">
+                    {% if child.column %}Col {{ child.column }}{% endif %}
+                    {% with count=child_lot_counts|get_item:child.pk %}
+                      {% if count %}
+                        {% if child.column %} · {% endif %}{{ count }} lot{{ count|pluralize }}
+                      {% endif %}
+                    {% endwith %}
+                  </span>
                 </a>
               {% endfor %}
             </div>
@@ -90,6 +90,11 @@
               {% if child.position_label %}
                 <span class="muted tree-pos">{{ child.position_label }}</span>
               {% endif %}
+              {% with count=child_lot_counts|get_item:child.pk %}
+                {% if count %}
+                  <span class="badge badge-ok">{{ count }} lot{{ count|pluralize }}</span>
+                {% endif %}
+              {% endwith %}
             </span>
           </a>
         </li>

@@ -95,18 +95,23 @@ def spot_detail(request, code: str):
     qr_url = get_qr_url(location, request=request)
     qr_svg = render_qr_svg(qr_url, border=2)
 
+    from inventory.views import get_spot_panel_context
+
+    context = {
+        "active_nav": "locations",
+        "location": location,
+        "breadcrumb": location.breadcrumb(),
+        "children": children,
+        "grid_rows": grid_rows,
+        "qr_url": qr_url,
+        "qr_svg": qr_svg,
+    }
+    context.update(get_spot_panel_context(location))
+
     return render(
         request,
         "locations/spot_detail.html",
-        {
-            "active_nav": "locations",
-            "location": location,
-            "breadcrumb": location.breadcrumb(),
-            "children": children,
-            "grid_rows": grid_rows,
-            "qr_url": qr_url,
-            "qr_svg": qr_svg,
-        },
+        context,
     )
 
 

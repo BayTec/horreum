@@ -1,0 +1,62 @@
+<div id="category-list-container" class="stack-md">
+  {% if cat_error %}
+    <div class="alert alert-error" role="alert">{{ cat_error }}</div>
+  {% endif %}
+
+  <section class="card stack-sm">
+    <h2>Add Category</h2>
+    <form
+      method="post"
+      action="{% url 'inventory:category_create' %}"
+      hx-post="{% url 'inventory:category_create' %}"
+      hx-target="#category-list-container"
+      hx-swap="outerHTML"
+      class="inline-form-row"
+    >
+      {% csrf_token %}
+      <div class="field field-grow">
+        <label for="{{ form.name.id_for_label }}">Name</label>
+        {{ form.name }}
+      </div>
+      <div class="field field-short">
+        <label for="{{ form.sort_order.id_for_label }}">Order</label>
+        {{ form.sort_order }}
+      </div>
+      <button type="submit" class="btn btn-primary">Add</button>
+    </form>
+  </section>
+
+  <section class="card">
+    {% if categories %}
+      <ul class="member-list">
+        {% for cat in categories %}
+          <li class="member-row">
+            <div class="member-meta">
+              <span class="member-name">{{ cat.name }}</span>
+              <span class="badge badge-neutral">{{ cat.product_count }} product{{ cat.product_count|pluralize }}</span>
+              {% if cat.sort_order %}
+                <span class="muted">Order {{ cat.sort_order }}</span>
+              {% endif %}
+            </div>
+            <div class="inline-actions">
+              <a href="{% url 'inventory:category_edit' pk=cat.pk %}" class="btn btn-secondary btn-sm">Edit</a>
+              <form
+                method="post"
+                action="{% url 'inventory:category_delete' pk=cat.pk %}"
+                hx-post="{% url 'inventory:category_delete' pk=cat.pk %}"
+                hx-target="#category-list-container"
+                hx-swap="outerHTML"
+                hx-confirm="Delete category '{{ cat.name|escapejs }}'? Products will become uncategorized."
+              >
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No categories yet. Add one above (e.g. Dairy, Pantry, Cleaning, Toiletries).</p>
+    {% endif %}
+  </section>
+</div>

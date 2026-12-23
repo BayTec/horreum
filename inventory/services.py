@@ -1,0 +1,674 @@
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+from django.db.models import Count, DecimalField, Exists, F, Min, OuterRef, Q, Sum, Value
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+
+from locations.models import Location
+from locations.services import get_descendant_ids
+
+from .models import EXPIRING_SOON_DAYS, Product, StockEvent, StockLot
+
+_UNSET = object()
+
+
+def format_quantity(value) -> str:
+    """Format a Decimal quantity without trailing fractional zeros."""
+    if value is None:
+        return "0"
+    if not isinstance(value, Decimal):
+        try:
+            value = Decimal(str(value))
+        except (InvalidOperation, ValueError):
+            return str(value)
+    normalized = value.normalize()
+    if normalized == 0:
+        return "0"
+    text = format(normalized, "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text
+
+
+def parse_positive_decimal(raw, default: Decimal | None = None) -> Decimal:
+    """Parse a positive Decimal from form/request input."""
+    text = ("" if raw is None else str(raw)).strip().replace(",", ".")
+    if not text:
+        if default is not None:
+            return default
+        raise ValueError("Please enter a quantity greater than zero.")
+    try:
+        value = Decimal(text)
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError("Please enter a valid number.") from exc
+    if value <= 0:
+        raise ValueError("Quantity must be greater than zero.")
+    return value.quantize(Decimal("0.01"))
+
+
+def parse_non_negative_decimal(raw) -> Decimal:
+    """Parse a non-negative Decimal from form/request input."""
+    text = ("" if raw is None else str(raw)).strip().replace(",", ".")
+    if not text:
+        raise ValueError("Please enter a quantity of 0 or more.")
+    try:
+        value = Decimal(text)
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError("Please enter a valid number.") from exc
+    if value < 0:
+        raise ValueError("Quantity cannot be negative.")
+    return value.quantize(Decimal("0.01"))
+
+
+def _date_to_iso(value: date | None) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
+def _iso_to_date(value: str | None) -> date | None:
+    if not value:
+        return None
+    return date.fromisoformat(value)
+
+
+def _resolve_location_id(location_id: int | None) -> int | None:
+    if location_id and Location.objects.filter(pk=location_id).exists():
+        return location_id
+    return None
+
+
+@transaction.atomic
+def place_stock(
+    *,
+    product: Product,
+    quantity: Decimal,
+    location: Location | None = None,
+    expires_at: date | None = None,
+    notes: str = "",
+    user=None,
+    merge_existing: bool = True,
+) -> tuple[StockLot, StockEvent]:
+    """Place stock for a product into a location, optionally merging matching lots."""
+    qty = parse_positive_decimal(quantity)
+    clean_notes = (notes or "").strip()
+
+    lot = None
+    created = True
+    if merge_existing:
+        lot = (
+            StockLot.objects.select_for_update()
+            .filter(
+                product=product,
+                location=location,
+                expires_at=expires_at,
+                notes=clean_notes,
+            )
+            .first()
+        )
+        if lot is not None:
+            lot.quantity = (lot.quantity + qty).quantize(Decimal("0.01"))
+            lot.save(update_fields=["quantity", "updated_at"])
+            created = False
+
+    if lot is None:
+        lot = StockLot.objects.create(
+            product=product,
+            location=location,
+            quantity=qty,
+            expires_at=expires_at,
+            notes=clean_notes,
+        )
+
+    event = StockEvent.objects.create(
+        product=product,
+        location=location,
+        lot=lot,
+        action=StockEvent.Action.ADD,
+        delta=qty,
+        user=user,
+        undo_payload={
+            "lot_id": lot.pk,
+            "created": created,
+            "added_qty": str(qty),
+            "location_id": location.pk if location else None,
+            "expires_at": _date_to_iso(expires_at),
+            "notes": clean_notes,
+        },
+    )
+    return lot, event
+
+
+@transaction.atomic
+def take_stock(
+    *,
+    lot: StockLot,
+    quantity: Decimal = Decimal("1"),
+    user=None,
+) -> tuple[StockLot | None, StockEvent]:
+    """Take quantity from a stock lot, deleting the lot if depleted."""
+    req_qty = parse_positive_decimal(quantity)
+    locked = StockLot.objects.select_for_update().select_related("product", "location").get(pk=lot.pk)
+
+    prev_qty = locked.quantity
+    actual = min(prev_qty, req_qty).quantize(Decimal("0.01"))
+    location = locked.location
+    product = locked.product
+    expires_at_iso = _date_to_iso(locked.expires_at)
+    notes = locked.notes
+    lot_id = locked.pk
+
+    if actual >= prev_qty:
+        locked.delete()
+        remaining_lot = None
+        deleted = True
+    else:
+        locked.quantity = (prev_qty - actual).quantize(Decimal("0.01"))
+        locked.save(update_fields=["quantity", "updated_at"])
+        remaining_lot = locked
+        deleted = False
+
+    event = StockEvent.objects.create(
+        product=product,
+        location=location,
+        lot=remaining_lot,
+        action=StockEvent.Action.TAKE,
+        delta=-actual,
+        user=user,
+        undo_payload={
+            "lot_id": lot_id,
+            "deleted": deleted,
+            "prev_qty": str(prev_qty),
+            "taken_qty": str(actual),
+            "location_id": location.pk if location else None,
+            "expires_at": expires_at_iso,
+            "notes": notes,
+        },
+    )
+    return remaining_lot, event
+
+
+@transaction.atomic
+def move_lot(
+    *,
+    lot: StockLot,
+    target_location: Location | None,
+    quantity: Decimal | None = None,
+    user=None,
+) -> tuple[StockLot, StockEvent]:
+    """Move all or part of a stock lot to another location (or unassigned)."""
+    source = StockLot.objects.select_for_update().select_related("product", "location").get(pk=lot.pk)
+    target_id = target_location.pk if target_location is not None else None
+    source_loc_id = source.location_id
+
+    if target_id == source_loc_id:
+        raise ValueError("Choose a different destination location.")
+
+    if quantity is None:
+        move_qty = source.quantity
+    else:
+        req_qty = parse_positive_decimal(quantity)
+        move_qty = min(source.quantity, req_qty).quantize(Decimal("0.01"))
+
+    if move_qty <= 0:
+        raise ValueError("Move quantity must be greater than zero.")
+
+    old_location = source.location
+    product = source.product
+    expires_at = source.expires_at
+    expires_at_iso = _date_to_iso(expires_at)
+    notes = source.notes
+    source_lot_id = source.pk
+    is_full_move = move_qty >= source.quantity
+
+    existing_target = (
+        StockLot.objects.select_for_update()
+        .filter(
+            product=product,
+            location=target_location,
+            expires_at=expires_at,
+            notes=notes,
+        )
+        .exclude(pk=source.pk)
+        .first()
+    )
+
+    if is_full_move and existing_target is None:
+        source.location = target_location
+        source.save(update_fields=["location", "updated_at"])
+        dest_lot = source
+        undo_payload = {
+            "mode": "relocate",
+            "lot_id": source_lot_id,
+            "qty": str(move_qty),
+            "from_location_id": source_loc_id,
+            "to_location_id": target_id,
+            "expires_at": expires_at_iso,
+            "notes": notes,
+        }
+    else:
+        if is_full_move:
+            source.delete()
+            source_deleted = True
+        else:
+            source.quantity = (source.quantity - move_qty).quantize(Decimal("0.01"))
+            source.save(update_fields=["quantity", "updated_at"])
+            source_deleted = False
+
+        if existing_target is not None:
+            existing_target.quantity = (existing_target.quantity + move_qty).quantize(Decimal("0.01"))
+            existing_target.save(update_fields=["quantity", "updated_at"])
+            dest_lot = existing_target
+            target_created = False
+        else:
+            dest_lot = StockLot.objects.create(
+                product=product,
+                location=target_location,
+                quantity=move_qty,
+                expires_at=expires_at,
+                notes=notes,
+            )
+            target_created = True
+
+        undo_payload = {
+            "mode": "split_or_merge",
+            "source_lot_id": source_lot_id,
+            "source_deleted": source_deleted,
+            "target_lot_id": dest_lot.pk,
+            "target_created": target_created,
+            "qty": str(move_qty),
+            "from_location_id": source_loc_id,
+            "to_location_id": target_id,
+            "expires_at": expires_at_iso,
+            "notes": notes,
+        }
+
+    event = StockEvent.objects.create(
+        product=product,
+        location=target_location,
+        from_location=old_location,
+        lot=dest_lot,
+        action=StockEvent.Action.MOVE,
+        delta=move_qty,
+        user=user,
+        undo_payload=undo_payload,
+    )
+    return dest_lot, event
+
+
+@transaction.atomic
+def adjust_lot(
+    *,
+    lot: StockLot,
+    new_quantity: Decimal,
+    expires_at=_UNSET,
+    notes=_UNSET,
+    user=None,
+) -> tuple[StockLot | None, StockEvent]:
+    """Adjust a stock lot's quantity, optional expiry date, and notes."""
+    qty = parse_non_negative_decimal(new_quantity)
+    locked = StockLot.objects.select_for_update().select_related("product", "location").get(pk=lot.pk)
+
+    prev_qty = locked.quantity
+    prev_expires_at = locked.expires_at
+    prev_notes = locked.notes
+    location = locked.location
+    product = locked.product
+    lot_id = locked.pk
+
+    next_expires = prev_expires_at if expires_at is _UNSET else expires_at
+    next_notes = prev_notes if notes is _UNSET else (notes or "").strip()
+
+    if qty == 0:
+        locked.delete()
+        remaining = None
+        deleted = True
+    else:
+        locked.quantity = qty
+        locked.expires_at = next_expires
+        locked.notes = next_notes
+        locked.save(update_fields=["quantity", "expires_at", "notes", "updated_at"])
+        remaining = locked
+        deleted = False
+
+    event = StockEvent.objects.create(
+        product=product,
+        location=location,
+        lot=remaining,
+        action=StockEvent.Action.ADJUST,
+        delta=(qty - prev_qty).quantize(Decimal("0.01")),
+        user=user,
+        undo_payload={
+            "lot_id": lot_id,
+            "deleted": deleted,
+            "prev_qty": str(prev_qty),
+            "new_qty": str(qty),
+            "prev_expires_at": _date_to_iso(prev_expires_at),
+            "prev_notes": prev_notes,
+            "location_id": location.pk if location else None,
+        },
+    )
+    return remaining, event
+
+
+@transaction.atomic
+def undo_event(*, event: StockEvent, user=None) -> str:
+    """Undo a previously recorded StockEvent."""
+    locked = StockEvent.objects.select_for_update().select_related("product").get(pk=event.pk)
+    if locked.undone_at is not None:
+        raise ValueError("This action has already been undone.")
+
+    payload = locked.undo_payload or {}
+    product = locked.product
+    unit = product.unit
+
+    if locked.action == StockEvent.Action.ADD:
+        lot_id = payload.get("lot_id")
+        added_qty = Decimal(str(payload.get("added_qty", locked.delta)))
+        created = bool(payload.get("created", False))
+        lot = StockLot.objects.select_for_update().filter(pk=lot_id).first() if lot_id else None
+        if lot is not None:
+            if created and lot.quantity <= added_qty:
+                lot.delete()
+            else:
+                new_qty = (lot.quantity - added_qty).quantize(Decimal("0.01"))
+                if new_qty <= 0:
+                    lot.delete()
+                else:
+                    lot.quantity = new_qty
+                    lot.save(update_fields=["quantity", "updated_at"])
+        msg = f"Undid adding {format_quantity(added_qty)} {unit} of {product.name}."
+
+    elif locked.action == StockEvent.Action.TAKE:
+        lot_id = payload.get("lot_id")
+        taken_qty = Decimal(str(payload.get("taken_qty", abs(locked.delta))))
+        prev_qty = Decimal(str(payload.get("prev_qty", taken_qty)))
+        loc_id = _resolve_location_id(payload.get("location_id"))
+        expires_at = _iso_to_date(payload.get("expires_at"))
+        notes = payload.get("notes", "")
+        deleted = bool(payload.get("deleted", False))
+
+        lot = (
+            StockLot.objects.select_for_update().filter(pk=lot_id).first()
+            if (lot_id and not deleted)
+            else None
+        )
+        if lot is not None:
+            lot.quantity = (lot.quantity + taken_qty).quantize(Decimal("0.01"))
+            lot.save(update_fields=["quantity", "updated_at"])
+        else:
+            restore_qty = prev_qty if deleted else taken_qty
+            restored = StockLot.objects.create(
+                product=product,
+                location_id=loc_id,
+                quantity=restore_qty,
+                expires_at=expires_at,
+                notes=notes,
+            )
+            locked.lot = restored
+        msg = f"Restored {format_quantity(taken_qty)} {unit} of {product.name}."
+
+    elif locked.action == StockEvent.Action.MOVE:
+        mode = payload.get("mode", "relocate")
+        qty = Decimal(str(payload.get("qty", locked.delta)))
+        from_loc_id = _resolve_location_id(payload.get("from_location_id"))
+        expires_at = _iso_to_date(payload.get("expires_at"))
+        notes = payload.get("notes", "")
+
+        if mode == "relocate":
+            lot_id = payload.get("lot_id") or locked.lot_id
+            lot = StockLot.objects.select_for_update().filter(pk=lot_id).first() if lot_id else None
+            if lot is not None:
+                lot.location_id = from_loc_id
+                lot.save(update_fields=["location_id", "updated_at"])
+        else:
+            target_lot_id = payload.get("target_lot_id")
+            target_created = bool(payload.get("target_created", False))
+            source_lot_id = payload.get("source_lot_id")
+            source_deleted = bool(payload.get("source_deleted", False))
+
+            target_lot = (
+                StockLot.objects.select_for_update().filter(pk=target_lot_id).first()
+                if target_lot_id
+                else None
+            )
+            if target_lot is not None:
+                if target_created and target_lot.quantity <= qty:
+                    target_lot.delete()
+                else:
+                    remaining = (target_lot.quantity - qty).quantize(Decimal("0.01"))
+                    if remaining <= 0:
+                        target_lot.delete()
+                    else:
+                        target_lot.quantity = remaining
+                        target_lot.save(update_fields=["quantity", "updated_at"])
+
+            source_lot = (
+                StockLot.objects.select_for_update().filter(pk=source_lot_id).first()
+                if (source_lot_id and not source_deleted)
+                else None
+            )
+            if source_lot is not None:
+                source_lot.quantity = (source_lot.quantity + qty).quantize(Decimal("0.01"))
+                source_lot.save(update_fields=["quantity", "updated_at"])
+                locked.lot = source_lot
+            else:
+                restored_source = StockLot.objects.create(
+                    product=product,
+                    location_id=from_loc_id,
+                    quantity=qty,
+                    expires_at=expires_at,
+                    notes=notes,
+                )
+                locked.lot = restored_source
+        msg = f"Undid moving {format_quantity(qty)} {unit} of {product.name}."
+
+    elif locked.action == StockEvent.Action.ADJUST:
+        lot_id = payload.get("lot_id")
+        prev_qty = Decimal(str(payload.get("prev_qty", "0")))
+        prev_expires_at = _iso_to_date(payload.get("prev_expires_at"))
+        prev_notes = payload.get("prev_notes", "")
+        loc_id = _resolve_location_id(payload.get("location_id"))
+        deleted = bool(payload.get("deleted", False))
+
+        lot = (
+            StockLot.objects.select_for_update().filter(pk=lot_id).first()
+            if (lot_id and not deleted)
+            else None
+        )
+        if lot is not None:
+            lot.quantity = prev_qty
+            lot.expires_at = prev_expires_at
+            lot.notes = prev_notes
+            lot.save(update_fields=["quantity", "expires_at", "notes", "updated_at"])
+        elif prev_qty > 0:
+            restored = StockLot.objects.create(
+                product=product,
+                location_id=loc_id,
+                quantity=prev_qty,
+                expires_at=prev_expires_at,
+                notes=prev_notes,
+            )
+            locked.lot = restored
+        msg = f"Restored {product.name} to {format_quantity(prev_qty)} {unit}."
+
+    else:
+        raise ValueError("Unsupported stock event action.")
+
+    locked.undone_at = timezone.now()
+    locked.save(update_fields=["undone_at", "lot"])
+    return msg
+
+
+def annotate_products(queryset=None):
+    """Annotate products with total quantity, lot count, and nearest expiry."""
+    qs = queryset if queryset is not None else Product.objects.all()
+    qty_field = DecimalField(max_digits=12, decimal_places=2)
+    return qs.annotate(
+        total_quantity=Coalesce(Sum("lots__quantity"), Value(Decimal("0.00")), output_field=qty_field),
+        lot_count=Count("lots", distinct=True),
+        next_expiry=Min("lots__expires_at"),
+    )
+
+
+def filter_products(
+    *,
+    search: str = "",
+    category_id: int | None = None,
+    location_id: int | None = None,
+    status: str = "",
+):
+    """Filter products cleanly using Exists subqueries so quantity sums stay exact."""
+    qs = annotate_products(Product.objects.select_related("category", "default_location"))
+    today = timezone.localdate()
+    soon_limit = today + timedelta(days=EXPIRING_SOON_DAYS)
+
+    query = (search or "").strip()
+    if query:
+        qs = qs.filter(
+            Q(name__icontains=query)
+            | Q(barcode__icontains=query)
+            | Q(notes__icontains=query)
+            | Q(category__name__icontains=query)
+        )
+
+    if category_id:
+        qs = qs.filter(category_id=category_id)
+
+    if location_id:
+        loc = Location.objects.filter(pk=location_id).first()
+        if loc is not None:
+            loc_ids = get_descendant_ids(loc, include_self=True)
+            qs = qs.filter(
+                Exists(StockLot.objects.filter(product=OuterRef("pk"), location_id__in=loc_ids))
+            )
+        else:
+            qs = qs.none()
+
+    status_key = (status or "").strip().lower()
+    if status_key == "low":
+        qs = qs.filter(min_quantity__gt=0, total_quantity__lt=F("min_quantity"))
+    elif status_key == "expiring":
+        qs = qs.filter(
+            Exists(
+                StockLot.objects.filter(
+                    product=OuterRef("pk"),
+                    expires_at__gte=today,
+                    expires_at__lte=soon_limit,
+                )
+            )
+        )
+    elif status_key == "expired":
+        qs = qs.filter(
+            Exists(
+                StockLot.objects.filter(
+                    product=OuterRef("pk"),
+                    expires_at__lt=today,
+                )
+            )
+        )
+    elif status_key == "out":
+        qs = qs.filter(total_quantity__lte=0)
+
+    return qs.order_by("name")
+
+
+def get_spot_stock(location: Location) -> dict:
+    """Fetch direct lots, nested descendant lots, and per-child lot counts for a location."""
+    direct_lots = list(
+        StockLot.objects.filter(location=location)
+        .select_related("product", "product__category")
+    )
+
+    all_locations = list(Location.objects.only("id", "parent_id"))
+    children_map: dict[int | None, list[int]] = {}
+    parent_map: dict[int, int | None] = {}
+    for loc in all_locations:
+        parent_map[loc.pk] = loc.parent_id
+        children_map.setdefault(loc.parent_id, []).append(loc.pk)
+
+    descendant_ids: set[int] = set()
+    stack = list(children_map.get(location.pk, []))
+    while stack:
+        node_id = stack.pop()
+        if node_id in descendant_ids:
+            continue
+        descendant_ids.add(node_id)
+        stack.extend(children_map.get(node_id, []))
+
+    nested_lots = []
+    child_lot_counts: dict[int, int] = {}
+    direct_child_ids = set(children_map.get(location.pk, []))
+
+    if descendant_ids:
+        nested_lots = list(
+            StockLot.objects.filter(location_id__in=descendant_ids)
+            .select_related("product", "product__category", "location")
+        )
+        for lot in nested_lots:
+            curr_id = lot.location_id
+            seen: set[int] = set()
+            while curr_id is not None and curr_id not in seen:
+                seen.add(curr_id)
+                if curr_id in direct_child_ids:
+                    child_lot_counts[curr_id] = child_lot_counts.get(curr_id, 0) + 1
+                    break
+                curr_id = parent_map.get(curr_id)
+
+    return {
+        "direct_lots": direct_lots,
+        "nested_lots": nested_lots,
+        "child_lot_counts": child_lot_counts,
+    }
+
+
+def get_dashboard_summary(expiring_days: int = EXPIRING_SOON_DAYS) -> dict:
+    """Aggregate live inventory statistics and attention lists for the dashboard."""
+    today = timezone.localdate()
+    soon_limit = today + timedelta(days=expiring_days)
+
+    expired_qs = (
+        StockLot.objects.filter(expires_at__lt=today)
+        .select_related("product", "location")
+        .order_by("expires_at", "product__name")
+    )
+    expiring_soon_qs = (
+        StockLot.objects.filter(expires_at__gte=today, expires_at__lte=soon_limit)
+        .select_related("product", "location")
+        .order_by("expires_at", "product__name")
+    )
+    attention_qs = (
+        StockLot.objects.filter(expires_at__lte=soon_limit)
+        .select_related("product", "location")
+        .order_by("expires_at", "product__name")
+    )
+
+    expired_count = expired_qs.count()
+    expiring_soon_count = expiring_soon_qs.count()
+
+    low_stock_qs = (
+        annotate_products(Product.objects.select_related("category", "default_location"))
+        .filter(min_quantity__gt=0, total_quantity__lt=F("min_quantity"))
+        .order_by("name")
+    )
+    low_stock_count = low_stock_qs.count()
+
+    recent_events = list(
+        StockEvent.objects.filter(undone_at__isnull=True)
+        .select_related("product", "location", "from_location", "user")[:6]
+    )
+
+    return {
+        "expired_lots": list(expired_qs[:6]),
+        "expired_count": expired_count,
+        "expiring_soon_lots": list(expiring_soon_qs[:6]),
+        "expiring_soon_count": expiring_soon_count,
+        "expiring_attention_lots": list(attention_qs[:8]),
+        "expiring_soon": expired_count + expiring_soon_count,
+        "low_stock_products": list(low_stock_qs[:8]),
+        "low_stock": low_stock_count,
+        "total_items": StockLot.objects.count(),
+        "total_products": Product.objects.count(),
+        "locations": Location.objects.count(),
+        "recent_events": recent_events,
+    }

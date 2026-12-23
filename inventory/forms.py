@@ -1,0 +1,156 @@
+from django import forms
+
+from locations.models import Location
+from locations.services import build_location_tree, flatten_tree
+
+from .models import Category, Product
+
+
+def build_location_choices(empty_label: str = "— Unassigned —") -> list[tuple[str, str]]:
+    """Build indented hierarchical location choices for forms and selects."""
+    rows = flatten_tree(build_location_tree())
+    choices: list[tuple[str, str]] = [("", empty_label)]
+    for entry in rows:
+        loc = entry["location"]
+        indent = "— " * entry["depth"]
+        choices.append((str(loc.pk), f"{indent}{loc.name} [{loc.code}]"))
+    return choices
+
+
+class CategoryForm(forms.ModelForm):
+    class Meta:
+        model = Category
+        fields = ["name", "sort_order"]
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "e.g. Dairy, Pantry, Household", "autofocus": True}),
+            "sort_order": forms.NumberInput(attrs={"min": 0}),
+        }
+
+    def clean_sort_order(self):
+        return self.cleaned_data.get("sort_order") or 0
+
+
+class ProductForm(forms.ModelForm):
+    class Meta:
+        model = Product
+        fields = [
+            "name",
+            "category",
+            "unit",
+            "min_quantity",
+            "default_location",
+            "default_shelf_life_days",
+            "barcode",
+            "notes",
+        ]
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "e.g. Oat Milk, Pasta, Toilet Paper", "autofocus": True}),
+            "min_quantity": forms.NumberInput(attrs={"min": 0, "step": "any", "inputmode": "decimal"}),
+            "default_shelf_life_days": forms.NumberInput(
+                attrs={"min": 1, "placeholder": "Optional — leave blank if variable or non-perishable", "inputmode": "numeric"}
+            ),
+            "barcode": forms.TextInput(attrs={"placeholder": "Optional EAN / UPC", "inputmode": "numeric"}),
+            "notes": forms.Textarea(attrs={"rows": 3, "placeholder": "Optional notes (brand, size, storage tips)"}),
+        }
+        help_texts = {
+            "min_quantity": "Set above 0 to flag this product as low stock when total quantity drops below it.",
+            "default_shelf_life_days": "Optional. If set, suggests an expiry date when placing new batches.",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["category"].required = False
+        self.fields["category"].empty_label = "— Uncategorized —"
+        self.fields["default_location"].required = False
+        self.fields["default_location"].queryset = Location.objects.all()
+        self.fields["default_location"].choices = build_location_choices("— None —")
+        self.fields["default_shelf_life_days"].required = False
+        self.fields["min_quantity"].required = False
+
+    def clean_min_quantity(self):
+        value = self.cleaned_data.get("min_quantity")
+        return value if value is not None else 0
+
+
+class ProductCreateForm(ProductForm):
+    initial_quantity = forms.DecimalField(
+        label="Opening quantity",
+        max_digits=10,
+        decimal_places=2,
+        min_value=0,
+        required=False,
+        widget=forms.NumberInput(attrs={"min": 0, "step": "any", "placeholder": "Optional, e.g. 2", "inputmode": "decimal"}),
+    )
+    initial_location = forms.ModelChoiceField(
+        label="Spot / location",
+        queryset=Location.objects.all(),
+        required=False,
+    )
+    initial_expires_at = forms.DateField(
+        label="Expiry date",
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
+    initial_notes = forms.CharField(
+        label="Batch note",
+        max_length=240,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "Optional note for this batch"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["initial_location"].choices = build_location_choices("— Unassigned —")
+
+
+class PlaceStockForm(forms.Form):
+    MODE_CHOICES = [
+        ("existing", "Existing product"),
+        ("new", "New product"),
+    ]
+
+    mode = forms.ChoiceField(choices=MODE_CHOICES, initial="existing", required=False)
+    product = forms.ModelChoiceField(queryset=Product.objects.all(), required=False)
+    new_product_name = forms.CharField(max_length=160, required=False)
+    new_product_unit = forms.ChoiceField(choices=Product.Unit.choices, initial=Product.Unit.PCS, required=False)
+    new_product_category = forms.ModelChoiceField(queryset=Category.objects.all(), required=False)
+    new_product_min_quantity = forms.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        min_value=0,
+        required=False,
+    )
+    new_product_shelf_life_days = forms.IntegerField(min_value=1, required=False)
+    location = forms.ModelChoiceField(queryset=Location.objects.all(), required=False)
+    quantity = forms.DecimalField(max_digits=10, decimal_places=2, min_value=0.01, initial=1)
+    expires_at = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    notes = forms.CharField(max_length=240, required=False)
+
+    def clean(self):
+        cleaned = super().clean()
+        mode = cleaned.get("mode") or "existing"
+        cleaned["mode"] = mode
+
+        if mode == "new":
+            name = (cleaned.get("new_product_name") or "").strip()
+            if not name:
+                self.add_error("new_product_name", "Enter a product name.")
+            cleaned["new_product_name"] = name
+            cleaned["new_product_unit"] = cleaned.get("new_product_unit") or Product.Unit.PCS
+            cleaned["new_product_min_quantity"] = cleaned.get("new_product_min_quantity") or 0
+        else:
+            if not cleaned.get("product"):
+                self.add_error("product", "Select a product to place.")
+
+        return cleaned
+
+
+class MoveLotForm(forms.Form):
+    target_location = forms.ModelChoiceField(queryset=Location.objects.all(), required=False)
+    quantity = forms.DecimalField(max_digits=10, decimal_places=2, min_value=0.01, required=False)
+
+
+class AdjustLotForm(forms.Form):
+    quantity = forms.DecimalField(max_digits=10, decimal_places=2, min_value=0)
+    expires_at = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    notes = forms.CharField(max_length=240, required=False)

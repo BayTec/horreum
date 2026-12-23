@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load inventory_tags %}
 {% block title %}Dashboard · Horreum{% endblock %}
 
 {% block content %}
@@ -10,20 +11,30 @@
 </div>
 
 <section class="stat-grid" aria-label="Inventory summary">
-  <a href="{% url 'inventory:list' %}" class="card stat-card">
+  <a href="{% url 'inventory:list' %}?status={% if summary.expired_count > 0 %}expired{% else %}expiring{% endif %}" class="card stat-card">
     <span class="stat-label">Expiring Soon</span>
     <span class="stat-value">{{ summary.expiring_soon }}</span>
-    <span class="badge badge-ok">Next 7 days</span>
+    {% if summary.expired_count > 0 %}
+      <span class="badge badge-danger">{{ summary.expired_count }} expired</span>
+    {% elif summary.expiring_soon_count > 0 %}
+      <span class="badge badge-warning">Next 7 days</span>
+    {% else %}
+      <span class="badge badge-ok">All fresh</span>
+    {% endif %}
   </a>
-  <a href="{% url 'shopping:list' %}" class="card stat-card">
+  <a href="{% url 'inventory:list' %}?status=low" class="card stat-card">
     <span class="stat-label">Low Stock</span>
     <span class="stat-value">{{ summary.low_stock }}</span>
-    <span class="badge badge-neutral">Below minimum</span>
+    {% if summary.low_stock > 0 %}
+      <span class="badge badge-warning">Below minimum</span>
+    {% else %}
+      <span class="badge badge-ok">Stocked up</span>
+    {% endif %}
   </a>
   <a href="{% url 'inventory:list' %}" class="card stat-card">
     <span class="stat-label">Total Items</span>
     <span class="stat-value">{{ summary.total_items }}</span>
-    <span class="badge badge-neutral">Stock lots</span>
+    <span class="badge badge-neutral">{{ summary.total_products }} product{{ summary.total_products|pluralize }}</span>
   </a>
   <a href="{% url 'locations:list' %}" class="card stat-card">
     <span class="stat-label">Locations</span>
@@ -39,36 +50,135 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/></svg>
       <span>Scan QR</span>
     </a>
-    <a href="{% url 'locations:list' %}" class="card action-card">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/></svg>
-      <span>Locations</span>
+    <a href="{% url 'inventory:product_create' %}" class="card action-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+      <span>New Product</span>
     </a>
     <a href="{% url 'inventory:list' %}" class="card action-card">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 8L12 13l8.7-5M12 13v8"/></svg>
       <span>Inventory</span>
     </a>
-    <a href="{% url 'shopping:list' %}" class="card action-card">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.5L22 7H6"/></svg>
-      <span>Shopping List</span>
+    <a href="{% url 'locations:list' %}" class="card action-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/></svg>
+      <span>Locations</span>
     </a>
   </div>
 </section>
 
-<section class="card empty-state stack-sm">
-  {% if summary.locations == 0 %}
+{% if summary.expiring_attention_lots %}
+  <section class="card stack-sm">
+    <div class="card-header-row">
+      <h2>Expiring &amp; Expired</h2>
+      <a href="{% url 'inventory:list' %}?status={% if summary.expired_count > 0 %}expired{% else %}expiring{% endif %}" class="btn btn-secondary btn-sm">View all</a>
+    </div>
+    <ul class="activity-list">
+      {% for lot in summary.expiring_attention_lots %}
+        <li class="activity-row">
+          <div class="activity-main">
+            <div class="meta-row">
+              <a href="{% url 'inventory:product_detail' pk=lot.product.pk %}" class="lot-name-link">{{ lot.product.name }}</a>
+              <span class="qty-pill">{{ lot.quantity|fmt_qty }} <span class="qty-unit">{{ lot.product.unit }}</span></span>
+              <span class="badge {{ lot|expiry_badge_class }}">{{ lot|expiry_label }}</span>
+            </div>
+            <span class="activity-meta">
+              {% if lot.location %}
+                <a href="{% url 'qr_spot' code=lot.location.code %}" class="text-link">{{ lot.location.name }} [{{ lot.location.code }}]</a>
+              {% else %}
+                Unassigned location
+              {% endif %}
+              {% if lot.expires_at %} · {{ lot.expires_at|date:"Y-m-d" }}{% endif %}
+            </span>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+{% if summary.low_stock_products %}
+  <section class="card stack-sm">
+    <div class="card-header-row">
+      <h2>Low Stock</h2>
+      <a href="{% url 'inventory:list' %}?status=low" class="btn btn-secondary btn-sm">View all</a>
+    </div>
+    <ul class="activity-list">
+      {% for prod in summary.low_stock_products %}
+        <li class="activity-row">
+          <div class="activity-main">
+            <div class="meta-row">
+              <a href="{% url 'inventory:product_detail' pk=prod.pk %}" class="lot-name-link">{{ prod.name }}</a>
+              {% if prod.category %}
+                <span class="badge badge-neutral">{{ prod.category.name }}</span>
+              {% endif %}
+            </div>
+            <span class="activity-meta">
+              Minimum: {{ prod.min_quantity|fmt_qty }} {{ prod.unit }}
+              {% if prod.default_location %}
+                · <a href="{% url 'qr_spot' code=prod.default_location.code %}" class="text-link">{{ prod.default_location.name }}</a>
+              {% endif %}
+            </span>
+          </div>
+          <span class="qty-pill qty-pill-warn">{{ prod.total_quantity|fmt_qty }} <span class="qty-unit">{{ prod.unit }}</span></span>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+{% if summary.recent_events %}
+  <section class="card stack-sm">
+    <h2>Recent Activity</h2>
+    <ul class="activity-list">
+      {% for ev in summary.recent_events %}
+        <li class="activity-row">
+          <div class="activity-main">
+            <div class="meta-row">
+              {% if ev.action == "add" %}
+                <span class="badge badge-ok">Placed</span>
+              {% elif ev.action == "take" %}
+                <span class="badge badge-warning">Taken</span>
+              {% elif ev.action == "move" %}
+                <span class="badge badge-neutral">Moved</span>
+              {% else %}
+                <span class="badge badge-neutral">Adjusted</span>
+              {% endif %}
+              <a href="{% url 'inventory:product_detail' pk=ev.product.pk %}" class="lot-name-link">{{ ev.product.name }}</a>
+              <span class="muted">
+                {% if ev.action == "move" %}{{ ev.delta|fmt_qty }}{% else %}{% if ev.delta > 0 %}+{% endif %}{{ ev.delta|fmt_qty }}{% endif %} {{ ev.product.unit }}
+              </span>
+            </div>
+            <span class="activity-meta">
+              {% if ev.action == "move" %}
+                {% if ev.from_location %}{{ ev.from_location.name }}{% else %}Unassigned{% endif %} → {% if ev.location %}{{ ev.location.name }}{% else %}Unassigned{% endif %}
+              {% elif ev.location %}
+                {{ ev.location.name }}
+              {% endif %}
+              · {{ ev.created_at|date:"M d, H:i" }}{% if ev.user %} · {{ ev.user.username }}{% endif %}
+            </span>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+{% if summary.locations == 0 %}
+  <section class="card empty-state stack-sm">
     <h2>Create your first storage location</h2>
     <p class="muted">Start by adding a room, shelf, or storage unit — then bulk-generate spots and print QR labels to scan from your phone.</p>
     <div class="inline-actions">
       <a href="{% url 'locations:create' %}" class="btn btn-primary">Create Location</a>
       <a href="{% url 'locations:scan' %}" class="btn btn-secondary">Open Scanner</a>
     </div>
-  {% else %}
-    <h2>{{ summary.locations }} location{{ summary.locations|pluralize }} ready for QR labels</h2>
-    <p class="muted">Next up in Milestone 3: products, stock lots, expiration tracking, and one-tap take/place right from each QR spot page.</p>
+  </section>
+{% elif summary.total_products == 0 %}
+  <section class="card empty-state stack-sm">
+    <h2>Add your first product</h2>
+    <p class="muted">Your {{ summary.locations }} location{{ summary.locations|pluralize }} {{ summary.locations|pluralize:"is,are" }} ready. Add a product here or scan a shelf QR label to place items straight into a spot.</p>
     <div class="inline-actions">
-      <a href="{% url 'locations:list' %}" class="btn btn-primary">Browse Locations</a>
-      <a href="{% url 'locations:labels' %}" class="btn btn-secondary">Print QR Labels</a>
+      <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">+ New Product</a>
+      <a href="{% url 'locations:scan' %}" class="btn btn-secondary">Scan QR Spot</a>
     </div>
-  {% endif %}
-</section>
+  </section>
+{% endif %}
 {% endblock %}

@@ -1,0 +1,324 @@
+{% load inventory_tags %}
+<div id="product-lots-section" class="stack-md" x-data="{ openPlace: {% if open_place %}true{% else %}false{% endif %} }">
+  {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  {% if toast %}
+    <div class="undo-toast" role="status" aria-live="polite">
+      <span>{{ toast }}</span>
+      {% if undo_event %}
+        <form
+          method="post"
+          action="{% url 'inventory:event_undo' pk=undo_event.pk %}"
+          hx-post="{% url 'inventory:event_undo' pk=undo_event.pk %}"
+          hx-target="#product-lots-section"
+          hx-swap="outerHTML"
+        >
+          {% csrf_token %}
+          <input type="hidden" name="context" value="product">
+          <button type="submit" class="btn btn-secondary btn-sm">Undo</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <section class="stat-grid" aria-label="Product summary">
+    <div class="card stat-card">
+      <span class="stat-label">In Stock</span>
+      <span class="stat-value">{{ product.total_quantity|fmt_qty }} <span class="stat-unit">{{ product.unit }}</span></span>
+      {% if product.min_quantity > 0 and product.total_quantity < product.min_quantity %}
+        <span class="badge badge-warning">Low stock</span>
+      {% elif product.total_quantity <= 0 %}
+        <span class="badge badge-neutral">Empty</span>
+      {% else %}
+        <span class="badge badge-ok">Stocked</span>
+      {% endif %}
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Minimum</span>
+      <span class="stat-value">{% if product.min_quantity > 0 %}{{ product.min_quantity|fmt_qty }}{% else %}—{% endif %}</span>
+      <span class="badge badge-neutral">{{ product.unit }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Stock Lots</span>
+      <span class="stat-value">{{ product.lot_count }}</span>
+      <span class="badge badge-neutral">Batches</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Shelf Life</span>
+      <span class="stat-value">{% if product.default_shelf_life_days %}{{ product.default_shelf_life_days }}d{% else %}—{% endif %}</span>
+      <span class="badge badge-neutral">{% if product.default_shelf_life_days %}Default hint{% else %}Optional{% endif %}</span>
+    </div>
+  </section>
+
+  <!-- Stock Lots Card -->
+  <section class="card stack-md">
+    <div class="card-header-row">
+      <div>
+        <h2>Stock Lots</h2>
+        {% if product.default_location %}
+          <p class="muted">Default spot: <a href="{% url 'qr_spot' code=product.default_location.code %}" class="text-link">{{ product.default_location.name }} [{{ product.default_location.code }}]</a></p>
+        {% endif %}
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" @click="openPlace = !openPlace" x-text="openPlace ? 'Close' : '+ Place Stock'"></button>
+    </div>
+
+    <div class="inline-drawer" x-show="openPlace" x-cloak x-transition>
+      <form
+        method="post"
+        action="{% url 'inventory:stock_place' %}"
+        hx-post="{% url 'inventory:stock_place' %}"
+        hx-target="#product-lots-section"
+        hx-swap="outerHTML"
+        class="stack-sm"
+      >
+        {% csrf_token %}
+        <input type="hidden" name="context" value="product">
+        <input type="hidden" name="mode" value="existing">
+        <input type="hidden" name="product" value="{{ product.pk }}">
+
+        <div class="form-row-2">
+          <div class="field">
+            <label for="prod-place-location">Location</label>
+            <select id="prod-place-location" name="location">
+              {% for value, label in location_choices %}
+                <option value="{{ value }}"{% if product.default_location_id and value == product.default_location_id|stringformat:"s" %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="prod-place-qty">Quantity ({{ product.unit }})</label>
+            <input id="prod-place-qty" type="number" name="quantity" value="1" min="0.01" step="any" inputmode="decimal" required>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label for="prod-place-exp">Expiry date <span class="muted">(optional)</span></label>
+            <input id="prod-place-exp" type="date" name="expires_at" value="{{ suggested_expiry_iso }}">
+          </div>
+          <div class="field">
+            <label for="prod-place-notes">Batch note <span class="muted">(optional)</span></label>
+            <input id="prod-place-notes" type="text" name="notes" placeholder="e.g. Opened, brand, pack size">
+          </div>
+        </div>
+
+        <div class="inline-actions">
+          <button type="submit" class="btn btn-primary btn-sm">Place Stock</button>
+          <button type="button" class="btn btn-secondary btn-sm" @click="openPlace = false">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    {% if lots %}
+      <ul class="lot-list">
+        {% for lot in lots %}
+          <li class="lot-card" x-data="{ openManage: false, tab: 'move' }">
+            <div class="lot-row-main">
+              <div class="lot-info">
+                <div class="lot-title-row">
+                  {% if lot.location %}
+                    <a href="{% url 'qr_spot' code=lot.location.code %}" class="lot-name-link">
+                      {{ lot.location.name }}
+                      <span class="code-pill">{{ lot.location.code }}</span>
+                    </a>
+                  {% else %}
+                    <span class="item-name">Unassigned location</span>
+                  {% endif %}
+                </div>
+                <div class="item-meta">
+                  <span class="badge {{ lot|expiry_badge_class }}">
+                    {{ lot|expiry_label }}{% if lot.expires_at %} · {{ lot.expires_at|date:"Y-m-d" }}{% endif %}
+                  </span>
+                  {% if lot.notes %}
+                    <span class="muted">{{ lot.notes }}</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="lot-actions">
+                <span class="qty-pill">{{ lot.quantity|fmt_qty }} <span class="qty-unit">{{ product.unit }}</span></span>
+                <form
+                  method="post"
+                  action="{% url 'inventory:lot_take' pk=lot.pk %}"
+                  hx-post="{% url 'inventory:lot_take' pk=lot.pk %}"
+                  hx-target="#product-lots-section"
+                  hx-swap="outerHTML"
+                >
+                  {% csrf_token %}
+                  <input type="hidden" name="context" value="product">
+                  <input type="hidden" name="quantity" value="1">
+                  <button type="submit" class="btn btn-take btn-sm" aria-label="Take 1">−1</button>
+                </form>
+                <form
+                  method="post"
+                  action="{% url 'inventory:lot_quick_add' pk=lot.pk %}"
+                  hx-post="{% url 'inventory:lot_quick_add' pk=lot.pk %}"
+                  hx-target="#product-lots-section"
+                  hx-swap="outerHTML"
+                >
+                  {% csrf_token %}
+                  <input type="hidden" name="context" value="product">
+                  <input type="hidden" name="quantity" value="1">
+                  <button type="submit" class="btn btn-secondary btn-sm" aria-label="Add 1">+1</button>
+                </form>
+                <button type="button" class="btn btn-secondary btn-sm" @click="openManage = !openManage" x-text="openManage ? 'Hide' : 'Manage'"></button>
+              </div>
+            </div>
+
+            <div class="lot-edit-panel" x-show="openManage" x-cloak x-transition>
+              <div class="segmented-control" role="tablist">
+                <button type="button" class="seg-btn" :class="{ active: tab === 'move' }" @click="tab = 'move'">Move</button>
+                <button type="button" class="seg-btn" :class="{ active: tab === 'adjust' }" @click="tab = 'adjust'">Adjust</button>
+                <button type="button" class="seg-btn" :class="{ active: tab === 'take' }" @click="tab = 'take'">Take Qty</button>
+              </div>
+
+              <form
+                x-show="tab === 'move'"
+                method="post"
+                action="{% url 'inventory:lot_move' pk=lot.pk %}"
+                hx-post="{% url 'inventory:lot_move' pk=lot.pk %}"
+                hx-target="#product-lots-section"
+                hx-swap="outerHTML"
+                class="stack-sm"
+              >
+                {% csrf_token %}
+                <input type="hidden" name="context" value="product">
+                <div class="form-row-2">
+                  <div class="field">
+                    <label>Destination</label>
+                    <select name="target_location">
+                      {% for value, label in location_choices %}
+                        <option value="{{ value }}"{% if lot.location_id and value == lot.location_id|stringformat:"s" %} selected{% endif %}>{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Quantity <span class="muted">(blank = all {{ lot.quantity|fmt_qty }})</span></label>
+                    <input type="number" name="quantity" min="0.01" max="{{ lot.quantity }}" step="any" inputmode="decimal" placeholder="{{ lot.quantity|fmt_qty }}">
+                  </div>
+                </div>
+                <div class="inline-actions">
+                  <button type="submit" class="btn btn-primary btn-sm">Move Stock</button>
+                </div>
+              </form>
+
+              <form
+                x-show="tab === 'adjust'"
+                x-cloak
+                method="post"
+                action="{% url 'inventory:lot_adjust' pk=lot.pk %}"
+                hx-post="{% url 'inventory:lot_adjust' pk=lot.pk %}"
+                hx-target="#product-lots-section"
+                hx-swap="outerHTML"
+                class="stack-sm"
+              >
+                {% csrf_token %}
+                <input type="hidden" name="context" value="product">
+                <div class="form-row-2">
+                  <div class="field">
+                    <label>New quantity <span class="muted">(0 removes lot)</span></label>
+                    <input type="number" name="quantity" value="{{ lot.quantity|fmt_qty }}" min="0" step="any" inputmode="decimal" required>
+                  </div>
+                  <div class="field">
+                    <label>Expiry date <span class="muted">(optional)</span></label>
+                    <input type="date" name="expires_at" value="{% if lot.expires_at %}{{ lot.expires_at|date:'Y-m-d' }}{% endif %}">
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Batch note <span class="muted">(optional)</span></label>
+                  <input type="text" name="notes" value="{{ lot.notes }}">
+                </div>
+                <div class="inline-actions">
+                  <button type="submit" class="btn btn-primary btn-sm">Save Adjustment</button>
+                </div>
+              </form>
+
+              <form
+                x-show="tab === 'take'"
+                x-cloak
+                method="post"
+                action="{% url 'inventory:lot_take' pk=lot.pk %}"
+                hx-post="{% url 'inventory:lot_take' pk=lot.pk %}"
+                hx-target="#product-lots-section"
+                hx-swap="outerHTML"
+                class="inline-actions"
+              >
+                {% csrf_token %}
+                <input type="hidden" name="context" value="product">
+                <input type="number" name="quantity" value="1" min="0.01" max="{{ lot.quantity }}" step="any" inputmode="decimal" class="inline-qty-input" aria-label="Quantity to take" required>
+                <button type="submit" class="btn btn-take btn-sm">Take {{ product.unit }}</button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No stock lots recorded for this product yet. Click <strong>+ Place Stock</strong> to add one.</p>
+    {% endif %}
+  </section>
+
+  <!-- Recent Activity -->
+  <section class="card stack-sm">
+    <h2>Recent Activity</h2>
+    {% if events %}
+      <ul class="activity-list">
+        {% for ev in events %}
+          <li class="activity-row{% if ev.is_undone %} activity-undone{% endif %}">
+            <div class="activity-main">
+              <div class="meta-row">
+                {% if ev.action == "add" %}
+                  <span class="badge badge-ok">Placed</span>
+                {% elif ev.action == "take" %}
+                  <span class="badge badge-warning">Taken</span>
+                {% elif ev.action == "move" %}
+                  <span class="badge badge-neutral">Moved</span>
+                {% else %}
+                  <span class="badge badge-neutral">Adjusted</span>
+                {% endif %}
+                <strong>
+                  {% if ev.action == "move" %}
+                    {{ ev.delta|fmt_qty }} {{ product.unit }}
+                  {% else %}
+                    {% if ev.delta > 0 %}+{% endif %}{{ ev.delta|fmt_qty }} {{ product.unit }}
+                  {% endif %}
+                </strong>
+                {% if ev.action == "move" %}
+                  <span class="muted">
+                    {% if ev.from_location %}{{ ev.from_location.name }}{% else %}Unassigned{% endif %}
+                    →
+                    {% if ev.location %}{{ ev.location.name }}{% else %}Unassigned{% endif %}
+                  </span>
+                {% elif ev.location %}
+                  <span class="muted">@ {{ ev.location.name }}</span>
+                {% endif %}
+                {% if ev.is_undone %}
+                  <span class="badge badge-neutral">Undone</span>
+                {% endif %}
+              </div>
+              <span class="activity-meta">
+                {{ ev.created_at|date:"M d, H:i" }}{% if ev.user %} · {{ ev.user.username }}{% endif %}
+              </span>
+            </div>
+            {% if not ev.is_undone %}
+              <form
+                method="post"
+                action="{% url 'inventory:event_undo' pk=ev.pk %}"
+                hx-post="{% url 'inventory:event_undo' pk=ev.pk %}"
+                hx-target="#product-lots-section"
+                hx-swap="outerHTML"
+              >
+                {% csrf_token %}
+                <input type="hidden" name="context" value="product">
+                <button type="submit" class="btn btn-secondary btn-sm">Undo</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No stock changes recorded yet.</p>
+    {% endif %}
+  </section>
+</div>

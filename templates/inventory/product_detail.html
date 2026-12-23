@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} · Horreum{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'inventory:list' %}">Inventory</a>
+  <span class="breadcrumb-sep" aria-hidden="true">/</span>
+  <span class="breadcrumb-current">{{ product.name }}</span>
+</nav>
+
+<div class="page-header page-header-wrap">
+  <div class="stack-xs">
+    <h1>{{ product.name }}</h1>
+    <div class="meta-row">
+      {% if product.category %}
+        <span class="badge badge-ok">{{ product.category.name }}</span>
+      {% else %}
+        <span class="badge badge-neutral">Uncategorized</span>
+      {% endif %}
+      <span class="badge badge-neutral">Unit: {{ product.get_unit_display }}</span>
+      {% if product.barcode %}
+        <span class="code-pill">{{ product.barcode }}</span>
+      {% endif %}
+    </div>
+    {% if product.notes %}
+      <p class="muted">{{ product.notes }}</p>
+    {% endif %}
+  </div>
+  <div class="inline-actions">
+    <a href="{% url 'inventory:product_edit' pk=product.pk %}" class="btn btn-secondary btn-sm">Edit</a>
+  </div>
+</div>
+
+{% include "inventory/partials/product_lots_panel.html" %}
+
+<section class="card danger-zone-row">
+  <div>
+    <h3>Delete Product</h3>
+    <p class="muted">Removes this product, all its stock lots, and stock history.</p>
+  </div>
+  <form
+    method="post"
+    action="{% url 'inventory:product_delete' pk=product.pk %}"
+    onsubmit="return confirm('Delete \'{{ product.name|escapejs }}\' and all its stock lots?');"
+  >
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+  </form>
+</section>
+{% endblock %}

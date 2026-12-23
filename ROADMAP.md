@@ -19,7 +19,7 @@
 - In-app QR camera scanner (`html5-qrcode`) for continuous scanning sessions
 - Print-ready SVG QR label sheets powered by `segno`
 
-### Milestone 3 — Inventory, Stock Lots & Dashboard
+### Milestone 3 — Inventory, Stock Lots & Dashboard (Done)
 - `Category`, `Product`, `StockLot`, and `StockEvent` models
   - Note: `default_shelf_life_days` on `Product` is **optional/nullable** — batches can have explicit `expires_at` dates entered when placed, and non-perishable items (e.g. toilet paper) don't need expiry tracking.
 - Business logic isolated in `services.py` modules for reuse by future API/AI layers
@@ -43,3 +43,5 @@
 - **Expiration notifications:** Alerts via `ntfy`, webhooks, or email.
 - **REST API & external integrations:** Django Ninja API with OpenAPI docs for external shopping-list apps.
 - **AI agent integrations:** Recipe and meal suggestions based on available and soon-to-expire stock.
+- **Top-level / hierarchical categories:** Group categories under top-level parent categories (e.g. `Tools` → `Hand Tools`, `Power Tools`), supporting parent/child category organization and filtering by either top-level or subcategory.
+- **Multilanguage support (i18n):** Internationalize UI strings and date/number formatting (Django i18n/l10n) with a selectable household or per-user language.

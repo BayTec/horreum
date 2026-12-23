@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Inventory · Horreum{% endblock %}
+
+{% block content %}
+<div class="page-header page-header-wrap">
+  <div>
+    <h1>Inventory</h1>
+    <p class="muted">{{ total_product_count }} product{{ total_product_count|pluralize }} tracked across your home.</p>
+  </div>
+  <div class="inline-actions">
+    <a href="{% url 'inventory:category_list' %}" class="btn btn-secondary">Categories</a>
+    <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">+ New Product</a>
+  </div>
+</div>
+
+<section class="card stack-sm search-card">
+  <form
+    id="inventory-filter-form"
+    method="get"
+    action="{% url 'inventory:list' %}"
+    class="stack-sm"
+    role="search"
+    hx-get="{% url 'inventory:list' %}"
+    hx-trigger="input changed delay:220ms from:#inv-search, search from:#inv-search, change from:select"
+    hx-target="#product-list-container"
+    hx-swap="outerHTML"
+    hx-push-url="true"
+  >
+    <input type="hidden" name="status" value="{{ selected_status }}">
+    <div class="search-form">
+      <input
+        id="inv-search"
+        type="search"
+        name="q"
+        value="{{ query }}"
+        placeholder="Search products, categories, barcodes, notes..."
+        aria-label="Search inventory"
+        class="search-input"
+      >
+      {% if has_filters %}
+        <a href="{% url 'inventory:list' %}" class="btn btn-secondary btn-sm">Clear</a>
+      {% endif %}
+    </div>
+
+    <div class="filter-grid">
+      <div class="field">
+        <label for="filter-category" class="sr-only">Category</label>
+        <select id="filter-category" name="category" aria-label="Filter by category">
+          <option value="">All categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat.pk }}"{% if selected_category == cat.pk|stringformat:"s" %} selected{% endif %}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter-location" class="sr-only">Location</label>
+        <select id="filter-location" name="location" aria-label="Filter by location">
+          {% for value, label in location_choices %}
+            <option value="{{ value }}"{% if selected_location == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </form>
+
+  <div class="filter-chips" role="tablist" aria-label="Status filters">
+    {% for key, label in status_filters %}
+      <a
+        href="{% url 'inventory:list' %}?q={{ query|urlencode }}&category={{ selected_category|urlencode }}&location={{ selected_location|urlencode }}&status={{ key|urlencode }}"
+        class="chip{% if selected_status == key %} active{% endif %}"
+      >{{ label }}</a>
+    {% endfor %}
+  </div>
+</section>
+
+{% include "inventory/partials/product_list.html" %}
+{% endblock %}

@@ -6,4 +6,18 @@ app_name = "inventory"
 
 urlpatterns = [
     path("", views.inventory_list, name="list"),
+    path("products/create/", views.product_create, name="product_create"),
+    path("products/<int:pk>/", views.product_detail, name="product_detail"),
+    path("products/<int:pk>/edit/", views.product_edit, name="product_edit"),
+    path("products/<int:pk>/delete/", views.product_delete, name="product_delete"),
+    path("stock/place/", views.stock_place, name="stock_place"),
+    path("lots/<int:pk>/take/", views.lot_take, name="lot_take"),
+    path("lots/<int:pk>/add/", views.lot_quick_add, name="lot_quick_add"),
+    path("lots/<int:pk>/move/", views.lot_move, name="lot_move"),
+    path("lots/<int:pk>/adjust/", views.lot_adjust, name="lot_adjust"),
+    path("events/<int:pk>/undo/", views.event_undo, name="event_undo"),
+    path("categories/", views.category_list, name="category_list"),
+    path("categories/create/", views.category_create, name="category_create"),
+    path("categories/<int:pk>/edit/", views.category_edit, name="category_edit"),
+    path("categories/<int:pk>/delete/", views.category_delete, name="category_delete"),
 ]
