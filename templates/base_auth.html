@@ -1,0 +1,46 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f5f4a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Horreum">
+  <title>{% block title %}Horreum{% endblock %}</title>
+  <link rel="manifest" href="{% url 'core:manifest' %}">
+  <link rel="icon" href="{% static 'icons/icon.svg' %}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{% static 'icons/icon-192.png' %}">
+  <link rel="stylesheet" href="{% static 'css/horreum.css' %}">
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+</head>
+<body class="auth-body">
+  <main class="auth-shell">
+    <div class="auth-brand">
+      <img src="{% static 'icons/icon.svg' %}" alt="Horreum" class="brand-logo">
+      <span class="brand-name">Horreum</span>
+    </div>
+
+    {% if messages %}
+      <div class="toast-stack" role="status" aria-live="polite">
+        {% for message in messages %}
+          <div class="toast toast-{{ message.tags|default:'info' }}" x-data="{ open: true }" x-show="open" x-transition>
+            <span>{{ message }}</span>
+            <button type="button" class="toast-close" @click="open = false" aria-label="Dismiss">&times;</button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("{% url 'core:sw' %}").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

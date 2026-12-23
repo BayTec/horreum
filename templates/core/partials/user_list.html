@@ -1,0 +1,82 @@
+<div id="household-users" class="stack-md">
+  {% if user_error %}
+    <div class="alert alert-error" role="alert">{{ user_error }}</div>
+  {% endif %}
+
+  <ul class="member-list">
+    {% for member in members %}
+      <li class="member-row">
+        <div class="member-meta">
+          <span class="member-name">{{ member.username }}</span>
+          <div class="member-badges">
+            {% if member.pk == request.user.pk %}
+              <span class="badge badge-ok">You</span>
+            {% endif %}
+            {% if member.is_superuser %}
+              <span class="badge badge-warning">Owner</span>
+            {% elif member.is_staff %}
+              <span class="badge badge-neutral">Admin</span>
+            {% else %}
+              <span class="badge badge-neutral">Member</span>
+            {% endif %}
+          </div>
+        </div>
+        {% if can_manage_users and member.pk != request.user.pk %}
+          <form
+            method="post"
+            action="{% url 'core:user_delete' member.pk %}"
+            hx-post="{% url 'core:user_delete' member.pk %}"
+            hx-target="#household-users"
+            hx-swap="outerHTML"
+            hx-confirm="Remove '{{ member.username }}' from this household?"
+          >
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger-ghost btn-sm">Remove</button>
+          </form>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+
+  {% if can_manage_users %}
+    <div class="divider"></div>
+    <form
+      method="post"
+      action="{% url 'core:user_add' %}"
+      hx-post="{% url 'core:user_add' %}"
+      hx-target="#household-users"
+      hx-swap="outerHTML"
+      class="stack-sm"
+      novalidate
+    >
+      {% csrf_token %}
+      <h3>Add Household Member</h3>
+      {% if add_user_form.non_field_errors %}
+        <div class="alert alert-error">{{ add_user_form.non_field_errors }}</div>
+      {% endif %}
+      <div class="form-row-2">
+        <div class="field">
+          <label for="{{ add_user_form.username.id_for_label }}">Username</label>
+          {{ add_user_form.username }}
+          {% if add_user_form.username.errors %}
+            <ul class="field-errors">{% for error in add_user_form.username.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+        <div class="field">
+          <label for="{{ add_user_form.password.id_for_label }}">Password</label>
+          {{ add_user_form.password }}
+          {% if add_user_form.password.errors %}
+            <ul class="field-errors">{% for error in add_user_form.password.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+      </div>
+      <label class="checkbox-field">
+        {{ add_user_form.is_staff }}
+        <span>{{ add_user_form.is_staff.label }}</span>
+      </label>
+      <div>
+        <button type="submit" class="btn btn-primary">Add Member</button>
+      </div>
+    </form>
+  {% endif %}
+</div>

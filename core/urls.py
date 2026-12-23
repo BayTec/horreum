@@ -1,0 +1,18 @@
+from django.urls import path
+
+from . import views
+
+app_name = "core"
+
+urlpatterns = [
+    path("", views.dashboard_view, name="dashboard"),
+    path("setup/", views.setup_view, name="setup"),
+    path("login/", views.HorreumLoginView.as_view(), name="login"),
+    path("logout/", views.HorreumLogoutView.as_view(), name="logout"),
+    path("settings/", views.settings_view, name="settings"),
+    path("settings/users/add/", views.user_add_view, name="user_add"),
+    path("settings/users/<int:user_id>/delete/", views.user_delete_view, name="user_delete"),
+    path("health/", views.health_view, name="health"),
+    path("manifest.webmanifest", views.manifest_view, name="manifest"),
+    path("sw.js", views.service_worker_view, name="sw"),
+]

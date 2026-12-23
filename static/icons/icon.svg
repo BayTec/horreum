@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Horreum">
+  <rect width="512" height="512" rx="112" fill="#1f5f4a"/>
+  <path d="M128 164L256 96l128 68v24H128v-24z" fill="#e6f2ed"/>
+  <rect x="136" y="212" width="240" height="28" rx="8" fill="#e6f2ed"/>
+  <rect x="136" y="292" width="240" height="28" rx="8" fill="#e6f2ed"/>
+  <rect x="136" y="372" width="240" height="28" rx="8" fill="#e6f2ed"/>
+  <rect x="156" y="248" width="52" height="36" rx="6" fill="#9fd0bd"/>
+  <rect x="224" y="248" width="64" height="36" rx="6" fill="#f2b880"/>
+  <rect x="304" y="248" width="52" height="36" rx="6" fill="#9fd0bd"/>
+  <rect x="156" y="328" width="90" height="36" rx="6" fill="#f2b880"/>
+  <rect x="262" y="328" width="94" height="36" rx="6" fill="#9fd0bd"/>
+</svg>

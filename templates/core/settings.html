@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Settings · Horreum{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Settings</h1>
+    <p class="muted">Manage household accounts and inspect instance details.</p>
+  </div>
+</div>
+
+<section class="card stack-md">
+  <div class="card-header">
+    <h2>Household Members</h2>
+    <p class="muted">Everyone in this list shares the same home inventory.</p>
+  </div>
+  {% include "core/partials/user_list.html" %}
+</section>
+
+<section class="card stack-md">
+  <div class="card-header">
+    <h2>Instance Info</h2>
+  </div>
+  <dl class="info-list">
+    <div>
+      <dt>Horreum</dt>
+      <dd>v{{ instance_info.version }}</dd>
+    </div>
+    <div>
+      <dt>Python</dt>
+      <dd>{{ instance_info.python_version }}</dd>
+    </div>
+    <div>
+      <dt>Django</dt>
+      <dd>{{ instance_info.django_version }}</dd>
+    </div>
+    <div>
+      <dt>Database</dt>
+      <dd>{{ instance_info.db_engine }}</dd>
+    </div>
+    <div>
+      <dt>Base URL (QR links)</dt>
+      <dd>{{ instance_info.base_url }}</dd>
+    </div>
+  </dl>
+</section>
+{% endblock %}

@@ -1,0 +1,24 @@
+services:
+  horreum:
+    build: .
+    container_name: horreum
+    restart: unless-stopped
+    ports:
+      - "${HORREUM_PORT:-8000}:8000"
+    environment:
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-*}"
+      # Optional: leave SECRET_KEY unset to auto-generate and persist in /data/.secret_key
+      # SECRET_KEY: ""
+      # Optional: public URL used when generating printable QR code links
+      # HORREUM_BASE_URL: "https://horreum.example.com"
+      # Optional: required when running behind HTTPS reverse proxy
+      # CSRF_TRUSTED_ORIGINS: "https://horreum.example.com"
+      # Optional: container timezone (default UTC)
+      # TZ: "Europe/Berlin"
+      # Optional: switch from default SQLite (/data/db.sqlite3) to PostgreSQL
+      # DATABASE_URL: "postgres://horreum:password@db:5432/horreum"
+    volumes:
+      - horreum_data:/data
+
+volumes:
+  horreum_data:
