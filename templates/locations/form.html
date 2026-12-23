@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{% if is_edit %}Edit {{ location.name }}{% else %}New Location{% endif %} · Horreum{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{% if is_edit %}Edit {{ location.name }}{% else %}New Location{% endif %}</h1>
+    <p class="muted">{% if is_edit %}Update details or move this location inside your hierarchy.{% else %}Add a room, storage unit, shelf, spot, or container.{% endif %}</p>
+  </div>
+</div>
+
+<section class="card">
+  <form method="post" class="stack-md" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="field">
+      <label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+      {{ form.name }}
+      {% if form.name.errors %}<ul class="field-errors">{% for e in form.name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <div class="form-row-2">
+      <div class="field">
+        <label for="{{ form.parent.id_for_label }}">{{ form.parent.label }}</label>
+        {{ form.parent }}
+        {% if form.parent.errors %}<ul class="field-errors">{% for e in form.parent.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="field">
+        <label for="{{ form.kind.id_for_label }}">{{ form.kind.label }}</label>
+        {{ form.kind }}
+        {% if form.kind.errors %}<ul class="field-errors">{% for e in form.kind.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div class="field">
+        <label for="{{ form.row.id_for_label }}">{{ form.row.label }} <span class="muted">(optional)</span></label>
+        {{ form.row }}
+        {% if form.row.errors %}<ul class="field-errors">{% for e in form.row.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="field">
+        <label for="{{ form.column.id_for_label }}">{{ form.column.label }} <span class="muted">(optional)</span></label>
+        {{ form.column }}
+        {% if form.column.errors %}<ul class="field-errors">{% for e in form.column.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div class="field">
+        <label for="{{ form.code.id_for_label }}">QR Code <span class="muted">(optional)</span></label>
+        {{ form.code }}
+        {% if form.code.help_text %}<span class="field-help">{{ form.code.help_text }}</span>{% endif %}
+        {% if form.code.errors %}<ul class="field-errors">{% for e in form.code.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="field">
+        <label for="{{ form.sort_order.id_for_label }}">Sort Order</label>
+        {{ form.sort_order }}
+        {% if form.sort_order.errors %}<ul class="field-errors">{% for e in form.sort_order.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }} <span class="muted">(optional)</span></label>
+      {{ form.notes }}
+      {% if form.notes.errors %}<ul class="field-errors">{% for e in form.notes.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <div class="inline-actions">
+      <button type="submit" class="btn btn-primary">{% if is_edit %}Save Changes{% else %}Create Location{% endif %}</button>
+      <a href="{{ cancel_url }}" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,63 @@
+<div id="location-tree-container" x-data="{ selected: [] }">
+  {% if rows %}
+    <div class="card tree-card">
+      <div class="tree-toolbar" x-show="selected.length > 0" x-transition>
+        <span class="muted"><strong x-text="selected.length"></strong> selected</span>
+        <div class="inline-actions">
+          <button type="button" class="btn btn-secondary btn-sm" @click="selected = []">Clear</button>
+          <a
+            :href="'{% url 'locations:labels' %}?codes=' + encodeURIComponent(selected.join(','))"
+            class="btn btn-primary btn-sm"
+          >Print Selected Labels</a>
+        </div>
+      </div>
+
+      <ul class="location-tree">
+        {% for entry in rows %}
+          {% with loc=entry.location %}
+            <li class="tree-row" style="--depth: {{ entry.depth }};">
+              <div class="tree-row-main">
+                <input
+                  type="checkbox"
+                  value="{{ loc.code }}"
+                  x-model="selected"
+                  aria-label="Select {{ loc.name }} for label printing"
+                  class="tree-checkbox"
+                >
+                <a href="{% url 'qr_spot' code=loc.code %}" class="tree-link">
+                  <span class="tree-name">{{ loc.name }}</span>
+                  <span class="tree-meta">
+                    <span class="badge badge-neutral">{{ loc.get_kind_display }}</span>
+                    <span class="code-pill">{{ loc.code }}</span>
+                    {% if loc.position_label %}
+                      <span class="muted tree-pos">{{ loc.position_label }}</span>
+                    {% endif %}
+                  </span>
+                </a>
+              </div>
+              <div class="tree-row-actions">
+                <a href="{% url 'locations:create' %}?parent={{ loc.pk }}" class="btn btn-secondary btn-sm" title="Add child location inside {{ loc.name }}">+ Add</a>
+              </div>
+            </li>
+          {% endwith %}
+        {% endfor %}
+      </ul>
+    </div>
+  {% elif query %}
+    <section class="card empty-state stack-sm">
+      <h2>No locations match "{{ query }}"</h2>
+      <p class="muted">Try another name, room, or QR code.</p>
+      <div>
+        <a href="{% url 'locations:list' %}" class="btn btn-secondary">Clear Search</a>
+      </div>
+    </section>
+  {% else %}
+    <section class="card empty-state stack-sm">
+      <h2>No locations yet</h2>
+      <p class="muted">Create your first room, cabinet, or shelf unit. Once a shelf exists, you can bulk-generate spots (like 3 rows × 4 positions) and print QR labels in seconds.</p>
+      <div>
+        <a href="{% url 'locations:create' %}" class="btn btn-primary">+ Create First Location</a>
+      </div>
+    </section>
+  {% endif %}
+</div>

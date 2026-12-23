@@ -12,7 +12,7 @@
 - Installable PWA (`manifest.webmanifest`, service worker, SVG/PNG icons)
 - Single-container `Dockerfile`, `docker-compose.yml`, and `/health/` endpoint
 
-### Milestone 2 — Locations, QR Scanner & Printable Labels
+### Milestone 2 — Locations, QR Scanner & Printable Labels (Done)
 - Flexible `Location` tree (`parent` self-FK, `kind`: room/unit/shelf/spot/container, optional `row`/`column`, unique short `code`)
 - Bulk shelf-grid creator (e.g. `3 rows × 4 positions`)
 - `/q/<code>/` direct URL landing screen (works from native phone camera)

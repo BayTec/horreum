@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Bulk Shelf Grid · {{ parent.name }} · Horreum{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'locations:list' %}">Locations</a>
+  {% for crumb in breadcrumb %}
+    <span class="breadcrumb-sep" aria-hidden="true">/</span>
+    <a href="{% url 'qr_spot' code=crumb.code %}">{{ crumb.name }}</a>
+  {% endfor %}
+  <span class="breadcrumb-sep" aria-hidden="true">/</span>
+  <span class="breadcrumb-current">Bulk Grid</span>
+</nav>
+
+<div class="page-header">
+  <div>
+    <h1>Bulk-Create Shelf Spots</h1>
+    <p class="muted">Generate a grid of positions inside <strong>{{ parent.name }}</strong> (max 100 spots per batch).</p>
+  </div>
+</div>
+
+<section
+  class="card"
+  x-data="{
+    rows: {{ form.rows.value|default:3 }},
+    cols: {{ form.cols.value|default:4 }},
+    rowStyle: '{{ form.row_style.value|default:'numeric' }}',
+    colStyle: '{{ form.col_style.value|default:'numeric' }}',
+    namePrefix: '{{ form.name_prefix.value|default:'Spot'|escapejs }}',
+    codePrefix: '{{ form.code_prefix.value|default:''|escapejs }}',
+    labelFor(i, style) {
+      if (style !== 'alpha') return String(i);
+      let n = i, out = '';
+      while (n > 0) {
+        n -= 1;
+        out = String.fromCharCode(65 + (n % 26)) + out;
+        n = Math.floor(n / 26);
+      }
+      return out;
+    },
+    get total() {
+      const r = parseInt(this.rows) || 0;
+      const c = parseInt(this.cols) || 0;
+      return r * c;
+    },
+    sample(r, c) {
+      const rl = this.labelFor(r, this.rowStyle);
+      const cl = this.labelFor(c, this.colStyle);
+      const sep = (this.rowStyle === 'numeric' && this.colStyle === 'numeric') ? '-' : '';
+      const p = this.namePrefix.trim();
+      return p ? `${p} ${rl}${sep}${cl}` : `${rl}${sep}${cl}`;
+    },
+    sampleCode(r, c) {
+      const cp = this.codePrefix.trim().toUpperCase().replace(/[^A-Z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '');
+      if (!cp) return 'auto';
+      const rl = this.labelFor(r, this.rowStyle);
+      const cl = this.labelFor(c, this.colStyle);
+      const sep = (this.rowStyle === 'numeric' && this.colStyle === 'numeric') ? '-' : '';
+      return `${cp}-${rl}${sep}${cl}`;
+    }
+  }"
+>
+  <form method="post" class="stack-md" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="form-row-2">
+      <div class="field">
+        <label for="{{ form.rows.id_for_label }}">{{ form.rows.label }}</label>
+        <input type="number" name="rows" id="{{ form.rows.id_for_label }}" min="1" max="20" x-model="rows" required>
+        {% if form.rows.errors %}<ul class="field-errors">{% for e in form.rows.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="field">
+        <label for="{{ form.cols.id_for_label }}">{{ form.cols.label }}</label>
+        <input type="number" name="cols" id="{{ form.cols.id_for_label }}" min="1" max="20" x-model="cols" required>
+        {% if form.cols.errors %}<ul class="field-errors">{% for e in form.cols.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div class="field">
+        <label for="{{ form.row_style.id_for_label }}">{{ form.row_style.label }}</label>
+        <select name="row_style" id="{{ form.row_style.id_for_label }}" x-model="rowStyle">
+          {% for value, label in form.fields.row_style.choices %}
+            <option value="{{ value }}"{% if form.row_style.value == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="{{ form.col_style.id_for_label }}">{{ form.col_style.label }}</label>
+        <select name="col_style" id="{{ form.col_style.id_for_label }}" x-model="colStyle">
+          {% for value, label in form.fields.col_style.choices %}
+            <option value="{{ value }}"{% if form.col_style.value == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div class="field">
+        <label for="{{ form.name_prefix.id_for_label }}">{{ form.name_prefix.label }}</label>
+        <input type="text" name="name_prefix" id="{{ form.name_prefix.id_for_label }}" x-model="namePrefix" placeholder="e.g. Spot, Bin, Slot">
+      </div>
+      <div class="field">
+        <label for="{{ form.code_prefix.id_for_label }}">Code Prefix <span class="muted">(optional)</span></label>
+        <input type="text" name="code_prefix" id="{{ form.code_prefix.id_for_label }}" x-model="codePrefix" placeholder="Optional, e.g. P-A" autocapitalize="characters" spellcheck="false">
+        <span class="field-help">{{ form.code_prefix.help_text }}</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="{{ form.kind.id_for_label }}">{{ form.kind.label }}</label>
+      {{ form.kind }}
+    </div>
+
+    <div class="preview-box" x-show="total > 0">
+      <div class="preview-title">
+        Will create <strong x-text="total"></strong> spot<span x-show="total !== 1">s</span>
+        <span class="badge badge-danger" x-show="total > 100">Max 100</span>
+      </div>
+      <p class="muted">
+        Examples:
+        <strong x-text="sample(1, 1)"></strong> (<span class="code-pill" x-text="sampleCode(1, 1)"></span>)
+        <template x-if="total > 1">
+          <span>… <strong x-text="sample(Math.max(1, parseInt(rows) || 1), Math.max(1, parseInt(cols) || 1))"></strong> (<span class="code-pill" x-text="sampleCode(Math.max(1, parseInt(rows) || 1), Math.max(1, parseInt(cols) || 1))"></span>)</span>
+        </template>
+      </p>
+    </div>
+
+    <div class="inline-actions">
+      <button type="submit" class="btn btn-primary" :disabled="total < 1 || total > 100">
+        Create <span x-text="total > 0 ? total : ''"></span>&nbsp;Spots
+      </button>
+      <a href="{% url 'qr_spot' code=parent.code %}" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

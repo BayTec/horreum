@@ -13,6 +13,7 @@ from django.templatetags.static import static
 from django.views.decorators.http import require_GET, require_POST
 
 from horreum import __version__
+from locations.models import Location
 
 from .forms import HouseholdUserCreateForm, LoginForm, SetupForm
 
@@ -70,7 +71,7 @@ def dashboard_view(request):
         "expiring_soon": 0,
         "low_stock": 0,
         "total_items": 0,
-        "locations": 0,
+        "locations": Location.objects.count(),
     }
     return render(
         request,

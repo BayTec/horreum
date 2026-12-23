@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Printable QR Labels · Horreum{% endblock %}
+
+{% block content %}
+<div class="page-header page-header-wrap no-print">
+  <div>
+    <h1>Printable QR Labels</h1>
+    <p class="muted">{{ labels|length }} label{{ labels|length|pluralize }} ready to print{% if root_location %} under <strong>{{ root_location.name }}</strong>{% endif %}.</p>
+  </div>
+  <div class="inline-actions">
+    <a href="{% url 'locations:list' %}" class="btn btn-secondary">Back</a>
+    <button type="button" class="btn btn-primary" onclick="window.print()">Print Labels</button>
+  </div>
+</div>
+
+<section class="card no-print">
+  <form method="get" action="{% url 'locations:labels' %}" class="label-filter-form">
+    {% if codes_query %}
+      <input type="hidden" name="codes" value="{{ codes_query }}">
+      <div class="field">
+        <label>Selection</label>
+        <div class="inline-actions">
+          <span class="badge badge-ok">{{ codes_query }}</span>
+          <a href="{% url 'locations:labels' %}" class="btn btn-secondary btn-sm">Clear Selection</a>
+        </div>
+      </div>
+    {% else %}
+      <div class="field">
+        <label for="id_root">Branch / Location</label>
+        <select name="root" id="id_root">
+          <option value="">All locations</option>
+          {% for entry in all_locations %}
+            <option value="{{ entry.location.code }}"{% if root_code == entry.location.code %} selected{% endif %}>
+              {% if entry.depth == 1 %}— {% elif entry.depth == 2 %}— — {% elif entry.depth >= 3 %}— — — {% endif %}{{ entry.location.name }} [{{ entry.location.code }}]
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endif %}
+
+    <div class="field">
+      <label for="id_size">Label Size</label>
+      <select name="size" id="id_size">
+        <option value="compact"{% if size == "compact" %} selected{% endif %}>Compact (small bins)</option>
+        <option value="standard"{% if size == "standard" %} selected{% endif %}>Standard (shelves)</option>
+        <option value="large"{% if size == "large" %} selected{% endif %}>Large (rooms / doors)</option>
+      </select>
+    </div>
+
+    <label class="checkbox-field label-filter-check">
+      <input type="checkbox" name="spots_only" value="1"{% if spots_only %} checked{% endif %}>
+      <span>Spots only</span>
+    </label>
+
+    <div>
+      <button type="submit" class="btn btn-secondary">Apply</button>
+    </div>
+  </form>
+</section>
+
+{% if labels %}
+  <section class="label-grid label-size-{{ size }}">
+    {% for item in labels %}
+      <article class="label-card">
+        <div class="label-qr">
+          {{ item.qr_svg|safe }}
+        </div>
+        <div class="label-info">
+          <div class="label-name">{{ item.location.name }}</div>
+          <div class="label-path">{{ item.full_path }}</div>
+          {% if item.location.position_label %}
+            <div class="label-pos">{{ item.location.position_label }}</div>
+          {% endif %}
+          <div class="label-code">{{ item.location.code }}</div>
+        </div>
+      </article>
+    {% endfor %}
+  </section>
+{% else %}
+  <section class="card empty-state stack-sm no-print">
+    <h2>No labels match these filters</h2>
+    <p class="muted">Uncheck "Spots only" or create a location first.</p>
+    <div>
+      <a href="{% url 'locations:create' %}" class="btn btn-primary">+ New Location</a>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

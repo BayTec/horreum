@@ -54,8 +54,21 @@
   </div>
 </section>
 
-<section class="card empty-state">
-  <h2>Your inventory is ready to set up</h2>
-  <p class="muted">Milestone 1 (auth, household members, mobile PWA shell, and Docker Compose) is live. Next up in Milestone 2: storage locations, bulk shelf spots, and printable QR labels.</p>
+<section class="card empty-state stack-sm">
+  {% if summary.locations == 0 %}
+    <h2>Create your first storage location</h2>
+    <p class="muted">Start by adding a room, shelf, or storage unit — then bulk-generate spots and print QR labels to scan from your phone.</p>
+    <div class="inline-actions">
+      <a href="{% url 'locations:create' %}" class="btn btn-primary">Create Location</a>
+      <a href="{% url 'locations:scan' %}" class="btn btn-secondary">Open Scanner</a>
+    </div>
+  {% else %}
+    <h2>{{ summary.locations }} location{{ summary.locations|pluralize }} ready for QR labels</h2>
+    <p class="muted">Next up in Milestone 3: products, stock lots, expiration tracking, and one-tap take/place right from each QR spot page.</p>
+    <div class="inline-actions">
+      <a href="{% url 'locations:list' %}" class="btn btn-primary">Browse Locations</a>
+      <a href="{% url 'locations:labels' %}" class="btn btn-secondary">Print QR Labels</a>
+    </div>
+  {% endif %}
 </section>
 {% endblock %}

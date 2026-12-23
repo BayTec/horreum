@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Locations · Horreum{% endblock %}
+
+{% block content %}
+<div class="page-header page-header-wrap">
+  <div>
+    <h1>Locations</h1>
+    <p class="muted">{{ total_count }} location{{ total_count|pluralize }} in your home hierarchy.</p>
+  </div>
+  <div class="inline-actions">
+    <a href="{% url 'locations:labels' %}" class="btn btn-secondary">Print Labels</a>
+    <a href="{% url 'locations:create' %}" class="btn btn-primary">+ New Location</a>
+  </div>
+</div>
+
+{% if total_count > 0 %}
+  <div class="card search-card">
+    <form method="get" action="{% url 'locations:list' %}" class="search-form" role="search">
+      <input
+        type="search"
+        name="q"
+        value="{{ query }}"
+        placeholder="Search rooms, shelves, spots, or QR codes..."
+        aria-label="Search locations"
+        class="search-input"
+        hx-get="{% url 'locations:list' %}"
+        hx-trigger="input changed delay:200ms, search"
+        hx-target="#location-tree-container"
+        hx-swap="outerHTML"
+        hx-push-url="true"
+      >
+      {% if query %}
+        <a href="{% url 'locations:list' %}" class="btn btn-secondary btn-sm">Clear</a>
+      {% endif %}
+    </form>
+  </div>
+{% endif %}
+
+{% include "locations/partials/location_tree.html" %}
+{% endblock %}
