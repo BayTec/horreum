@@ -35,17 +35,29 @@
 
 ---
 
-## Post-v1 Backlog (Unscheduled)
-- **Product variations (per stock batch):** Attach specific brands or variations to individual `StockLot` batches under a generic `Product` (e.g. generic product `Beer` with batches for `Krombacher Pils` or `Früh Kölsch`), so you can track overall stock for the base item while seeing exactly which variations are on hand.
-- **Price tracking:** Record purchase prices on products/lots and track price changes over time.
-- **Usage statistics:** Monthly consumption metrics (e.g. milk per month), item turnover rate, and price trend charts.
-- **Barcode scanning:** EAN/UPC scanning with OpenFoodFacts auto-fill.
-- **Expiration notifications:** Alerts via `ntfy`, webhooks, or email.
-- **REST API & external integrations:** Django Ninja API with OpenAPI docs for external shopping-list apps.
-- **AI agent integrations:** Recipe and meal suggestions based on available and soon-to-expire stock.
-- **Top-level / hierarchical categories:** Group categories under top-level parent categories (e.g. `Tools` → `Hand Tools`, `Power Tools`), supporting parent/child category organization and filtering by either top-level or subcategory.
-- **Multilanguage support (i18n):** Internationalize UI strings and date/number formatting (Django i18n/l10n) with a selectable household or per-user language.
+## Post-v1 Milestones
+
+### Milestone 5 — Daily UX Polish & Timezone (v1.1)
 - **Bottom overlay toasts:** Anchor toast notifications (such as Undo) as a floating overlay at the bottom of the viewport so they are easier to reach with a thumb on mobile and never cause the page layout to jump when appearing or disappearing.
-- **Purchase units & base unit conversion:** Define one base tracking unit per `Product` alongside optional purchase/pack units with conversion factors (e.g. base unit `bottle`, purchase unit `box` = `24` bottles), so adding 1 box automatically adds 24 bottles to stock.
 - **Quantity selector for "+ Shop" on product detail:** Allow choosing a quantity (multiple pieces at once, not just 1) when adding a product to the shopping list from its product detail page.
 - **Configurable display timezone:** Let the household (or individual users) select a timezone in Settings; keep stored timestamps unchanged (UTC) and convert all displayed dates/times in the UI to the selected timezone.
+
+### Milestone 6 — Rich Inventory Model (Hierarchy, Variations & Units)
+- **Top-level / hierarchical categories:** Group categories under top-level parent categories (e.g. `Tools` → `Hand Tools`, `Power Tools`), supporting parent/child category organization and filtering by either top-level or subcategory.
+- **Product variations (per stock batch):** Attach specific brands or variations to individual `StockLot` batches under a generic `Product` (e.g. generic product `Beer` with batches for `Krombacher Pils` or `Früh Kölsch`), so you can track overall stock for the base item while seeing exactly which variations are on hand.
+- **Purchase units & base unit conversion:** Define one base tracking unit per `Product` alongside optional purchase/pack units with conversion factors (e.g. base unit `bottle`, purchase unit `box` = `24` bottles), so adding 1 box automatically adds 24 bottles to stock (integrated into Place and Shopping "Put away").
+
+### Milestone 7 — Capture & Proactive Alerts
+- **Barcode scanning:** EAN/UPC scanning with OpenFoodFacts auto-fill, leveraging product variations and purchase/pack units.
+- **Expiration notifications:** Alerts via `ntfy`, webhooks, or email.
+
+### Milestone 8 — Price Tracking & Usage Statistics
+- **Price tracking:** Record purchase prices on products/lots (per purchase unit or base unit and per variation) and track price changes over time.
+- **Usage statistics:** Monthly consumption metrics (e.g. milk per month), item turnover rate, and price trend charts.
+
+### Milestone 9 — Multilanguage Support (i18n)
+- **Multilanguage support (i18n):** Internationalize UI strings and date/number formatting (Django i18n/l10n) with a selectable household or per-user language.
+
+### Milestone 10 — Platform & AI Ecosystem
+- **REST API & external integrations:** Django Ninja API with OpenAPI docs for external shopping-list apps.
+- **AI agent integrations:** Recipe and meal suggestions based on available and soon-to-expire stock.
