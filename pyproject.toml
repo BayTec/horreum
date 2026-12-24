@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "horreum"
-version = "0.1.0"
+version = "1.0.0"
 description = "Self-hosted home inventory manager with QR shelf labels, expiry tracking, and shopping lists."
 readme = "README.md"
 requires-python = ">=3.15"
