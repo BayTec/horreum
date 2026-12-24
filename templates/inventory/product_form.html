@@ -1,15 +1,150 @@
 {% extends "base.html" %}
-{% block title %}{% if is_edit %}Edit {{ product.name }}{% else %}New Product{% endif %} · Horreum{% endblock %}
+{% load i18n static %}
+{% block title %}{% if is_edit %}{% blocktrans with name=product.name %}Edit {{ name }}{% endblocktrans %}{% else %}{% trans "New Product" %}{% endif %} · Horreum{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>{% if is_edit %}Edit {{ product.name }}{% else %}New Product{% endif %}</h1>
-    <p class="muted">{% if is_edit %}Update product details, minimum stock target, or optional shelf-life hint.{% else %}Add an item to your catalog. You can optionally place opening stock right away.{% endif %}</p>
+    <h1>{% if is_edit %}{% blocktrans with name=product.name %}Edit {{ name }}{% endblocktrans %}{% else %}{% trans "New Product" %}{% endif %}</h1>
+    <p class="muted">{% if is_edit %}{% trans "Update product details, minimum stock target, or optional shelf-life hint." %}{% else %}{% trans "Add an item to your catalog. You can optionally place opening stock right away." %}{% endif %}</p>
   </div>
 </div>
 
-<section class="card">
+{% trans "Enter a barcode first." as js_enter_barcode %}
+{% trans "Already in your inventory: %(name)s." as js_already_in_inv %}
+{% trans "Open item" as js_open_item %}
+{% trans "Auto-filled from OpenFoodFacts" as js_off_filled %}
+{% trans "detected" as js_detected %}
+{% trans "Full barcode setup" as js_full_barcode_setup %}
+{% trans "No match found." as js_no_match %}
+{% trans "Could not look up barcode right now." as js_lookup_failed %}
+{% trans "Camera scanning requires HTTPS (or localhost)." as js_cam_https_short %}
+{% trans "Could not start camera. Allow permission or type the barcode." as js_cam_start_short %}
+{% trans "Lookup" as js_btn_lookup %}
+{% trans "Stop" as js_btn_stop %}
+{% trans "Scan" as js_btn_scan %}
+{% trans "Batch total:" as js_batch_total %}
+{% trans "Total price for batch (%(sym)s)" as js_total_price_tpl %}
+{% trans "Price per %(unit)s (%(sym)s)" as js_price_per_tpl %}
+{% trans "Per %(unit)s" as js_per_unit_tpl %}
+{% get_current_language as CURRENT_LANG %}
+
+<section
+  class="card"
+  x-data="{
+    lookingUp: false,
+    lookupMsg: '',
+    lookupKind: 'info',
+    lookupUrl: '',
+    lookupLinkLabel: '',
+    scanning: false,
+    scanner: null,
+    insecureContext: !window.isSecureContext,
+    async lookupBarcode() {
+      const input = document.getElementById('{{ form.barcode.id_for_label }}');
+      const code = (input?.value || '').trim();
+      if (!code) {
+        this.lookupKind = 'warning';
+        this.lookupMsg = '{{ js_enter_barcode|escapejs }}';
+        this.lookupUrl = '';
+        return;
+      }
+      this.lookingUp = true;
+      this.lookupMsg = '';
+      this.lookupUrl = '';
+      try {
+        const resp = await fetch(`{% url 'inventory:barcode_lookup' %}?code=${encodeURIComponent(code)}`);
+        const data = await resp.json();
+        if (input && data.barcode) input.value = data.barcode;
+        if (data.source === 'local' && data.local) {
+          this.lookupKind = 'warning';
+          const vLabel = data.local.variation_name ? ` (${data.local.variation_name})` : '';
+          this.lookupMsg = '{{ js_already_in_inv|escapejs }}'.replace('%(name)s', `${data.local.product_name}${vLabel}`);
+          this.lookupUrl = data.local.barcode_url || data.local.product_url;
+          this.lookupLinkLabel = '{{ js_open_item|escapejs }}';
+        } else if (data.source === 'openfoodfacts' && data.external) {
+          const ext = data.external;
+          const nameEl = document.getElementById('{{ form.name.id_for_label }}');
+          if (nameEl && !nameEl.value.trim() && ext.suggested_product_name) {
+            nameEl.value = ext.suggested_product_name;
+          }
+          const unitEl = document.getElementById('{{ form.unit.id_for_label }}');
+          if (unitEl && ext.suggested_unit) {
+            unitEl.value = ext.suggested_unit;
+          }
+          const notesEl = document.getElementById('{{ form.notes.id_for_label }}');
+          if (notesEl && !notesEl.value.trim() && ext.suggested_notes) {
+            notesEl.value = ext.suggested_notes;
+          }
+          const varEl = document.getElementById('id_initial_variation');
+          if (varEl && !varEl.value.trim() && ext.suggested_variation_name) {
+            varEl.value = ext.suggested_variation_name;
+          }
+          this.lookupKind = 'success';
+          this.lookupMsg = `{{ js_off_filled|escapejs }}${ext.pack_label ? ` ({{ js_detected|escapejs }} ${ext.pack_label})` : ''}.`;
+          this.lookupUrl = `{% url 'inventory:barcode_detail' code='__CODE__' %}`.replace('__CODE__', encodeURIComponent(data.barcode));
+          this.lookupLinkLabel = '{{ js_full_barcode_setup|escapejs }}';
+        } else {
+          this.lookupKind = data.external_status === 'error' ? 'warning' : 'info';
+          this.lookupMsg = data.external_message || '{{ js_no_match|escapejs }}';
+        }
+      } catch (_) {
+        this.lookupKind = 'warning';
+        this.lookupMsg = '{{ js_lookup_failed|escapejs }}';
+      } finally {
+        this.lookingUp = false;
+      }
+    },
+    async toggleScanner() {
+      if (this.scanning) {
+        await this.stopScanner();
+        return;
+      }
+      if (this.insecureContext || typeof Html5Qrcode === 'undefined') {
+        this.lookupKind = 'warning';
+        this.lookupMsg = '{{ js_cam_https_short|escapejs }}';
+        return;
+      }
+      try {
+        const formats = typeof Html5QrcodeSupportedFormats !== 'undefined'
+          ? [
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.EAN_8,
+              Html5QrcodeSupportedFormats.UPC_A,
+              Html5QrcodeSupportedFormats.UPC_E,
+              Html5QrcodeSupportedFormats.CODE_128,
+            ]
+          : undefined;
+        this.scanner = formats
+          ? new Html5Qrcode('form-barcode-reader', { formatsToSupport: formats, verbose: false })
+          : new Html5Qrcode('form-barcode-reader');
+        this.scanning = true;
+        await this.scanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 120 } },
+          async (decoded) => {
+            await this.stopScanner();
+            const input = document.getElementById('{{ form.barcode.id_for_label }}');
+            if (input) input.value = decoded;
+            await this.lookupBarcode();
+          },
+          () => {}
+        );
+      } catch (_) {
+        this.scanning = false;
+        this.lookupKind = 'warning';
+        this.lookupMsg = '{{ js_cam_start_short|escapejs }}';
+      }
+    },
+    async stopScanner() {
+      if (this.scanner && this.scanning) {
+        try { await this.scanner.stop(); } catch (_) {}
+      }
+      this.scanning = false;
+      this.scanner = null;
+    }
+  }"
+>
   <form method="post" class="stack-md" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}
@@ -24,7 +159,7 @@
 
     <div class="form-row-2">
       <div class="field">
-        <label for="{{ form.category.id_for_label }}">{{ form.category.label }} <span class="muted">(optional)</span></label>
+        <label for="{{ form.category.id_for_label }}">{{ form.category.label }} <span class="muted">({% trans "optional" %})</span></label>
         {{ form.category }}
         {% if form.category.errors %}<ul class="field-errors">{% for e in form.category.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
       </div>
@@ -37,13 +172,13 @@
 
     <div class="form-row-2">
       <div class="field">
-        <label for="{{ form.min_quantity.id_for_label }}">Minimum stock</label>
+        <label for="{{ form.min_quantity.id_for_label }}">{% trans "Minimum stock" %}</label>
         {{ form.min_quantity }}
         {% if form.min_quantity.help_text %}<span class="field-help">{{ form.min_quantity.help_text }}</span>{% endif %}
         {% if form.min_quantity.errors %}<ul class="field-errors">{% for e in form.min_quantity.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
       </div>
       <div class="field">
-        <label for="{{ form.default_location.id_for_label }}">Default location <span class="muted">(optional)</span></label>
+        <label for="{{ form.default_location.id_for_label }}">{% trans "Default location" %} <span class="muted">({% trans "optional" %})</span></label>
         {{ form.default_location }}
         {% if form.default_location.errors %}<ul class="field-errors">{% for e in form.default_location.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
       </div>
@@ -51,30 +186,92 @@
 
     <div class="form-row-2">
       <div class="field">
-        <label for="{{ form.default_shelf_life_days.id_for_label }}">Default shelf life (days) <span class="muted">(optional)</span></label>
+        <label for="{{ form.default_shelf_life_days.id_for_label }}">{% trans "Default shelf life (days)" %} <span class="muted">({% trans "optional" %})</span></label>
         {{ form.default_shelf_life_days }}
         {% if form.default_shelf_life_days.help_text %}<span class="field-help">{{ form.default_shelf_life_days.help_text }}</span>{% endif %}
         {% if form.default_shelf_life_days.errors %}<ul class="field-errors">{% for e in form.default_shelf_life_days.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
       </div>
       <div class="field">
-        <label for="{{ form.barcode.id_for_label }}">Barcode <span class="muted">(optional)</span></label>
-        {{ form.barcode }}
+        <label for="{{ form.barcode.id_for_label }}">{% trans "Barcode" %} <span class="muted">({% trans "optional" %})</span></label>
+        <div class="barcode-input-row">
+          {{ form.barcode }}
+          <button type="button" class="btn btn-secondary btn-sm" @click="lookupBarcode()" :disabled="lookingUp" x-text="lookingUp ? '…' : '{{ js_btn_lookup|escapejs }}'">{% trans "Lookup" %}</button>
+          <button type="button" class="btn btn-secondary btn-sm" x-show="!insecureContext" x-cloak @click="toggleScanner()" x-text="scanning ? '{{ js_btn_stop|escapejs }}' : '{{ js_btn_scan|escapejs }}'">{% trans "Scan" %}</button>
+        </div>
         {% if form.barcode.errors %}<ul class="field-errors">{% for e in form.barcode.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="inline-scanner-wrap" x-show="scanning" x-cloak>
+          <div id="form-barcode-reader"></div>
+        </div>
+        <div
+          x-show="lookupMsg"
+          x-cloak
+          class="barcode-lookup-feedback"
+          :class="{
+            'alert alert-success': lookupKind === 'success',
+            'alert alert-warning': lookupKind === 'warning',
+            'alert alert-info': lookupKind === 'info'
+          }"
+        >
+          <span x-text="lookupMsg"></span>
+          <a x-show="lookupUrl" :href="lookupUrl" class="text-link" x-text="lookupLinkLabel"></a>
+        </div>
       </div>
     </div>
 
     <div class="field">
-      <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }} <span class="muted">(optional)</span></label>
+      <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }} <span class="muted">({% trans "optional" %})</span></label>
       {{ form.notes }}
       {% if form.notes.errors %}<ul class="field-errors">{% for e in form.notes.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
     </div>
 
     {% if not is_edit %}
       <div class="divider"></div>
-      <div class="stack-sm">
+      <div
+        class="stack-sm"
+        x-data="{
+          unit: '{{ form.unit.value|default:"pcs"|escapejs }}',
+          qty: '{{ form.initial_quantity.value|default:""|escapejs }}',
+          price: '{{ form.initial_price.value|default:""|escapejs }}',
+          priceMode: '{{ form.initial_price_mode.value|default:"unit"|escapejs }}',
+          lang: '{{ CURRENT_LANG|default:'en'|escapejs }}',
+          init() {
+            const unitEl = document.getElementById('{{ form.unit.id_for_label }}');
+            const qtyEl = document.getElementById('{{ form.initial_quantity.id_for_label }}');
+            const priceEl = document.getElementById('{{ form.initial_price.id_for_label }}');
+            if (unitEl) {
+              this.unit = unitEl.options[unitEl.selectedIndex]?.text || unitEl.value || 'pcs';
+              unitEl.addEventListener('change', () => { this.unit = unitEl.options[unitEl.selectedIndex]?.text || unitEl.value || 'pcs'; });
+            }
+            if (qtyEl) {
+              this.qty = qtyEl.value || '';
+              qtyEl.addEventListener('input', () => { this.qty = qtyEl.value || ''; });
+            }
+            if (priceEl) {
+              this.price = priceEl.value || '';
+              priceEl.addEventListener('input', () => { this.price = priceEl.value || ''; });
+            }
+          },
+          fmtMoney(v, dec) {
+            const sym = '{{ currency_symbol|escapejs }}';
+            const s = this.lang.startsWith('de') ? v.toFixed(dec).replace('.', ',') : v.toFixed(dec);
+            return (sym === '€' && this.lang.startsWith('de')) ? `${s} ${sym}` : `${sym}${s}`;
+          },
+          pricePreview() {
+            const q = parseFloat(String(this.qty).replace(',', '.'));
+            const p = parseFloat(String(this.price).replace(',', '.'));
+            if (!Number.isFinite(q) || q <= 0 || !Number.isFinite(p) || p <= 0) return '';
+            if (this.priceMode === 'total') {
+              const unitP = p / q;
+              const dec = unitP > 0 && unitP < 0.01 ? 4 : 2;
+              return `→ ${this.fmtMoney(unitP, dec)} / ${this.unit}`;
+            }
+            return q !== 1 ? `→ {{ js_batch_total|escapejs }} ${this.fmtMoney(p * q, 2)}` : '';
+          }
+        }"
+      >
         <div>
-          <h2>Opening Stock <span class="muted">(optional)</span></h2>
-          <p class="muted">Leave quantity blank if you just want to create the product catalog entry.</p>
+          <h2>{% trans "Opening Stock" %} <span class="muted">({% trans "optional" %})</span></h2>
+          <p class="muted">{% trans "Leave quantity blank if you just want to create the product catalog entry." %}</p>
         </div>
         <div class="form-row-2">
           <div class="field">
@@ -90,23 +287,49 @@
         </div>
         <div class="form-row-2">
           <div class="field">
-            <label for="{{ form.initial_expires_at.id_for_label }}">{{ form.initial_expires_at.label }} <span class="muted">(optional)</span></label>
+            <label for="{{ form.initial_variation.id_for_label }}">{{ form.initial_variation.label }} <span class="muted">({% trans "optional" %})</span></label>
+            {{ form.initial_variation }}
+            {% if form.initial_variation.errors %}<ul class="field-errors">{% for e in form.initial_variation.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+          <div class="field">
+            <label for="{{ form.initial_expires_at.id_for_label }}">{{ form.initial_expires_at.label }} <span class="muted">({% trans "optional" %})</span></label>
             {{ form.initial_expires_at }}
             {% if form.initial_expires_at.errors %}<ul class="field-errors">{% for e in form.initial_expires_at.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
           </div>
+        </div>
+        <div class="form-row-2">
           <div class="field">
-            <label for="{{ form.initial_notes.id_for_label }}">{{ form.initial_notes.label }} <span class="muted">(optional)</span></label>
-            {{ form.initial_notes }}
-            {% if form.initial_notes.errors %}<ul class="field-errors">{% for e in form.initial_notes.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            <label for="{{ form.initial_price.id_for_label }}" x-text="priceMode === 'total' ? '{{ js_total_price_tpl|escapejs }}'.replace('%(sym)s', '{{ currency_symbol|escapejs }}') : '{{ js_price_per_tpl|escapejs }}'.replace('%(unit)s', unit).replace('%(sym)s', '{{ currency_symbol|escapejs }}')">{{ form.initial_price.label }} <span class="muted">({% trans "optional" %})</span></label>
+            <div class="price-input-group">
+              {{ form.initial_price }}
+              <select id="{{ form.initial_price_mode.id_for_label }}" name="{{ form.initial_price_mode.html_name }}" x-model="priceMode" aria-label="{% trans 'Price applies to' %}">
+                <option value="unit" x-text="'{{ js_per_unit_tpl|escapejs }}'.replace('%(unit)s', unit)">{% trans "Per unit" %}</option>
+                <option value="total">{% trans "Total (whole batch)" %}</option>
+              </select>
+            </div>
+            {% if form.initial_price.errors %}<ul class="field-errors">{% for e in form.initial_price.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
           </div>
+          <div class="field">
+            <label for="{{ form.initial_store.id_for_label }}">{{ form.initial_store.label }} <span class="muted">({% trans "optional" %})</span></label>
+            {{ form.initial_store }}
+            {% if form.initial_store.errors %}<ul class="field-errors">{% for e in form.initial_store.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+        </div>
+        <p class="unit-conversion-hint" x-show="pricePreview()" x-cloak x-text="pricePreview()"></p>
+        <div class="field">
+          <label for="{{ form.initial_notes.id_for_label }}">{{ form.initial_notes.label }} <span class="muted">({% trans "optional" %})</span></label>
+          {{ form.initial_notes }}
+          {% if form.initial_notes.errors %}<ul class="field-errors">{% for e in form.initial_notes.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
         </div>
       </div>
     {% endif %}
 
     <div class="inline-actions">
-      <button type="submit" class="btn btn-primary">{% if is_edit %}Save Changes{% else %}Create Product{% endif %}</button>
-      <a href="{{ cancel_url }}" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary">{% if is_edit %}{% trans "Save Changes" %}{% else %}{% trans "Create Product" %}{% endif %}</button>
+      <a href="{{ cancel_url }}" class="btn btn-secondary">{% trans "Cancel" %}</a>
     </div>
   </form>
 </section>
+
+<script src="{% static 'vendor/html5-qrcode.min.js' %}" defer></script>
 {% endblock %}

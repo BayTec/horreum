@@ -3,11 +3,12 @@ from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _, ngettext
 
-from inventory.models import EXPIRING_SOON_DAYS, Product, StockLot
+from core.services import format_localized_quantity
+from inventory.models import EXPIRING_SOON_DAYS, Product, ProductUnit, StockLot
 from inventory.services import (
     annotate_products,
-    format_quantity,
     parse_positive_decimal,
     place_stock,
 )
@@ -22,6 +23,7 @@ def add_shopping_item(
     *,
     name: str = "",
     product: Product | None = None,
+    purchase_unit: ProductUnit | None = None,
     quantity: Decimal = Decimal("1"),
     unit: str = "",
     source: str = ShoppingListItem.Source.MANUAL,
@@ -33,11 +35,15 @@ def add_shopping_item(
     qty = parse_positive_decimal(quantity)
     clean_notes = (notes or "").strip()
 
+    if purchase_unit is not None:
+        if product is None or purchase_unit.product_id != product.pk:
+            raise ValueError(_("Selected purchase unit does not belong to this product."))
+
     if product is not None:
         if merge_unchecked:
             existing = (
                 ShoppingListItem.objects.select_for_update()
-                .filter(product=product, checked=False)
+                .filter(product=product, purchase_unit=purchase_unit, checked=False)
                 .first()
             )
             if existing is not None:
@@ -49,9 +55,10 @@ def add_shopping_item(
 
         item = ShoppingListItem.objects.create(
             product=product,
+            purchase_unit=purchase_unit,
             name=product.name[:160],
             quantity=qty,
-            unit=product.unit,
+            unit=purchase_unit.name if purchase_unit is not None else product.unit,
             source=source,
             notes=clean_notes,
             added_by=user,
@@ -60,7 +67,7 @@ def add_shopping_item(
 
     clean_name = (name or "").strip()
     if not clean_name:
-        raise ValueError("Enter an item name or select a product.")
+        raise ValueError(_("Enter an item name or select a product."))
     clean_unit = (unit or "").strip()[:20]
 
     if merge_unchecked:
@@ -166,16 +173,21 @@ def get_shopping_suggestions(expiring_days: int = EXPIRING_SOON_DAYS) -> list[di
         if product.min_quantity > 0 and product.total_quantity < product.min_quantity:
             deficit = (product.min_quantity - product.total_quantity).quantize(Decimal("0.01"))
             if product.total_quantity <= 0:
-                reason = f"Out of stock (min {format_quantity(product.min_quantity)} {product.unit})"
+                reason = _("Out of stock (min %(min)s %(unit)s)") % {
+                    "min": format_localized_quantity(product.min_quantity),
+                    "unit": product.get_unit_display(),
+                }
                 priority = (0, product.name.lower())
             else:
-                reason = (
-                    f"{format_quantity(product.total_quantity)} / "
-                    f"{format_quantity(product.min_quantity)} {product.unit} in stock"
-                )
+                reason = _("%(current)s / %(min)s %(unit)s in stock") % {
+                    "current": format_localized_quantity(product.total_quantity),
+                    "min": format_localized_quantity(product.min_quantity),
+                    "unit": product.get_unit_display(),
+                }
                 priority = (1, product.name.lower())
             if expiring_qty > 0:
-                reason = f"{reason} · {'expired batch' if has_expired else 'expiring soon'}"
+                suffix = _("expired batch") if has_expired else _("expiring soon")
+                reason = f"{reason} · {suffix}"
             suggestions.append(
                 {
                     "product": product,
@@ -193,9 +205,14 @@ def get_shopping_suggestions(expiring_days: int = EXPIRING_SOON_DAYS) -> list[di
             else:
                 suggested_qty = expiring_qty
             reason = (
-                "Expired batch"
+                _("Expired batch")
                 if has_expired
-                else f"Expiring within {expiring_days} days"
+                else ngettext(
+                    "Expiring within %(days)d day",
+                    "Expiring within %(days)d days",
+                    expiring_days,
+                )
+                % {"days": expiring_days}
             )
             suggestions.append(
                 {
@@ -216,7 +233,7 @@ def add_all_suggestions(*, user=None) -> list[ShoppingListItem]:
     """Add all currently suggested items to the shopping list."""
     added: list[ShoppingListItem] = []
     for suggestion in get_shopping_suggestions():
-        item, _ = add_shopping_item(
+        item, _created = add_shopping_item(
             product=suggestion["product"],
             quantity=suggestion["suggested_quantity"],
             source=suggestion["source"],
@@ -228,7 +245,7 @@ def add_all_suggestions(*, user=None) -> list[ShoppingListItem]:
 
 def clear_checked_items() -> int:
     """Delete all checked items from the shopping list."""
-    deleted_count, _ = ShoppingListItem.objects.filter(checked=True).delete()
+    deleted_count, _details = ShoppingListItem.objects.filter(checked=True).delete()
     return deleted_count
 
 
@@ -267,6 +284,11 @@ def put_away_checked_items(*, entries: list[dict], user=None) -> dict:
                 location=location,
                 expires_at=expires_at,
                 notes=notes,
+                variation_name=(entry.get("variation_name") or "").strip(),
+                purchase_unit=entry.get("purchase_unit"),
+                price=entry.get("price"),
+                price_mode=(entry.get("price_mode") or "unit"),
+                store=(entry.get("store") or "").strip(),
                 user=user,
             )
             item.delete()

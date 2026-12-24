@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Max
 from django.urls import reverse
+from django.utils.translation import gettext as _
 
 from .models import Location
 
@@ -17,7 +18,7 @@ RAW_CODE_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 
 def generate_unique_code(length: int = 6) -> str:
     """Generate a short uppercase alphanumeric code avoiding ambiguous characters."""
-    for _ in range(100):
+    for _attempt in range(100):
         candidate = "".join(secrets.choice(CODE_ALPHABET) for _ in range(length))
         if not Location.objects.filter(code=candidate).exists():
             return candidate
@@ -120,7 +121,7 @@ def build_location_tree(locations: list[Location] | None = None, search: str = "
 
     roots = []
     for root_loc in children_by_parent.get(None, []):
-        node, _ = build_node(root_loc, 0, set())
+        node, _matched = build_node(root_loc, 0, set())
         if node is not None:
             roots.append(node)
     return roots
@@ -193,11 +194,11 @@ def bulk_create_grid(
 ) -> list[Location]:
     """Bulk-create a rows × cols grid of child spots under a parent location."""
     if not (1 <= rows <= 20):
-        raise ValueError("Rows must be between 1 and 20.")
+        raise ValueError(_("Rows must be between 1 and 20."))
     if not (1 <= cols <= 20):
-        raise ValueError("Columns must be between 1 and 20.")
+        raise ValueError(_("Columns must be between 1 and 20."))
     if rows * cols > 100:
-        raise ValueError("Cannot create more than 100 spots at once.")
+        raise ValueError(_("Cannot create more than 100 spots at once."))
 
     both_numeric = row_style == "numeric" and col_style == "numeric"
     clean_name_prefix = (name_prefix or "Spot").strip()
@@ -229,14 +230,14 @@ def bulk_create_grid(
                     if base not in existing_codes:
                         code = base
                     else:
-                        for _ in range(20):
+                        for _attempt in range(20):
                             suffix = "".join(secrets.choice(CODE_ALPHABET) for _ in range(3))
                             candidate = f"{base[:28]}-{suffix}"
                             if candidate not in existing_codes:
                                 code = candidate
                                 break
                 if not code:
-                    for _ in range(100):
+                    for _attempt in range(100):
                         candidate = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
                         if candidate not in existing_codes:
                             code = candidate

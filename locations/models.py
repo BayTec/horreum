@@ -3,17 +3,18 @@ import re
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
+from django.utils.translation import gettext as _, gettext_lazy as _lazy
 
 CODE_PATTERN = re.compile(r"^[A-Z0-9_-]+$")
 
 
 class Location(models.Model):
     class Kind(models.TextChoices):
-        ROOM = "room", "Room / Area"
-        UNIT = "unit", "Storage Unit"
-        SHELF = "shelf", "Shelf / Level"
-        SPOT = "spot", "Spot / Position"
-        CONTAINER = "container", "Container / Bin"
+        ROOM = "room", _lazy("Room / Area")
+        UNIT = "unit", _lazy("Storage Unit")
+        SHELF = "shelf", _lazy("Shelf / Level")
+        SPOT = "spot", _lazy("Spot / Position")
+        CONTAINER = "container", _lazy("Container / Bin")
 
     name = models.CharField(max_length=120)
     parent = models.ForeignKey(
@@ -47,21 +48,21 @@ class Location(models.Model):
         normalized = (self.code or "").strip().upper()
         if normalized and not CODE_PATTERN.match(normalized):
             raise ValidationError(
-                {"code": "Code may only contain letters, numbers, hyphens, and underscores."}
+                {"code": _("Code may only contain letters, numbers, hyphens, and underscores.")}
             )
         self.code = normalized
 
         if self.parent_id and self.pk:
             if self.parent_id == self.pk:
                 raise ValidationError(
-                    {"parent": "A location cannot be placed inside itself or one of its descendants."}
+                    {"parent": _("A location cannot be placed inside itself or one of its descendants.")}
                 )
             visited = {self.pk}
             current = self.parent
             while current is not None:
                 if current.pk in visited:
                     raise ValidationError(
-                        {"parent": "A location cannot be placed inside itself or one of its descendants."}
+                        {"parent": _("A location cannot be placed inside itself or one of its descendants.")}
                     )
                 visited.add(current.pk)
                 current = current.parent
@@ -94,11 +95,11 @@ class Location(models.Model):
         row = self.row.strip()
         col = self.column.strip()
         if row and col:
-            return f"Row {row} · Col {col}"
+            return _("Row %(row)s · Col %(col)s") % {"row": row, "col": col}
         if row:
-            return f"Row {row}"
+            return _("Row %(row)s") % {"row": row}
         if col:
-            return f"Col {col}"
+            return _("Col %(col)s") % {"col": col}
         return ""
 
     def get_absolute_url(self) -> str:

@@ -1,4 +1,4 @@
-{% load inventory_tags %}
+{% load i18n inventory_tags %}
 <div id="product-list-container">
   {% if products %}
     <section class="card list-card">
@@ -10,33 +10,39 @@
                 <div class="item-title-row">
                   <span class="item-name">{{ product.name }}</span>
                   {% if product.category %}
-                    <span class="badge badge-neutral">{{ product.category.name }}</span>
+                    <span class="badge badge-neutral">{{ product.category.full_path }}</span>
                   {% endif %}
+                  {% for var_name in product.active_variations %}
+                    <span class="badge badge-variation">{{ var_name }}</span>
+                  {% endfor %}
                 </div>
                 <div class="item-meta">
                   <span class="muted">
-                    {{ product.lot_count }} lot{{ product.lot_count|pluralize }}
+                    {% blocktrans count counter=product.lot_count %}{{ counter }} lot{% plural %}{{ counter }} lots{% endblocktrans %}
                   </span>
                   {% if product.min_quantity > 0 %}
-                    <span class="muted">· Min {{ product.min_quantity|fmt_qty }} {{ product.unit }}</span>
+                    <span class="muted">· {% trans "Min" %} {{ product.min_quantity|fmt_qty }} {{ product.get_unit_display }}</span>
+                  {% endif %}
+                  {% if product.latest_unit_price is not None %}
+                    <span class="badge badge-neutral">{{ product.latest_unit_price|fmt_unit_price }}/{{ product.get_unit_display }}</span>
                   {% endif %}
                   {% if product.has_expired_lot %}
-                    <span class="badge badge-danger">Expired</span>
+                    <span class="badge badge-danger">{% trans "Expired" %}</span>
                   {% elif product.has_expiring_lot %}
-                    <span class="badge badge-warning">Expiring soon</span>
+                    <span class="badge badge-warning">{% trans "Expiring soon" %}</span>
                   {% elif product.next_expiry %}
                     <span class="badge {{ product.next_expiry|expiry_badge_class }}">{{ product.next_expiry|expiry_label }}</span>
                   {% endif %}
                   {% if product.is_low_stock %}
-                    <span class="badge badge-warning">Low stock</span>
+                    <span class="badge badge-warning">{% trans "Low stock" %}</span>
                   {% elif product.total_quantity <= 0 %}
-                    <span class="badge badge-neutral">Out of stock</span>
+                    <span class="badge badge-neutral">{% trans "Out of stock" %}</span>
                   {% endif %}
                 </div>
               </div>
               <div class="item-qty">
                 <span class="qty-pill{% if product.is_low_stock %} qty-pill-warn{% elif product.total_quantity <= 0 %} qty-pill-empty{% endif %}">
-                  {{ product.total_quantity|fmt_qty }} <span class="qty-unit">{{ product.unit }}</span>
+                  {{ product.total_quantity|fmt_qty }} <span class="qty-unit">{{ product.get_unit_display }}</span>
                 </span>
               </div>
             </a>
@@ -47,17 +53,17 @@
   {% else %}
     <section class="card empty-state stack-sm">
       {% if has_filters %}
-        <h2>No matching products</h2>
-        <p class="muted">Try clearing your search or adjusting the category, location, or status filters.</p>
+        <h2>{% trans "No matching products" %}</h2>
+        <p class="muted">{% trans "Try clearing your search or adjusting the category, location, or status filters." %}</p>
         <div class="inline-actions">
-          <a href="{% url 'inventory:list' %}" class="btn btn-secondary btn-sm">Clear Filters</a>
+          <a href="{% url 'inventory:list' %}" class="btn btn-secondary btn-sm">{% trans "Clear Filters" %}</a>
         </div>
       {% else %}
-        <h2>Your inventory is empty</h2>
-        <p class="muted">Add your first product here, or scan a shelf QR label to place items straight into a spot.</p>
+        <h2>{% trans "Your inventory is empty" %}</h2>
+        <p class="muted">{% trans "Add your first product here, or scan a shelf QR label to place items straight into a spot." %}</p>
         <div class="inline-actions">
-          <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">+ New Product</a>
-          <a href="{% url 'locations:scan' %}" class="btn btn-secondary">Scan QR Spot</a>
+          <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">{% trans "+ New Product" %}</a>
+          <a href="{% url 'locations:scan' %}" class="btn btn-secondary">{% trans "Scan QR Spot" %}</a>
         </div>
       {% endif %}
     </section>

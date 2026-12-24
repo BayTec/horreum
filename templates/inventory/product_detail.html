@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% load i18n inventory_tags %}
 {% block title %}{{ product.name }} · Horreum{% endblock %}
 
 {% block content %}
-<nav class="breadcrumb" aria-label="Breadcrumb">
-  <a href="{% url 'inventory:list' %}">Inventory</a>
+<nav class="breadcrumb" aria-label="{% trans 'Breadcrumb' %}">
+  <a href="{% url 'inventory:list' %}">{% trans "Inventory" %}</a>
   <span class="breadcrumb-sep" aria-hidden="true">/</span>
   <span class="breadcrumb-current">{{ product.name }}</span>
 </nav>
@@ -13,11 +14,11 @@
     <h1>{{ product.name }}</h1>
     <div class="meta-row">
       {% if product.category %}
-        <span class="badge badge-ok">{{ product.category.name }}</span>
+        <span class="badge badge-ok">{{ product.category.full_path }}</span>
       {% else %}
-        <span class="badge badge-neutral">Uncategorized</span>
+        <span class="badge badge-neutral">{% trans "Uncategorized" %}</span>
       {% endif %}
-      <span class="badge badge-neutral">Unit: {{ product.get_unit_display }}</span>
+      <span class="badge badge-neutral">{% blocktrans with unit=product.get_unit_display %}Unit: {{ unit }}{% endblocktrans %}</span>
       {% if product.barcode %}
         <span class="code-pill">{{ product.barcode }}</span>
       {% endif %}
@@ -27,32 +28,69 @@
     {% endif %}
   </div>
   <div class="inline-actions">
-    <form method="post" action="{% url 'shopping:item_add' %}">
+    <form
+      method="post"
+      action="{% url 'shopping:item_add' %}"
+      class="shop-quick-add"
+      x-data="{
+        qty: '1',
+        step(delta) {
+          const parsed = parseFloat(String(this.qty).replace(',', '.'));
+          const base = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+          const next = delta < 0 ? Math.max(1, Math.round((base + delta) * 100) / 100) : Math.round((base + delta) * 100) / 100;
+          this.qty = String(next);
+        }
+      }"
+    >
       {% csrf_token %}
       <input type="hidden" name="mode" value="product">
       <input type="hidden" name="product" value="{{ product.pk }}">
-      <input type="hidden" name="quantity" value="1">
       <input type="hidden" name="next" value="{{ request.path }}">
-      <button type="submit" class="btn btn-secondary btn-sm">+ Shop</button>
+      <div class="qty-stepper qty-stepper-compact" aria-label="{% trans 'Quantity to add to shopping list' %}">
+        <button type="button" class="qty-stepper-btn" @click="step(-1)" :disabled="(parseFloat(String(qty).replace(',', '.')) || 1) <= 1" aria-label="{% trans 'Decrease quantity' %}">−</button>
+        <input
+          type="number"
+          name="quantity"
+          x-model="qty"
+          value="1"
+          min="0.01"
+          step="any"
+          inputmode="decimal"
+          class="qty-stepper-input"
+          aria-label="{% trans 'Quantity to add to shopping list' %}"
+          required
+        >
+        <button type="button" class="qty-stepper-btn" @click="step(1)" aria-label="{% trans 'Increase quantity' %}">+</button>
+      </div>
+      {% if purchase_units %}
+        <select name="purchase_unit" class="shop-unit-select" aria-label="{% trans 'Unit to add to shopping list' %}">
+          <option value="">{{ product.get_unit_display }}</option>
+          {% for pu in purchase_units %}
+            <option value="{{ pu.pk }}"{% if default_purchase_unit and pu.pk == default_purchase_unit.pk %} selected{% endif %}>{{ pu.name }} ({{ pu.conversion_factor|fmt_qty }} {{ product.get_unit_display }})</option>
+          {% endfor %}
+        </select>
+      {% endif %}
+      <button type="submit" class="btn btn-secondary btn-sm">{% trans "+ Shop" %}</button>
     </form>
-    <a href="{% url 'inventory:product_edit' pk=product.pk %}" class="btn btn-secondary btn-sm">Edit</a>
+    <a href="{% url 'inventory:product_edit' pk=product.pk %}" class="btn btn-secondary btn-sm">{% trans "Edit" %}</a>
   </div>
 </div>
 
 {% include "inventory/partials/product_lots_panel.html" %}
 
+{% blocktrans with name=product.name asvar confirm_delete_product %}Delete '{{ name }}' and all its stock lots?{% endblocktrans %}
 <section class="card danger-zone-row">
   <div>
-    <h3>Delete Product</h3>
-    <p class="muted">Removes this product, all its stock lots, and stock history.</p>
+    <h3>{% trans "Delete Product" %}</h3>
+    <p class="muted">{% trans "Removes this product, all its stock lots, and stock history." %}</p>
   </div>
   <form
     method="post"
     action="{% url 'inventory:product_delete' pk=product.pk %}"
-    onsubmit="return confirm('Delete \'{{ product.name|escapejs }}\' and all its stock lots?');"
+    onsubmit="return confirm('{{ confirm_delete_product|escapejs }}');"
   >
     {% csrf_token %}
-    <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+    <button type="submit" class="btn btn-danger-ghost btn-sm">{% trans "Delete" %}</button>
   </form>
 </section>
 {% endblock %}

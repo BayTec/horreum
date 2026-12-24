@@ -1,11 +1,12 @@
 {% extends "base_auth.html" %}
-{% block title %}Sign In · Horreum{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Sign In" %} · Horreum{% endblock %}
 
 {% block content %}
 <section class="card auth-card">
   <div class="card-header">
-    <h1>Sign in</h1>
-    <p class="muted">Access your household inventory.</p>
+    <h1>{% trans "Sign in" %}</h1>
+    <p class="muted">{% trans "Access your household inventory." %}</p>
   </div>
 
   <form method="post" class="stack-md" novalidate>
@@ -17,7 +18,7 @@
     {% endif %}
 
     <div class="field">
-      <label for="{{ form.username.id_for_label }}">Username</label>
+      <label for="{{ form.username.id_for_label }}">{% trans "Username" %}</label>
       {{ form.username }}
       {% if form.username.errors %}
         <ul class="field-errors">{% for error in form.username.errors %}<li>{{ error }}</li>{% endfor %}</ul>
@@ -25,14 +26,14 @@
     </div>
 
     <div class="field">
-      <label for="{{ form.password.id_for_label }}">Password</label>
+      <label for="{{ form.password.id_for_label }}">{% trans "Password" %}</label>
       {{ form.password }}
       {% if form.password.errors %}
         <ul class="field-errors">{% for error in form.password.errors %}<li>{{ error }}</li>{% endfor %}</ul>
       {% endif %}
     </div>
 
-    <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+    <button type="submit" class="btn btn-primary btn-block">{% trans "Sign In" %}</button>
   </form>
 </section>
 {% endblock %}

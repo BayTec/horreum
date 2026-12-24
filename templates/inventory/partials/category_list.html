@@ -1,62 +1,88 @@
-<div id="category-list-container" class="stack-md">
+{% load i18n %}<div id="category-list-container" class="stack-md">
   {% if cat_error %}
     <div class="alert alert-error" role="alert">{{ cat_error }}</div>
   {% endif %}
 
   <section class="card stack-sm">
-    <h2>Add Category</h2>
+    <h2>{% trans "Add Category" %}</h2>
     <form
       method="post"
       action="{% url 'inventory:category_create' %}"
       hx-post="{% url 'inventory:category_create' %}"
       hx-target="#category-list-container"
       hx-swap="outerHTML"
-      class="inline-form-row"
+      class="stack-sm"
     >
       {% csrf_token %}
-      <div class="field field-grow">
-        <label for="{{ form.name.id_for_label }}">Name</label>
-        {{ form.name }}
+      <div class="form-row-2">
+        <div class="field">
+          <label for="{{ form.name.id_for_label }}">{% trans "Name" %}</label>
+          {{ form.name }}
+        </div>
+        <div class="field">
+          <label for="{{ form.parent.id_for_label }}">{% trans "Parent category" %} <span class="muted">({% trans "optional" %})</span></label>
+          {{ form.parent }}
+        </div>
       </div>
-      <div class="field field-short">
-        <label for="{{ form.sort_order.id_for_label }}">Order</label>
-        {{ form.sort_order }}
+      <div class="inline-form-row">
+        <div class="field field-short">
+          <label for="{{ form.sort_order.id_for_label }}">{% trans "Order" %}</label>
+          {{ form.sort_order }}
+        </div>
+        <button type="submit" class="btn btn-primary">{% trans "Add Category" %}</button>
       </div>
-      <button type="submit" class="btn btn-primary">Add</button>
     </form>
   </section>
 
-  <section class="card">
-    {% if categories %}
-      <ul class="member-list">
-        {% for cat in categories %}
-          <li class="member-row">
-            <div class="member-meta">
-              <span class="member-name">{{ cat.name }}</span>
-              <span class="badge badge-neutral">{{ cat.product_count }} product{{ cat.product_count|pluralize }}</span>
-              {% if cat.sort_order %}
-                <span class="muted">Order {{ cat.sort_order }}</span>
-              {% endif %}
-            </div>
-            <div class="inline-actions">
-              <a href="{% url 'inventory:category_edit' pk=cat.pk %}" class="btn btn-secondary btn-sm">Edit</a>
-              <form
-                method="post"
-                action="{% url 'inventory:category_delete' pk=cat.pk %}"
-                hx-post="{% url 'inventory:category_delete' pk=cat.pk %}"
-                hx-target="#category-list-container"
-                hx-swap="outerHTML"
-                hx-confirm="Delete category '{{ cat.name|escapejs }}'? Products will become uncategorized."
-              >
-                {% csrf_token %}
-                <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
-              </form>
-            </div>
-          </li>
+  <section class="card tree-card">
+    {% if category_rows %}
+      <ul class="location-tree">
+        {% for row in category_rows %}
+          {% with cat=row.category %}
+            {% if row.has_children %}
+              {% blocktrans with name=cat.name asvar confirm_del_cat %}Delete category '{{ name }}'? Child categories will move to top-level. Products will become uncategorized.{% endblocktrans %}
+            {% else %}
+              {% blocktrans with name=cat.name asvar confirm_del_cat %}Delete category '{{ name }}'? Products will become uncategorized.{% endblocktrans %}
+            {% endif %}
+            <li class="tree-row" style="--depth: {{ row.depth }};">
+              <div class="tree-row-main">
+                <div class="tree-link">
+                  <span class="tree-name">{{ cat.name }}</span>
+                  <span class="tree-meta">
+                    {% if row.has_children %}
+                      <span class="badge badge-ok">{% blocktrans with count=row.total_product_count %}{{ count }} total{% endblocktrans %}</span>
+                      <span class="badge badge-neutral">{% blocktrans with count=row.product_count %}{{ count }} direct{% endblocktrans %}</span>
+                    {% else %}
+                      <span class="badge badge-neutral">{% blocktrans count counter=row.product_count %}{{ counter }} product{% plural %}{{ counter }} products{% endblocktrans %}</span>
+                    {% endif %}
+                    {% if cat.sort_order %}
+                      <span class="muted">{% blocktrans with order=cat.sort_order %}Order {{ order }}{% endblocktrans %}</span>
+                    {% endif %}
+                  </span>
+                </div>
+              </div>
+              <div class="inline-actions tree-row-actions">
+                <a href="{% url 'inventory:category_edit' pk=cat.pk %}" class="btn btn-secondary btn-sm">{% trans "Edit" %}</a>
+                <form
+                  method="post"
+                  action="{% url 'inventory:category_delete' pk=cat.pk %}"
+                  hx-post="{% url 'inventory:category_delete' pk=cat.pk %}"
+                  hx-target="#category-list-container"
+                  hx-swap="outerHTML"
+                  hx-confirm="{{ confirm_del_cat }}"
+                >
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-danger-ghost btn-sm">{% trans "Delete" %}</button>
+                </form>
+              </div>
+            </li>
+          {% endwith %}
         {% endfor %}
       </ul>
     {% else %}
-      <p class="muted">No categories yet. Add one above (e.g. Dairy, Pantry, Cleaning, Toiletries).</p>
+      <div class="empty-state">
+        <p class="muted">{% trans "No categories yet. Add one above (e.g. Tools → Hand Tools, Power Tools)." %}</p>
+      </div>
     {% endif %}
   </section>
 </div>

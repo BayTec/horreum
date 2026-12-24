@@ -1,0 +1,61 @@
+{% load i18n %}{% if chart.has_data %}
+  {% trans "Monthly chart" as default_chart_aria %}
+  <div class="chart-wrap">
+    <div class="chart-svg-frame">
+      <svg
+        viewBox="{{ chart.viewbox }}"
+        class="chart-svg"
+        role="img"
+        aria-label="{{ aria_label|default:default_chart_aria }}"
+        preserveAspectRatio="xMidYMid meet"
+      >
+        {% for tick in chart.y_ticks %}
+          <line
+            x1="{{ chart.pad_left }}"
+            y1="{{ tick.y }}"
+            x2="{{ chart.pad_right }}"
+            y2="{{ tick.y }}"
+            class="chart-grid-line"
+          />
+          <text
+            x="{{ chart.pad_left|add:'-8' }}"
+            y="{{ tick.y|add:'4' }}"
+            text-anchor="end"
+            class="chart-axis-label"
+          >{{ tick.label }}</text>
+        {% endfor %}
+
+        {% for bar in chart.bars %}
+          {% if bar.height > 0 %}
+            <rect
+              x="{{ bar.x }}"
+              y="{{ bar.y }}"
+              width="{{ bar.width }}"
+              height="{{ bar.height }}"
+              rx="4"
+              class="chart-bar"
+            >
+              <title>{{ bar.tooltip }}</title>
+            </rect>
+            {% if bar.value_label %}
+              <text
+                x="{{ bar.label_x }}"
+                y="{{ bar.label_y }}"
+                text-anchor="middle"
+                class="chart-bar-value"
+              >{{ bar.value_label }}</text>
+            {% endif %}
+          {% endif %}
+          <text
+            x="{{ bar.label_x }}"
+            y="{{ chart.baseline_y|add:'20' }}"
+            text-anchor="middle"
+            class="chart-axis-label"
+          >{{ bar.month_label }}</text>
+        {% endfor %}
+      </svg>
+    </div>
+  </div>
+{% else %}
+  <p class="muted">{{ chart.empty_message }}</p>
+{% endif %}

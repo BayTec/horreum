@@ -1,18 +1,25 @@
 {% extends "base.html" %}
-{% load static %}
-{% block title %}Scan QR Code · Horreum{% endblock %}
+{% load i18n static %}
+{% block title %}{% trans "Scan QR or Barcode" %} · Horreum{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Scan QR Code</h1>
-    <p class="muted">Point your camera at a Horreum shelf label, or type its short code below.</p>
+    <h1>{% trans "Scan QR or Barcode" %}</h1>
+    <p class="muted">{% trans "Scan a Horreum shelf label or a product EAN/UPC barcode, or type it below." %}</p>
   </div>
 </div>
+
+{% trans "Camera access requires HTTPS (or localhost). Use the manual input below or open Horreum over HTTPS." as js_cam_https %}
+{% trans "Scanner library failed to load." as js_cam_lib_fail %}
+{% trans "Could not start camera. Allow camera permission or enter the code manually." as js_cam_start_fail %}
+{% trans "No matching location or barcode found." as js_scan_not_found %}
+{% trans "Network error while resolving code." as js_scan_network_err %}
 
 <section
   class="card stack-md"
   x-data="{
+    mode: 'all',
     scanner: null,
     cameras: [],
     activeCameraId: null,
@@ -28,19 +35,49 @@
       });
       window.addEventListener('beforeunload', () => this.stopScanner());
     },
+    formatsForMode() {
+      if (typeof Html5QrcodeSupportedFormats === 'undefined') return undefined;
+      const F = Html5QrcodeSupportedFormats;
+      if (this.mode === 'qr') {
+        return [F.QR_CODE];
+      }
+      if (this.mode === 'barcode') {
+        return [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF];
+      }
+      return [F.QR_CODE, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF];
+    },
+    qrboxForMode() {
+      if (this.mode === 'barcode') return { width: 260, height: 140 };
+      if (this.mode === 'qr') return { width: 230, height: 230 };
+      return { width: 240, height: 190 };
+    },
+    async setMode(nextMode) {
+      if (this.mode === nextMode) return;
+      this.mode = nextMode;
+      if (this.scanning) {
+        await this.stopScanner();
+        this.scanner = null;
+        await this.startScanner(this.activeCameraId);
+      } else {
+        this.scanner = null;
+      }
+    },
     async startScanner(cameraId = null) {
       this.error = '';
       if (this.insecureContext) {
-        this.error = 'Camera access requires HTTPS (or localhost). Use the manual code input below or open Horreum over HTTPS.';
+        this.error = '{{ js_cam_https|escapejs }}';
         return;
       }
       if (typeof Html5Qrcode === 'undefined') {
-        this.error = 'QR scanner library failed to load.';
+        this.error = '{{ js_cam_lib_fail|escapejs }}';
         return;
       }
       try {
         if (!this.scanner) {
-          this.scanner = new Html5Qrcode('qr-reader');
+          const formats = this.formatsForMode();
+          this.scanner = formats
+            ? new Html5Qrcode('qr-reader', { formatsToSupport: formats, verbose: false })
+            : new Html5Qrcode('qr-reader');
         }
         if (this.scanning) {
           await this.scanner.stop();
@@ -49,7 +86,7 @@
         if (this.cameras.length === 0) {
           this.cameras = await Html5Qrcode.getCameras();
         }
-        const config = { fps: 10, qrbox: { width: 230, height: 230 } };
+        const config = { fps: 10, qrbox: this.qrboxForMode() };
         const target = cameraId || this.activeCameraId || { facingMode: 'environment' };
         if (cameraId) {
           this.activeCameraId = cameraId;
@@ -63,7 +100,7 @@
         this.scanning = true;
       } catch (err) {
         this.scanning = false;
-        this.error = 'Could not start camera. Allow camera permission or enter the code manually.';
+        this.error = '{{ js_cam_start_fail|escapejs }}';
       }
     },
     async stopScanner() {
@@ -101,17 +138,23 @@
           window.location.href = data.url;
           return;
         }
-        this.error = data.error || 'No matching location found.';
+        this.error = data.error || '{{ js_scan_not_found|escapejs }}';
       } catch (_) {
-        this.error = 'Network error while resolving QR code.';
+        this.error = '{{ js_scan_network_err|escapejs }}';
       } finally {
         this.resolving = false;
       }
     }
   }"
 >
+  <div class="segmented-control" role="tablist" aria-label="{% trans 'Scanner mode' %}">
+    <button type="button" class="seg-btn" :class="{ active: mode === 'all' }" @click="setMode('all')">{% trans "All" %}</button>
+    <button type="button" class="seg-btn" :class="{ active: mode === 'qr' }" @click="setMode('qr')">{% trans "QR Spot" %}</button>
+    <button type="button" class="seg-btn" :class="{ active: mode === 'barcode' }" @click="setMode('barcode')">{% trans "Barcode" %}</button>
+  </div>
+
   <div class="alert alert-warning" x-show="insecureContext" x-cloak>
-    <strong>HTTPS required for camera scanning:</strong> Your browser blocks camera access on insecure HTTP origins (outside <code>localhost</code>). Use your phone's native camera app directly on QR labels, or type the code below.
+    {% blocktrans %}<strong>HTTPS required for camera scanning:</strong> Your browser blocks camera access on insecure HTTP origins (outside <code>localhost</code>). Use your phone's native camera app directly on QR labels, or type the code/barcode below.{% endblocktrans %}
   </div>
 
   <div class="alert alert-error" x-show="error" x-cloak x-text="error" role="alert"></div>
@@ -119,39 +162,38 @@
   <div class="scanner-box">
     <div id="qr-reader"></div>
     <div class="scanner-placeholder" x-show="!scanning && !resolving">
-      <p class="muted">Camera preview is stopped.</p>
+      <p class="muted">{% trans "Camera preview is stopped." %}</p>
     </div>
     <div class="scanner-placeholder" x-show="resolving" x-cloak>
-      <p><strong>Opening spot…</strong></p>
+      <p><strong>{% trans "Opening…" %}</strong></p>
     </div>
   </div>
 
   <div class="inline-actions">
-    <button type="button" class="btn btn-primary" x-show="!scanning" :disabled="insecureContext" @click="startScanner()">Start Camera</button>
-    <button type="button" class="btn btn-secondary" x-show="scanning" x-cloak @click="stopScanner()">Stop Camera</button>
-    <button type="button" class="btn btn-secondary" x-show="scanning && cameras.length > 1" x-cloak @click="switchCamera()">Switch Camera</button>
+    <button type="button" class="btn btn-primary" x-show="!scanning" :disabled="insecureContext" @click="startScanner()">{% trans "Start Camera" %}</button>
+    <button type="button" class="btn btn-secondary" x-show="scanning" x-cloak @click="stopScanner()">{% trans "Stop Camera" %}</button>
+    <button type="button" class="btn btn-secondary" x-show="scanning && cameras.length > 1" x-cloak @click="switchCamera()">{% trans "Switch Camera" %}</button>
   </div>
 </section>
 
 <section class="card stack-sm">
-  <h2>Enter Code Manually</h2>
+  <h2>{% trans "Enter Code or Barcode Manually" %}</h2>
   <form method="post" action="{% url 'locations:scan_resolve' %}" class="manual-scan-form">
     {% csrf_token %}
     <input
       type="text"
       name="code"
-      placeholder="e.g. A3-2 or full /q/... URL"
-      autocapitalize="characters"
+      placeholder="{% trans 'e.g. A3-2, /q/..., or EAN/UPC barcode' %}"
       spellcheck="false"
       required
     >
-    <button type="submit" class="btn btn-primary">Open Spot</button>
+    <button type="submit" class="btn btn-primary">{% trans "Open" %}</button>
   </form>
 </section>
 
 {% if recent_locations %}
   <section class="card stack-sm">
-    <h2>Recent Locations</h2>
+    <h2>{% trans "Recent Locations" %}</h2>
     <div class="recent-pills">
       {% for loc in recent_locations %}
         <a href="{% url 'qr_spot' code=loc.code %}" class="recent-pill">

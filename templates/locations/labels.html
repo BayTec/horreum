@@ -1,15 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Printable QR Labels · Horreum{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Printable QR Labels" %} · Horreum{% endblock %}
 
 {% block content %}
 <div class="page-header page-header-wrap no-print">
   <div>
-    <h1>Printable QR Labels</h1>
-    <p class="muted">{{ labels|length }} label{{ labels|length|pluralize }} ready to print{% if root_location %} under <strong>{{ root_location.name }}</strong>{% endif %}.</p>
+    <h1>{% trans "Printable QR Labels" %}</h1>
+    <p class="muted">
+      {% if root_location %}
+        {% blocktrans count counter=labels|length with name=root_location.name %}{{ counter }} label ready to print under <strong>{{ name }}</strong>.{% plural %}{{ counter }} labels ready to print under <strong>{{ name }}</strong>.{% endblocktrans %}
+      {% else %}
+        {% blocktrans count counter=labels|length %}{{ counter }} label ready to print.{% plural %}{{ counter }} labels ready to print.{% endblocktrans %}
+      {% endif %}
+    </p>
   </div>
   <div class="inline-actions">
-    <a href="{% url 'locations:list' %}" class="btn btn-secondary">Back</a>
-    <button type="button" class="btn btn-primary" onclick="window.print()">Print Labels</button>
+    <a href="{% url 'locations:list' %}" class="btn btn-secondary">{% trans "Back" %}</a>
+    <button type="button" class="btn btn-primary" onclick="window.print()">{% trans "Print Labels" %}</button>
   </div>
 </div>
 
@@ -18,17 +25,17 @@
     {% if codes_query %}
       <input type="hidden" name="codes" value="{{ codes_query }}">
       <div class="field">
-        <label>Selection</label>
+        <label>{% trans "Selection" %}</label>
         <div class="inline-actions">
           <span class="badge badge-ok">{{ codes_query }}</span>
-          <a href="{% url 'locations:labels' %}" class="btn btn-secondary btn-sm">Clear Selection</a>
+          <a href="{% url 'locations:labels' %}" class="btn btn-secondary btn-sm">{% trans "Clear Selection" %}</a>
         </div>
       </div>
     {% else %}
       <div class="field">
-        <label for="id_root">Branch / Location</label>
+        <label for="id_root">{% trans "Branch / Location" %}</label>
         <select name="root" id="id_root">
-          <option value="">All locations</option>
+          <option value="">{% trans "All locations" %}</option>
           {% for entry in all_locations %}
             <option value="{{ entry.location.code }}"{% if root_code == entry.location.code %} selected{% endif %}>
               {% if entry.depth == 1 %}— {% elif entry.depth == 2 %}— — {% elif entry.depth >= 3 %}— — — {% endif %}{{ entry.location.name }} [{{ entry.location.code }}]
@@ -39,21 +46,21 @@
     {% endif %}
 
     <div class="field">
-      <label for="id_size">Label Size</label>
+      <label for="id_size">{% trans "Label Size" %}</label>
       <select name="size" id="id_size">
-        <option value="compact"{% if size == "compact" %} selected{% endif %}>Compact (small bins)</option>
-        <option value="standard"{% if size == "standard" %} selected{% endif %}>Standard (shelves)</option>
-        <option value="large"{% if size == "large" %} selected{% endif %}>Large (rooms / doors)</option>
+        <option value="compact"{% if size == "compact" %} selected{% endif %}>{% trans "Compact (small bins)" %}</option>
+        <option value="standard"{% if size == "standard" %} selected{% endif %}>{% trans "Standard (shelves)" %}</option>
+        <option value="large"{% if size == "large" %} selected{% endif %}>{% trans "Large (rooms / doors)" %}</option>
       </select>
     </div>
 
     <label class="checkbox-field label-filter-check">
       <input type="checkbox" name="spots_only" value="1"{% if spots_only %} checked{% endif %}>
-      <span>Spots only</span>
+      <span>{% trans "Spots only" %}</span>
     </label>
 
     <div>
-      <button type="submit" class="btn btn-secondary">Apply</button>
+      <button type="submit" class="btn btn-secondary">{% trans "Apply" %}</button>
     </div>
   </form>
 </section>
@@ -78,10 +85,10 @@
   </section>
 {% else %}
   <section class="card empty-state stack-sm no-print">
-    <h2>No labels match these filters</h2>
-    <p class="muted">Uncheck "Spots only" or create a location first.</p>
+    <h2>{% trans "No labels match these filters" %}</h2>
+    <p class="muted">{% trans 'Uncheck "Spots only" or create a location first.' %}</p>
     <div>
-      <a href="{% url 'locations:create' %}" class="btn btn-primary">+ New Location</a>
+      <a href="{% url 'locations:create' %}" class="btn btn-primary">{% trans "+ New Location" %}</a>
     </div>
   </section>
 {% endif %}

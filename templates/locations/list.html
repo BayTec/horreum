@@ -1,15 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Locations · Horreum{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Locations" %} · Horreum{% endblock %}
 
 {% block content %}
 <div class="page-header page-header-wrap">
   <div>
-    <h1>Locations</h1>
-    <p class="muted">{{ total_count }} location{{ total_count|pluralize }} in your home hierarchy.</p>
+    <h1>{% trans "Locations" %}</h1>
+    <p class="muted">{% blocktrans count counter=total_count %}{{ counter }} location in your home hierarchy.{% plural %}{{ counter }} locations in your home hierarchy.{% endblocktrans %}</p>
   </div>
   <div class="inline-actions">
-    <a href="{% url 'locations:labels' %}" class="btn btn-secondary">Print Labels</a>
-    <a href="{% url 'locations:create' %}" class="btn btn-primary">+ New Location</a>
+    <a href="{% url 'locations:labels' %}" class="btn btn-secondary">{% trans "Print Labels" %}</a>
+    <a href="{% url 'locations:create' %}" class="btn btn-primary">{% trans "+ New Location" %}</a>
   </div>
 </div>
 
@@ -20,8 +21,8 @@
         type="search"
         name="q"
         value="{{ query }}"
-        placeholder="Search rooms, shelves, spots, or QR codes..."
-        aria-label="Search locations"
+        placeholder="{% trans 'Search rooms, shelves, spots, or QR codes...' %}"
+        aria-label="{% trans 'Search locations' %}"
         class="search-input"
         hx-get="{% url 'locations:list' %}"
         hx-trigger="input changed delay:200ms, search"
@@ -30,7 +31,7 @@
         hx-push-url="true"
       >
       {% if query %}
-        <a href="{% url 'locations:list' %}" class="btn btn-secondary btn-sm">Clear</a>
+        <a href="{% url 'locations:list' %}" class="btn btn-secondary btn-sm">{% trans "Clear" %}</a>
       {% endif %}
     </form>
   </div>

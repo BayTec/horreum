@@ -1,18 +1,20 @@
 from decimal import Decimal
 
 from django import forms
+from django.utils.translation import gettext_lazy as _
 
-from inventory.models import Product
+from inventory.models import Product, ProductUnit
 
 
 class AddShoppingItemForm(forms.Form):
     MODE_CHOICES = [
-        ("adhoc", "Quick item"),
-        ("product", "From catalog"),
+        ("adhoc", _("Quick item")),
+        ("product", _("From catalog")),
     ]
 
     mode = forms.ChoiceField(choices=MODE_CHOICES, initial="adhoc", required=False)
     product = forms.ModelChoiceField(queryset=Product.objects.all(), required=False)
+    purchase_unit = forms.ModelChoiceField(queryset=ProductUnit.objects.all(), required=False)
     name = forms.CharField(max_length=160, required=False)
     quantity = forms.DecimalField(
         max_digits=10,
@@ -36,11 +38,11 @@ class AddShoppingItemForm(forms.Form):
 
         if mode == "product":
             if not cleaned.get("product"):
-                self.add_error("product", "Select a product to add.")
+                self.add_error("product", _("Select a product to add."))
         else:
             name = (cleaned.get("name") or "").strip()
             if not name:
-                self.add_error("name", "Enter an item name.")
+                self.add_error("name", _("Enter an item name."))
             cleaned["name"] = name
 
         return cleaned

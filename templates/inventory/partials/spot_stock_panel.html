@@ -1,4 +1,27 @@
-{% load inventory_tags %}
+{% load i18n inventory_tags %}
+{% trans "Close" as js_close %}
+{% trans "+ Place Item" as js_place_item %}
+{% trans "Hide" as js_hide %}
+{% trans "More" as js_more %}
+{% trans "Show" as js_show %}
+{% trans "Lookup" as js_btn_lookup %}
+{% trans "Stop" as js_btn_stop %}
+{% trans "Scan" as js_btn_scan %}
+{% trans "→ Adds %(total)s %(unit)s to stock" as js_adds_stock_tpl %}
+{% trans "Batch total:" as js_batch_total %}
+{% trans "Total price for batch (%(sym)s)" as js_total_price_tpl %}
+{% trans "Price per %(unit)s (%(sym)s)" as js_price_per_tpl %}
+{% trans "Per %(unit)s" as js_per_unit_tpl %}
+{% trans "unit" as js_unit_word %}
+{% trans "Enter or scan a barcode first." as js_enter_scan_barcode %}
+{% trans "Matched %(name)s." as js_matched_tpl %}
+{% trans "Found on OpenFoodFacts: %(name)s." as js_found_off_tpl %}
+{% trans "Barcode not found. Enter details below." as js_barcode_not_found %}
+{% trans "Could not look up barcode right now." as js_lookup_failed %}
+{% trans "Camera scanning requires HTTPS (or localhost)." as js_cam_https_short %}
+{% trans "Could not start camera. Allow permission or type the barcode." as js_cam_start_short %}
+{% get_current_language as CURRENT_LANG %}
+
 <section
   id="spot-items-section"
   class="card stack-md"
@@ -7,6 +30,114 @@
     mode: '{% if products %}existing{% else %}new{% endif %}',
     expiryTouched: false,
     expiresAt: '',
+    productsMeta: {},
+    selectedProductId: '',
+    placeQty: '1',
+    placePrice: '',
+    priceMode: 'unit',
+    lang: '{{ CURRENT_LANG|default:'en'|escapejs }}',
+    newProductUnit: '{{ unit_choices.0.0|default:"pcs"|escapejs }}',
+    selectedUnitId: '',
+    newBarcode: '',
+    barcodeInput: '',
+    barcodeStatus: '',
+    barcodeKind: 'info',
+    barcodeUrl: '',
+    barcodeLookingUp: false,
+    barcodeScanning: false,
+    barcodeScanner: null,
+    insecureContext: !window.isSecureContext,
+    init() {
+      const el = document.getElementById('spot-products-meta');
+      if (el) {
+        try {
+          this.productsMeta = JSON.parse(el.textContent || '{}');
+        } catch (e) {
+          this.productsMeta = {};
+        }
+      }
+    },
+    fmtMoney(v, dec) {
+      const sym = '{{ currency_symbol|escapejs }}';
+      const s = this.lang.startsWith('de') ? v.toFixed(dec).replace('.', ',') : v.toFixed(dec);
+      return (sym === '€' && this.lang.startsWith('de')) ? `${s} ${sym}` : `${sym}${s}`;
+    },
+    currentMeta() {
+      return this.productsMeta[this.selectedProductId] || null;
+    },
+    availableUnits() {
+      const meta = this.currentMeta();
+      return meta && Array.isArray(meta.purchase_units) ? meta.purchase_units : [];
+    },
+    availableVariations() {
+      const meta = this.currentMeta();
+      return meta && Array.isArray(meta.variations) ? meta.variations : [];
+    },
+    baseUnitLabel() {
+      const meta = this.currentMeta();
+      return meta ? meta.unit : '';
+    },
+    selectedUnitName() {
+      if (this.mode === 'new') return this.newProductUnit || '{{ js_unit_word|escapejs }}';
+      const meta = this.currentMeta();
+      if (!meta) return '{{ js_unit_word|escapejs }}';
+      if (this.selectedUnitId) {
+        const u = this.availableUnits().find(x => String(x.id) === String(this.selectedUnitId));
+        if (u) return u.name;
+      }
+      return meta.unit || '{{ js_unit_word|escapejs }}';
+    },
+    conversionPreview() {
+      const meta = this.currentMeta();
+      if (!meta || !this.selectedUnitId) return '';
+      const unitObj = this.availableUnits().find(u => String(u.id) === String(this.selectedUnitId));
+      if (!unitObj) return '';
+      const parsed = parseFloat(String(this.placeQty).replace(',', '.'));
+      const factor = parseFloat(String(unitObj.factor));
+      if (!Number.isFinite(parsed) || parsed <= 0 || !Number.isFinite(factor)) return '';
+      const total = Math.round(parsed * factor * 100) / 100;
+      const totalStr = this.lang.startsWith('de') ? String(total).replace('.', ',') : String(total);
+      return '{{ js_adds_stock_tpl|escapejs }}'.replace('%(total)s', totalStr).replace('%(unit)s', meta.unit);
+    },
+    pricePreview() {
+      const qty = parseFloat(String(this.placeQty).replace(',', '.'));
+      const price = parseFloat(String(this.placePrice).replace(',', '.'));
+      if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) return '';
+      const fmtUnit = (v) => this.fmtMoney(v, v > 0 && v < 0.01 ? 4 : 2);
+      const unitName = this.selectedUnitName();
+      if (this.mode === 'new') {
+        if (this.priceMode === 'total') {
+          return `→ ${fmtUnit(price / qty)} / ${unitName}`;
+        }
+        return qty !== 1 ? `→ {{ js_batch_total|escapejs }} ${fmtUnit(price * qty)}` : '';
+      }
+      const meta = this.currentMeta();
+      if (!meta) return '';
+      const unitObj = this.selectedUnitId
+        ? this.availableUnits().find(u => String(u.id) === String(this.selectedUnitId))
+        : null;
+      const factor = unitObj ? parseFloat(String(unitObj.factor)) : 1;
+      const baseQty = qty * factor;
+      if (this.priceMode === 'total') {
+        const perSelected = price / qty;
+        const perBase = price / baseQty;
+        if (unitObj) {
+          return `→ ${fmtUnit(perSelected)} / ${unitName} (${fmtUnit(perBase)} / ${meta.unit})`;
+        }
+        return `→ ${fmtUnit(perBase)} / ${meta.unit}`;
+      }
+      const parts = [];
+      if (unitObj) parts.push(`${fmtUnit(price / factor)} / ${meta.unit}`);
+      if (qty !== 1 || unitObj) parts.push(`{{ js_batch_total|escapejs }} ${fmtUnit(price * qty)}`);
+      return parts.length ? `→ ${parts.join(' · ')}` : '';
+    },
+    onProductChange(selectEl) {
+      this.selectedProductId = selectEl.value || '';
+      const units = this.availableUnits();
+      const def = units.find(u => u.is_default);
+      this.selectedUnitId = def ? String(def.id) : '';
+      this.suggestExpiry(selectEl);
+    },
     suggestExpiry(selectEl) {
       if (this.expiryTouched) return;
       const opt = selectEl.options[selectEl.selectedIndex];
@@ -21,44 +152,135 @@
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const day = String(d.getDate()).padStart(2, '0');
       this.expiresAt = `${y}-${m}-${day}`;
+    },
+    async lookupSpotBarcode() {
+      const code = String(this.barcodeInput || '').trim();
+      if (!code) {
+        this.barcodeKind = 'warning';
+        this.barcodeStatus = '{{ js_enter_scan_barcode|escapejs }}';
+        this.barcodeUrl = '';
+        return;
+      }
+      this.barcodeLookingUp = true;
+      this.barcodeStatus = '';
+      this.barcodeUrl = '';
+      try {
+        const resp = await fetch(`{% url 'inventory:barcode_lookup' %}?code=${encodeURIComponent(code)}`);
+        const data = await resp.json();
+        if (data.barcode) this.barcodeInput = data.barcode;
+        if (data.source === 'local' && data.local) {
+          this.mode = 'existing';
+          this.selectedProductId = String(data.local.product_id);
+          const prodSelect = document.getElementById('spot-place-product');
+          if (prodSelect) {
+            prodSelect.value = this.selectedProductId;
+            this.onProductChange(prodSelect);
+          }
+          if (data.local.default_purchase_unit_id) {
+            this.selectedUnitId = String(data.local.default_purchase_unit_id);
+          }
+          const varEl = document.getElementById('spot-place-variation');
+          if (varEl && data.local.variation_name) varEl.value = data.local.variation_name;
+          this.newBarcode = '';
+          this.barcodeKind = 'success';
+          const matchedName = `${data.local.product_name}${data.local.variation_name ? ` (${data.local.variation_name})` : ''}`;
+          this.barcodeStatus = '{{ js_matched_tpl|escapejs }}'.replace('%(name)s', matchedName);
+          this.barcodeUrl = `{% url 'inventory:barcode_detail' code='__CODE__' %}`.replace('__CODE__', encodeURIComponent(data.barcode)) + '?location={{ location.code|urlencode }}';
+        } else if (data.source === 'openfoodfacts' && data.external) {
+          const ext = data.external;
+          this.mode = 'new';
+          this.newBarcode = data.barcode;
+          const nameEl = document.getElementById('spot-new-name');
+          if (nameEl && ext.suggested_product_name) nameEl.value = ext.suggested_product_name;
+          const unitEl = document.getElementById('spot-new-unit');
+          if (unitEl && ext.suggested_unit) unitEl.value = ext.suggested_unit;
+          const varEl = document.getElementById('spot-place-variation');
+          if (varEl && ext.suggested_variation_name) varEl.value = ext.suggested_variation_name;
+          const notesEl = document.getElementById('spot-place-notes');
+          if (notesEl && ext.suggested_notes) notesEl.value = ext.suggested_notes;
+          this.barcodeKind = 'success';
+          const foundName = `${ext.suggested_product_name}${ext.pack_label ? ` (${ext.pack_label})` : ''}`;
+          this.barcodeStatus = '{{ js_found_off_tpl|escapejs }}'.replace('%(name)s', foundName);
+          this.barcodeUrl = `{% url 'inventory:barcode_detail' code='__CODE__' %}`.replace('__CODE__', encodeURIComponent(data.barcode)) + '?location={{ location.code|urlencode }}';
+        } else {
+          this.mode = 'new';
+          this.newBarcode = data.barcode || code;
+          this.barcodeKind = data.external_status === 'error' ? 'warning' : 'info';
+          this.barcodeStatus = data.external_message || '{{ js_barcode_not_found|escapejs }}';
+          this.barcodeUrl = `{% url 'inventory:barcode_detail' code='__CODE__' %}`.replace('__CODE__', encodeURIComponent(this.newBarcode)) + '?location={{ location.code|urlencode }}';
+        }
+      } catch (_) {
+        this.barcodeKind = 'warning';
+        this.barcodeStatus = '{{ js_lookup_failed|escapejs }}';
+      } finally {
+        this.barcodeLookingUp = false;
+      }
+    },
+    async toggleSpotScanner() {
+      if (this.barcodeScanning) {
+        await this.stopSpotScanner();
+        return;
+      }
+      if (this.insecureContext || typeof Html5Qrcode === 'undefined') {
+        this.barcodeKind = 'warning';
+        this.barcodeStatus = '{{ js_cam_https_short|escapejs }}';
+        return;
+      }
+      try {
+        const formats = typeof Html5QrcodeSupportedFormats !== 'undefined'
+          ? [
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.EAN_8,
+              Html5QrcodeSupportedFormats.UPC_A,
+              Html5QrcodeSupportedFormats.UPC_E,
+              Html5QrcodeSupportedFormats.CODE_128,
+            ]
+          : undefined;
+        this.barcodeScanner = formats
+          ? new Html5Qrcode('spot-barcode-reader', { formatsToSupport: formats, verbose: false })
+          : new Html5Qrcode('spot-barcode-reader');
+        this.barcodeScanning = true;
+        await this.barcodeScanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 120 } },
+          async (decoded) => {
+            await this.stopSpotScanner();
+            this.barcodeInput = decoded;
+            await this.lookupSpotBarcode();
+          },
+          () => {}
+        );
+      } catch (_) {
+        this.barcodeScanning = false;
+        this.barcodeKind = 'warning';
+        this.barcodeStatus = '{{ js_cam_start_short|escapejs }}';
+      }
+    },
+    async stopSpotScanner() {
+      if (this.barcodeScanner && this.barcodeScanning) {
+        try { await this.barcodeScanner.stop(); } catch (_) {}
+      }
+      this.barcodeScanning = false;
+      this.barcodeScanner = null;
     }
   }"
 >
+  {{ spot_products_meta|json_script:"spot-products-meta" }}
   <div class="card-header-row">
     <div>
-      <h2>Items in this spot <span class="muted">({{ direct_lots|length }})</span></h2>
-      <p class="muted">Tap <strong>−1</strong> to take out, or place items directly here.</p>
+      <h2>{% trans "Items in this spot" %} <span class="muted">({{ direct_lots|length }})</span></h2>
+      <p class="muted">{% blocktrans %}Tap <strong>−1</strong> to take out, or place items directly here.{% endblocktrans %}</p>
     </div>
     <button
       type="button"
       class="btn btn-primary btn-sm"
       @click="openPlace = !openPlace"
-      x-text="openPlace ? 'Close' : '+ Place Item'"
+      x-text="openPlace ? '{{ js_close|escapejs }}' : '{{ js_place_item|escapejs }}'"
     ></button>
   </div>
 
   {% if error %}
     <div class="alert alert-error" role="alert">{{ error }}</div>
-  {% endif %}
-
-  {% if toast %}
-    <div class="undo-toast" role="status" aria-live="polite">
-      <span>{{ toast }}</span>
-      {% if undo_event %}
-        <form
-          method="post"
-          action="{% url 'inventory:event_undo' pk=undo_event.pk %}"
-          hx-post="{% url 'inventory:event_undo' pk=undo_event.pk %}"
-          hx-target="#spot-items-section"
-          hx-swap="outerHTML"
-        >
-          {% csrf_token %}
-          <input type="hidden" name="context" value="spot">
-          <input type="hidden" name="location_code" value="{{ location.code }}">
-          <button type="submit" class="btn btn-secondary btn-sm">Undo</button>
-        </form>
-      {% endif %}
-    </div>
   {% endif %}
 
   <!-- Place Item Drawer -->
@@ -76,24 +298,59 @@
       <input type="hidden" name="location_code" value="{{ location.code }}">
       <input type="hidden" name="location" value="{{ location.pk }}">
       <input type="hidden" name="mode" :value="mode">
+      <input type="hidden" name="new_product_barcode" :value="newBarcode">
+
+      <div class="spot-barcode-bar">
+        <div class="field">
+          <label for="spot-barcode-lookup">{% trans "Scan / Lookup barcode" %} <span class="muted">({% trans "optional" %})</span></label>
+          <div class="barcode-input-row">
+            <input
+              id="spot-barcode-lookup"
+              type="text"
+              x-model="barcodeInput"
+              inputmode="numeric"
+              placeholder="{% trans 'EAN / UPC barcode' %}"
+              @keydown.enter.prevent="lookupSpotBarcode()"
+            >
+            <button type="button" class="btn btn-secondary btn-sm" @click="lookupSpotBarcode()" :disabled="barcodeLookingUp" x-text="barcodeLookingUp ? '…' : '{{ js_btn_lookup|escapejs }}'">{% trans "Lookup" %}</button>
+            <button type="button" class="btn btn-secondary btn-sm" x-show="!insecureContext" x-cloak @click="toggleSpotScanner()" x-text="barcodeScanning ? '{{ js_btn_stop|escapejs }}' : '{{ js_btn_scan|escapejs }}'">{% trans "Scan" %}</button>
+          </div>
+        </div>
+        <div class="inline-scanner-wrap" x-show="barcodeScanning" x-cloak>
+          <div id="spot-barcode-reader"></div>
+        </div>
+        <div
+          x-show="barcodeStatus"
+          x-cloak
+          class="barcode-lookup-feedback"
+          :class="{
+            'alert alert-success': barcodeKind === 'success',
+            'alert alert-warning': barcodeKind === 'warning',
+            'alert alert-info': barcodeKind === 'info'
+          }"
+        >
+          <span x-text="barcodeStatus"></span>
+          <a x-show="barcodeUrl" :href="barcodeUrl" class="text-link">{% trans "Full barcode setup" %}</a>
+        </div>
+      </div>
 
       {% if products %}
-        <div class="segmented-control" role="tablist" aria-label="Product choice">
-          <button type="button" class="seg-btn" :class="{ active: mode === 'existing' }" @click="mode = 'existing'">Existing Product</button>
-          <button type="button" class="seg-btn" :class="{ active: mode === 'new' }" @click="mode = 'new'">New Product</button>
+        <div class="segmented-control" role="tablist" aria-label="{% trans 'Product choice' %}">
+          <button type="button" class="seg-btn" :class="{ active: mode === 'existing' }" @click="mode = 'existing'">{% trans "Existing Product" %}</button>
+          <button type="button" class="seg-btn" :class="{ active: mode === 'new' }" @click="mode = 'new'">{% trans "New Product" %}</button>
         </div>
       {% endif %}
 
       {% if products %}
         <div class="field" x-show="mode === 'existing'">
-          <label for="spot-place-product">Product</label>
-          <select id="spot-place-product" name="product" @change="suggestExpiry($event.target)">
-            <option value="">— Select a product —</option>
+          <label for="spot-place-product">{% trans "Product" %}</label>
+          <select id="spot-place-product" name="product" @change="onProductChange($event.target)">
+            <option value="">{% trans "— Select a product —" %}</option>
             {% for prod in products %}
               <option
                 value="{{ prod.pk }}"
                 data-shelf-life="{{ prod.default_shelf_life_days|default:'' }}"
-              >{{ prod.name }} ({{ prod.unit }}){% if prod.category %} · {{ prod.category.name }}{% endif %}</option>
+              >{{ prod.name }} ({{ prod.get_unit_display }}){% if prod.category %} · {{ prod.category.name }}{% endif %}</option>
             {% endfor %}
           </select>
         </div>
@@ -102,12 +359,12 @@
       <div class="stack-sm" x-show="mode === 'new'" {% if products %}x-cloak{% endif %}>
         <div class="form-row-2">
           <div class="field">
-            <label for="spot-new-name">New product name</label>
-            <input id="spot-new-name" type="text" name="new_product_name" placeholder="e.g. Oat Milk, Pasta">
+            <label for="spot-new-name">{% trans "New product name" %}</label>
+            <input id="spot-new-name" type="text" name="new_product_name" placeholder="{% trans 'e.g. Oat Milk, Pasta' %}">
           </div>
           <div class="field">
-            <label for="spot-new-unit">Unit</label>
-            <select id="spot-new-unit" name="new_product_unit">
+            <label for="spot-new-unit">{% trans "Unit" %}</label>
+            <select id="spot-new-unit" name="new_product_unit" x-model="newProductUnit">
               {% for val, label in unit_choices %}
                 <option value="{{ val }}">{{ label }}</option>
               {% endfor %}
@@ -116,28 +373,38 @@
         </div>
         <div class="form-row-2">
           <div class="field">
-            <label for="spot-new-cat">Category <span class="muted">(optional)</span></label>
+            <label for="spot-new-cat">{% trans "Category" %} <span class="muted">({% trans "optional" %})</span></label>
             <select id="spot-new-cat" name="new_product_category">
-              <option value="">— Uncategorized —</option>
-              {% for cat in categories %}
-                <option value="{{ cat.pk }}">{{ cat.name }}</option>
+              {% for value, label in category_choices %}
+                <option value="{{ value }}">{{ label }}</option>
               {% endfor %}
             </select>
           </div>
           <div class="field">
-            <label for="spot-new-min">Min stock <span class="muted">(optional)</span></label>
+            <label for="spot-new-min">{% trans "Min stock" %} <span class="muted">({% trans "optional" %})</span></label>
             <input id="spot-new-min" type="number" name="new_product_min_quantity" min="0" step="any" inputmode="decimal" placeholder="0">
           </div>
         </div>
       </div>
 
       <div class="form-row-2">
-        <div class="field">
-          <label for="spot-place-qty">Quantity</label>
-          <input id="spot-place-qty" type="number" name="quantity" value="1" min="0.01" step="any" inputmode="decimal" required>
+        <div class="inline-form-row">
+          <div class="field field-short">
+            <label for="spot-place-qty">{% trans "Quantity" %}</label>
+            <input id="spot-place-qty" type="number" name="quantity" x-model="placeQty" value="1" min="0.01" step="any" inputmode="decimal" required>
+          </div>
+          <div class="field field-grow" x-show="mode === 'existing' && availableUnits().length > 0" x-cloak>
+            <label for="spot-place-unit">{% trans "Unit" %}</label>
+            <select id="spot-place-unit" name="purchase_unit" x-model="selectedUnitId">
+              <option value="" x-text="`${baseUnitLabel()} ({% trans 'base' %})`">{% trans "base" %}</option>
+              <template x-for="u in availableUnits()" :key="u.id">
+                <option :value="u.id" x-text="`${u.name} (${u.factor} ${baseUnitLabel()})`"></option>
+              </template>
+            </select>
+          </div>
         </div>
         <div class="field">
-          <label for="spot-place-exp">Expiry date <span class="muted">(optional)</span></label>
+          <label for="spot-place-exp">{% trans "Expiry date" %} <span class="muted">({% trans "optional" %})</span></label>
           <input
             id="spot-place-exp"
             type="date"
@@ -148,14 +415,46 @@
         </div>
       </div>
 
-      <div class="field">
-        <label for="spot-place-notes">Batch note <span class="muted">(optional)</span></label>
-        <input id="spot-place-notes" type="text" name="notes" placeholder="e.g. Opened, brand, pack size">
+      <p class="unit-conversion-hint" x-show="mode === 'existing' && conversionPreview()" x-cloak x-text="conversionPreview()"></p>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="spot-place-variation">{% trans "Brand / variation" %} <span class="muted">({% trans "optional" %})</span></label>
+          <input id="spot-place-variation" type="text" name="variation_name" list="spot-variation-options" placeholder="{% trans 'e.g. Store Brand, Organic, Dark Roast' %}">
+          <datalist id="spot-variation-options">
+            <template x-for="vName in availableVariations()" :key="vName">
+              <option :value="vName"></option>
+            </template>
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="spot-place-notes">{% trans "Batch note" %} <span class="muted">({% trans "optional" %})</span></label>
+          <input id="spot-place-notes" type="text" name="notes" placeholder="{% trans 'e.g. Opened, batch note' %}">
+        </div>
       </div>
 
+      <div class="form-row-2">
+        <div class="field">
+          <label for="spot-place-price" x-text="priceMode === 'total' ? '{{ js_total_price_tpl|escapejs }}'.replace('%(sym)s', '{{ currency_symbol|escapejs }}') : '{{ js_price_per_tpl|escapejs }}'.replace('%(unit)s', selectedUnitName()).replace('%(sym)s', '{{ currency_symbol|escapejs }}')">{% blocktrans with sym=currency_symbol %}Price per unit ({{ sym }}){% endblocktrans %}</label>
+          <div class="price-input-group">
+            <input id="spot-place-price" type="number" name="price" x-model="placePrice" min="0.01" step="any" inputmode="decimal" placeholder="{% trans 'Optional' %}">
+            <select name="price_mode" x-model="priceMode" aria-label="{% trans 'Price applies to' %}">
+              <option value="unit" x-text="'{{ js_per_unit_tpl|escapejs }}'.replace('%(unit)s', selectedUnitName())">{% trans "Per unit" %}</option>
+              <option value="total">{% trans "Total (whole batch)" %}</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="spot-place-store">{% trans "Store" %} <span class="muted">({% trans "optional" %})</span></label>
+          <input id="spot-place-store" type="text" name="store" placeholder="{% trans 'e.g. Local Grocer' %}">
+        </div>
+      </div>
+
+      <p class="unit-conversion-hint" x-show="pricePreview()" x-cloak x-text="pricePreview()"></p>
+
       <div class="inline-actions">
-        <button type="submit" class="btn btn-primary btn-sm">Place in {{ location.name }}</button>
-        <button type="button" class="btn btn-secondary btn-sm" @click="openPlace = false">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">{% blocktrans with name=location.name %}Place in {{ name }}{% endblocktrans %}</button>
+        <button type="button" class="btn btn-secondary btn-sm" @click="openPlace = false">{% trans "Cancel" %}</button>
       </div>
     </form>
   </div>
@@ -169,26 +468,33 @@
             <div class="lot-info">
               <div class="lot-title-row">
                 <a href="{% url 'inventory:product_detail' pk=lot.product.pk %}" class="lot-name-link">{{ lot.product.name }}</a>
+                {% if lot.variation %}
+                  <span class="badge badge-variation">{{ lot.variation.name }}</span>
+                {% endif %}
                 {% if lot.product.category %}
-                  <span class="badge badge-neutral">{{ lot.product.category.name }}</span>
+                  <span class="badge badge-neutral">{{ lot.product.category.full_path }}</span>
                 {% endif %}
               </div>
               <div class="item-meta">
                 {% if lot.expires_at %}
                   <span class="badge {{ lot|expiry_badge_class }}">
-                    {{ lot|expiry_label }} · {{ lot.expires_at|date:"Y-m-d" }}
+                    {{ lot|expiry_label }} · {{ lot.expires_at|fmt_date }}
                   </span>
                 {% else %}
-                  <span class="badge badge-neutral">No expiry</span>
+                  <span class="badge badge-neutral">{% trans "No expiry" %}</span>
                 {% endif %}
                 {% if lot.notes %}
                   <span class="muted">{{ lot.notes }}</span>
+                {% endif %}
+                {% if lot.unit_price is not None %}
+                  <span class="badge badge-neutral">{{ lot.unit_price|fmt_unit_price:currency_code }}/{{ lot.product.get_unit_display }}</span>
+                  <span class="badge badge-neutral">{% trans "Batch:" %} {{ lot.total_value|fmt_price:currency_code }}</span>
                 {% endif %}
               </div>
             </div>
 
             <div class="lot-actions">
-              <span class="qty-pill">{{ lot.quantity|fmt_qty }} <span class="qty-unit">{{ lot.product.unit }}</span></span>
+              <span class="qty-pill">{{ lot.quantity|fmt_qty }} <span class="qty-unit">{{ lot.product.get_unit_display }}</span></span>
               <form
                 method="post"
                 action="{% url 'inventory:lot_take' pk=lot.pk %}"
@@ -200,7 +506,7 @@
                 <input type="hidden" name="context" value="spot">
                 <input type="hidden" name="location_code" value="{{ location.code }}">
                 <input type="hidden" name="quantity" value="1">
-                <button type="submit" class="btn btn-take btn-sm" aria-label="Take 1 {{ lot.product.name }}">−1</button>
+                <button type="submit" class="btn btn-take btn-sm" aria-label="{% blocktrans with name=lot.product.name %}Take 1 {{ name }}{% endblocktrans %}">−1</button>
               </form>
               <form
                 method="post"
@@ -213,17 +519,17 @@
                 <input type="hidden" name="context" value="spot">
                 <input type="hidden" name="location_code" value="{{ location.code }}">
                 <input type="hidden" name="quantity" value="1">
-                <button type="submit" class="btn btn-secondary btn-sm" aria-label="Add 1 {{ lot.product.name }}">+1</button>
+                <button type="submit" class="btn btn-secondary btn-sm" aria-label="{% blocktrans with name=lot.product.name %}Add 1 {{ name }}{% endblocktrans %}">+1</button>
               </form>
-              <button type="button" class="btn btn-secondary btn-sm" @click="openManage = !openManage" x-text="openManage ? 'Hide' : 'More'"></button>
+              <button type="button" class="btn btn-secondary btn-sm" @click="openManage = !openManage" x-text="openManage ? '{{ js_hide|escapejs }}' : '{{ js_more|escapejs }}'"></button>
             </div>
           </div>
 
           <div class="lot-edit-panel" x-show="openManage" x-cloak x-transition>
             <div class="segmented-control" role="tablist">
-              <button type="button" class="seg-btn" :class="{ active: tab === 'move' }" @click="tab = 'move'">Move</button>
-              <button type="button" class="seg-btn" :class="{ active: tab === 'adjust' }" @click="tab = 'adjust'">Adjust</button>
-              <button type="button" class="seg-btn" :class="{ active: tab === 'take' }" @click="tab = 'take'">Take Qty</button>
+              <button type="button" class="seg-btn" :class="{ active: tab === 'move' }" @click="tab = 'move'">{% trans "Move" %}</button>
+              <button type="button" class="seg-btn" :class="{ active: tab === 'adjust' }" @click="tab = 'adjust'">{% trans "Adjust" %}</button>
+              <button type="button" class="seg-btn" :class="{ active: tab === 'take' }" @click="tab = 'take'">{% trans "Take Qty" %}</button>
             </div>
 
             <form
@@ -240,7 +546,7 @@
               <input type="hidden" name="location_code" value="{{ location.code }}">
               <div class="form-row-2">
                 <div class="field">
-                  <label>Destination</label>
+                  <label>{% trans "Destination" %}</label>
                   <select name="target_location">
                     {% for value, label in location_choices %}
                       <option value="{{ value }}"{% if lot.location_id and value == lot.location_id|stringformat:"s" %} selected{% endif %}>{{ label }}</option>
@@ -248,12 +554,12 @@
                   </select>
                 </div>
                 <div class="field">
-                  <label>Quantity <span class="muted">(blank = all {{ lot.quantity|fmt_qty }})</span></label>
-                  <input type="number" name="quantity" min="0.01" max="{{ lot.quantity }}" step="any" inputmode="decimal" placeholder="{{ lot.quantity|fmt_qty }}">
+                  <label>{% trans "Quantity" %} <span class="muted">({% blocktrans with qty=lot.quantity|fmt_qty %}blank = all {{ qty }}{% endblocktrans %})</span></label>
+                  <input type="number" name="quantity" min="0.01" max="{{ lot.quantity|fmt_input_qty }}" step="any" inputmode="decimal" placeholder="{{ lot.quantity|fmt_qty }}">
                 </div>
               </div>
               <div class="inline-actions">
-                <button type="submit" class="btn btn-primary btn-sm">Move Stock</button>
+                <button type="submit" class="btn btn-primary btn-sm">{% trans "Move Stock" %}</button>
               </div>
             </form>
 
@@ -272,20 +578,26 @@
               <input type="hidden" name="location_code" value="{{ location.code }}">
               <div class="form-row-2">
                 <div class="field">
-                  <label>New quantity <span class="muted">(0 removes lot)</span></label>
-                  <input type="number" name="quantity" value="{{ lot.quantity|fmt_qty }}" min="0" step="any" inputmode="decimal" required>
+                  <label>{% trans "New quantity" %} <span class="muted">({% trans "0 removes lot" %})</span></label>
+                  <input type="number" name="quantity" value="{{ lot.quantity|fmt_input_qty }}" min="0" step="any" inputmode="decimal" required>
                 </div>
                 <div class="field">
-                  <label>Expiry date <span class="muted">(optional)</span></label>
+                  <label>{% trans "Expiry date" %} <span class="muted">({% trans "optional" %})</span></label>
                   <input type="date" name="expires_at" value="{% if lot.expires_at %}{{ lot.expires_at|date:'Y-m-d' }}{% endif %}">
                 </div>
               </div>
-              <div class="field">
-                <label>Batch note <span class="muted">(optional)</span></label>
-                <input type="text" name="notes" value="{{ lot.notes }}">
+              <div class="form-row-2">
+                <div class="field">
+                  <label>{% trans "Brand / variation" %} <span class="muted">({% trans "optional" %})</span></label>
+                  <input type="text" name="variation_name" value="{% if lot.variation %}{{ lot.variation.name }}{% endif %}" placeholder="{% trans 'Optional' %}">
+                </div>
+                <div class="field">
+                  <label>{% trans "Batch note" %} <span class="muted">({% trans "optional" %})</span></label>
+                  <input type="text" name="notes" value="{{ lot.notes }}">
+                </div>
               </div>
               <div class="inline-actions">
-                <button type="submit" class="btn btn-primary btn-sm">Save Adjustment</button>
+                <button type="submit" class="btn btn-primary btn-sm">{% trans "Save Adjustment" %}</button>
               </div>
             </form>
 
@@ -302,15 +614,15 @@
               {% csrf_token %}
               <input type="hidden" name="context" value="spot">
               <input type="hidden" name="location_code" value="{{ location.code }}">
-              <input type="number" name="quantity" value="1" min="0.01" max="{{ lot.quantity }}" step="any" inputmode="decimal" class="inline-qty-input" aria-label="Quantity to take" required>
-              <button type="submit" class="btn btn-take btn-sm">Take {{ lot.product.unit }}</button>
+              <input type="number" name="quantity" value="1" min="0.01" max="{{ lot.quantity|fmt_input_qty }}" step="any" inputmode="decimal" class="inline-qty-input" aria-label="{% trans 'Quantity to take' %}" required>
+              <button type="submit" class="btn btn-take btn-sm">{% blocktrans with unit=lot.product.get_unit_display %}Take {{ unit }}{% endblocktrans %}</button>
             </form>
           </div>
         </li>
       {% endfor %}
     </ul>
   {% else %}
-    <p class="muted">No items stored directly in this spot yet. Tap <strong>+ Place Item</strong> to add something here.</p>
+    <p class="muted">{% blocktrans %}No items stored directly in this spot yet. Tap <strong>+ Place Item</strong> to add something here.{% endblocktrans %}</p>
   {% endif %}
 
   <!-- Nested Items Summary -->
@@ -318,8 +630,8 @@
     <div class="divider"></div>
     <div class="stack-sm" x-data="{ showNested: false }">
       <div class="card-header-row">
-        <span class="muted"><strong>{{ nested_lots|length }}</strong> lot{{ nested_lots|length|pluralize }} stored in child spots inside {{ location.name }}</span>
-        <button type="button" class="btn btn-secondary btn-sm" @click="showNested = !showNested" x-text="showNested ? 'Hide' : 'Show'"></button>
+        <span class="muted">{% blocktrans count counter=nested_lots|length with name=location.name %}<strong>{{ counter }}</strong> lot stored in child spots inside {{ name }}{% plural %}<strong>{{ counter }}</strong> lots stored in child spots inside {{ name }}{% endblocktrans %}</span>
+        <button type="button" class="btn btn-secondary btn-sm" @click="showNested = !showNested" x-text="showNested ? '{{ js_hide|escapejs }}' : '{{ js_show|escapejs }}'"></button>
       </div>
       <ul class="activity-list" x-show="showNested" x-cloak x-transition>
         {% for lot in nested_lots %}
@@ -327,7 +639,10 @@
             <div class="activity-main">
               <div class="meta-row">
                 <a href="{% url 'inventory:product_detail' pk=lot.product.pk %}" class="lot-name-link">{{ lot.product.name }}</a>
-                <span class="qty-pill">{{ lot.quantity|fmt_qty }} <span class="qty-unit">{{ lot.product.unit }}</span></span>
+                {% if lot.variation %}
+                  <span class="badge badge-variation">{{ lot.variation.name }}</span>
+                {% endif %}
+                <span class="qty-pill">{{ lot.quantity|fmt_qty }} <span class="qty-unit">{{ lot.product.get_unit_display }}</span></span>
                 {% if lot.expires_at %}
                   <span class="badge {{ lot|expiry_badge_class }}">{{ lot|expiry_label }}</span>
                 {% endif %}
@@ -344,3 +659,6 @@
     </div>
   {% endif %}
 </section>
+{% if is_htmx %}
+  {% include "partials/toast_oob.html" with undo_target="#spot-items-section" undo_context="spot" undo_location_code=location.code %}
+{% endif %}

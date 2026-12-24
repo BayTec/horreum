@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% trans "Stats & Prices" as stats_prices_title %}
+{% block title %}{{ stats_prices_title|force_escape }} · Horreum{% endblock %}
+
+{% block content %}
+<div class="page-header page-header-wrap">
+  <div>
+    <h1>{{ stats_prices_title|force_escape }}</h1>
+    <p class="muted">{% trans "Track monthly household consumption, turnover rates, and price changes over time." %}</p>
+  </div>
+  <div class="inline-actions">
+    <a href="{% url 'inventory:list' %}" class="btn btn-secondary btn-sm">{% trans "Inventory" %}</a>
+  </div>
+</div>
+
+<section class="card stack-sm search-card">
+  <form
+    method="get"
+    action="{% url 'inventory:stats' %}"
+    class="stats-filter-row"
+    hx-get="{% url 'inventory:stats' %}"
+    hx-trigger="change from:select"
+    hx-target="#stats-board"
+    hx-swap="outerHTML"
+    hx-push-url="true"
+  >
+    <input type="hidden" name="months" value="{{ selected_months }}">
+    <div class="filter-chips" role="tablist" aria-label="{% trans 'Time window' %}">
+      {% for m in valid_months %}
+        <a
+          href="{% url 'inventory:stats' %}?months={{ m }}&category={{ selected_category|urlencode }}"
+          class="chip{% if selected_months == m %} active{% endif %}"
+        >{{ m }}{% trans "M" %}</a>
+      {% endfor %}
+    </div>
+    <div class="field stats-category-select">
+      <label for="stats-category" class="sr-only">{% trans "Category" %}</label>
+      <select id="stats-category" name="category" aria-label="{% trans 'Filter by category' %}">
+        {% for value, label in category_choices %}
+          <option value="{{ value }}"{% if selected_category == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </form>
+</section>
+
+{% include "inventory/partials/stats_board.html" %}
+{% endblock %}

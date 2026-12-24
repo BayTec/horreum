@@ -63,6 +63,22 @@ if _env_bool("USE_X_FORWARDED_HOST", default=True):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 HORREUM_BASE_URL = os.environ.get("HORREUM_BASE_URL", "").strip().rstrip("/")
+HORREUM_OPENFOODFACTS_BASE_URL = os.environ.get(
+    "HORREUM_OPENFOODFACTS_BASE_URL", "https://world.openfoodfacts.org"
+).strip().rstrip("/")
+
+HORREUM_AI_PROVIDER = os.environ.get("HORREUM_AI_PROVIDER", "").strip().lower()
+HORREUM_AI_BASE_URL = os.environ.get("HORREUM_AI_BASE_URL", "").strip().rstrip("/")
+HORREUM_AI_API_KEY = os.environ.get("HORREUM_AI_API_KEY", "").strip()
+HORREUM_AI_MODEL = os.environ.get("HORREUM_AI_MODEL", "").strip()
+
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "").strip()
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587") or 587)
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "").strip()
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = _env_bool("EMAIL_USE_TLS", default=True)
+EMAIL_USE_SSL = _env_bool("EMAIL_USE_SSL", default=False)
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "horreum@localhost").strip() or "horreum@localhost"
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -75,6 +91,8 @@ INSTALLED_APPS = [
     "locations",
     "inventory",
     "shopping",
+    "ninja",
+    "api",
 ]
 
 MIDDLEWARE = [
@@ -87,6 +105,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.FirstRunSetupMiddleware",
+    "core.middleware.HouseholdTimezoneMiddleware",
+    "core.middleware.HorreumLanguageMiddleware",
 ]
 
 ROOT_URLCONF = "horreum.urls"
@@ -99,6 +119,7 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
+                "django.template.context_processors.i18n",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
             ],
@@ -138,7 +159,14 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-LANGUAGE_CODE = "en-us"
+LANGUAGE_CODE = "en"
+LANGUAGES = [
+    ("en", "English"),
+    ("de", "Deutsch"),
+]
+LOCALE_PATHS = [BASE_DIR / "locale"]
+FORMAT_MODULE_PATH = ["horreum.formats"]
+LANGUAGE_COOKIE_NAME = "horreum_lang"
 TIME_ZONE = os.environ.get("TZ", "UTC")
 USE_I18N = True
 USE_TZ = True

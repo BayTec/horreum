@@ -1,0 +1,68 @@
+{% load i18n inventory_tags %}<section id="saved-recipes-panel" class="card stack-md">
+  <div class="card-header-row">
+    <div>
+      <h2>{% trans "Saved Recipes" %}</h2>
+      <p class="muted">{% trans "Bookmark favorites from AI or local suggestions." %}</p>
+    </div>
+    <span class="badge badge-neutral">{{ saved_recipes|length }}</span>
+  </div>
+
+  {% if saved_recipes %}
+    <div class="stack-sm">
+      {% for saved in saved_recipes %}
+        <details class="saved-recipe-item">
+          <summary class="saved-recipe-summary">
+            <span class="meta-row">
+              <strong>{{ saved.title }}</strong>
+              {% if saved.meal_type %}
+                <span class="badge badge-neutral">{{ saved.meal_type|title }}</span>
+              {% endif %}
+              {% if saved.prep_minutes %}
+                <span class="badge badge-neutral">{% blocktrans with mins=saved.prep_minutes %}{{ mins }} min{% endblocktrans %}</span>
+              {% endif %}
+            </span>
+            <span class="muted">{{ saved.created_at|fmt_date }}</span>
+          </summary>
+          <div class="saved-recipe-body stack-sm">
+            {% if saved.description %}
+              <p class="muted">{{ saved.description }}</p>
+            {% endif %}
+            {% if saved.ingredients_have %}
+              <div class="recent-pills">
+                {% for item in saved.ingredients_have %}
+                  <span class="badge badge-ok">{{ item }}</span>
+                {% endfor %}
+              </div>
+            {% endif %}
+            {% if saved.steps %}
+              <ol class="recipe-steps">
+                {% for step in saved.steps %}
+                  <li>{{ step }}</li>
+                {% endfor %}
+              </ol>
+            {% endif %}
+            <div class="inline-actions">
+              {% if saved.source_label %}
+                <span class="field-help">{{ saved.source_label }}</span>
+              {% endif %}
+              {% blocktrans with title=saved.title asvar confirm_del_recipe %}Remove saved recipe '{{ title }}'?{% endblocktrans %}
+              <form
+                method="post"
+                action="{% url 'core:saved_recipe_delete' saved.pk %}"
+                hx-post="{% url 'core:saved_recipe_delete' saved.pk %}"
+                hx-target="#saved-recipes-panel"
+                hx-swap="outerHTML"
+                hx-confirm="{{ confirm_del_recipe }}"
+              >
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger-ghost btn-sm">{% trans "Remove" %}</button>
+              </form>
+            </div>
+          </div>
+        </details>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">{% trans "No saved recipes yet. Generate meal ideas above and click Save to keep your favorites." %}</p>
+  {% endif %}
+</section>

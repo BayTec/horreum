@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Meal Ideas" %} · Horreum{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{% trans "Meal Ideas" %}</h1>
+    <p class="muted">{% trans "Cook from what is already in your pantry — prioritizing ingredients that expire soon." %}</p>
+  </div>
+  <div class="inline-actions">
+    {% if effective_ai.is_configured %}
+      <span class="badge badge-ok">{{ effective_ai.model }}</span>
+    {% else %}
+      <span class="badge badge-neutral">{% trans "Local matcher" %}</span>
+    {% endif %}
+    <a href="{% url 'core:settings' %}" class="btn btn-secondary btn-sm">{% trans "AI Settings" %}</a>
+  </div>
+</div>
+
+<section class="card stack-sm">
+  <div class="card-header-row">
+    <h2>{% trans "Your Pantry Snapshot" %}</h2>
+    <span class="badge badge-neutral">
+      {% blocktrans count counter=pantry.total_products_in_stock %}{{ counter }} product in stock{% plural %}{{ counter }} products in stock{% endblocktrans %}
+    </span>
+  </div>
+  {% if pantry.expiring_items %}
+    <div class="stack-xs">
+      <span class="field-help">{% trans "Expiring soon (prioritized):" %}</span>
+      <div class="recent-pills">
+        {% for item in pantry.expiring_items|slice:":12" %}
+          <span class="expiring-pill">
+            <strong>{{ item.name }}</strong>
+            <span class="muted">{{ item.quantity_display }} {{ item.unit_display }}</span>
+            {% if item.days_until_expiry == 0 %}
+              <span class="badge badge-danger">{% trans "Today" %}</span>
+            {% else %}
+              <span class="badge badge-warning">{{ item.days_until_expiry }}d</span>
+            {% endif %}
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+  {% elif pantry.total_products_in_stock == 0 %}
+    <p class="muted">{% trans "Your pantry is empty right now. Add some products or stock lots to get tailored recipe suggestions." %}</p>
+  {% else %}
+    <p class="muted">{% trans "Nothing is expiring in the next 7 days — recipes will draw from your full available stock." %}</p>
+  {% endif %}
+</section>
+
+<section class="card stack-md">
+  <div class="card-header">
+    <h2>{% trans "Suggest Meals" %}</h2>
+    <p class="muted">{% trans "Uses your configured AI provider automatically, or falls back to the offline pantry matcher." %}</p>
+  </div>
+
+  <form
+    method="post"
+    action="{% url 'core:meals_suggest' %}"
+    hx-post="{% url 'core:meals_suggest' %}"
+    hx-target="#meal-results"
+    hx-swap="outerHTML"
+    hx-indicator="#meal-loading"
+    class="stack-sm"
+  >
+    {% csrf_token %}
+    <div class="form-row-3">
+      <div class="field">
+        <label for="{{ form.meal_type.id_for_label }}">{{ form.meal_type.label }}</label>
+        {{ form.meal_type }}
+      </div>
+      <div class="field">
+        <label for="{{ form.max_prep_minutes.id_for_label }}">{{ form.max_prep_minutes.label }}</label>
+        {{ form.max_prep_minutes }}
+      </div>
+      <div class="field">
+        <label for="{{ form.servings.id_for_label }}">{{ form.servings.label }}</label>
+        {{ form.servings }}
+      </div>
+    </div>
+    <div class="form-row-3">
+      <div class="field">
+        <label for="{{ form.count.id_for_label }}">{{ form.count.label }}</label>
+        {{ form.count }}
+      </div>
+      <div class="field">
+        <label for="{{ form.expiring_days.id_for_label }}">{{ form.expiring_days.label }}</label>
+        {{ form.expiring_days }}
+      </div>
+      <div class="field">
+        <label for="{{ form.mode.id_for_label }}">{{ form.mode.label }}</label>
+        {{ form.mode }}
+      </div>
+    </div>
+    <div class="form-row-2">
+      <div class="field">
+        <label for="{{ form.dietary_preferences.id_for_label }}">{{ form.dietary_preferences.label }}</label>
+        {{ form.dietary_preferences }}
+      </div>
+      <div class="field">
+        <label for="{{ form.custom_prompt.id_for_label }}">{{ form.custom_prompt.label }}</label>
+        {{ form.custom_prompt }}
+      </div>
+    </div>
+    <div class="inline-actions">
+      <label class="checkbox-field">
+        {{ form.focus_expiring }}
+        <span>{{ form.focus_expiring.label }}</span>
+      </label>
+      <label class="checkbox-field">
+        {{ form.include_missing_ingredients }}
+        <span>{{ form.include_missing_ingredients.label }}</span>
+      </label>
+    </div>
+    <div class="inline-actions">
+      <button type="submit" class="btn btn-primary">{% trans "Generate Meal Ideas" %}</button>
+      <span id="meal-loading" class="htmx-indicator muted">{% trans "Cooking up ideas…" %}</span>
+    </div>
+  </form>
+</section>
+
+{% include "core/partials/meal_results.html" %}
+
+{% include "core/partials/saved_recipes.html" %}
+
+<section class="card stack-sm" x-data="{ copiedPrompt: false }">
+  <div class="card-header-row">
+    <div>
+      <h2>{% trans "Copy Prompt for External AI" %}</h2>
+      <p class="muted">{% trans "Paste your live pantry inventory directly into ChatGPT, Claude, or any assistant." %}</p>
+    </div>
+    <button
+      type="button"
+      class="btn btn-secondary btn-sm"
+      @click="navigator.clipboard?.writeText($refs.pantryPrompt.value); copiedPrompt = true; setTimeout(() => copiedPrompt = false, 2000)"
+    >
+      <span x-show="!copiedPrompt">{% trans "Copy prompt" %}</span>
+      <span x-show="copiedPrompt" x-cloak>{% trans "Copied!" %}</span>
+    </button>
+  </div>
+  <textarea
+    class="prompt-box"
+    rows="8"
+    readonly
+    x-ref="pantryPrompt"
+    aria-label="{% trans 'AI pantry prompt' %}"
+  >{{ pantry.prompt_text }}</textarea>
+  <p class="field-help">
+    {% blocktrans %}AI agents can also read this live via <code>GET /api/v1/ai/pantry-context</code> or request recipes via <code>POST /api/v1/ai/meal-suggestions</code>.{% endblocktrans %}
+  </p>
+</section>
+{% endblock %}

@@ -1,54 +1,49 @@
-{% load inventory_tags %}
+{% load i18n inventory_tags %}
+{% trans "Close" as js_close %}
+{% trans "+ Place Stock" as js_place_stock %}
+{% trans "Hide" as js_hide %}
+{% trans "Manage" as js_manage %}
+{% trans "→ Adds %(total)s %(unit)s to stock" as js_adds_stock_tpl %}
+{% trans "Batch total:" as js_batch_total %}
+{% trans "Total price for batch (%(sym)s)" as js_total_price_tpl %}
+{% trans "Price per %(unit)s (%(sym)s)" as js_price_per_tpl %}
+{% trans "Per %(unit)s" as js_per_unit_tpl %}
+{% get_current_language as CURRENT_LANG %}
+
 <div id="product-lots-section" class="stack-md" x-data="{ openPlace: {% if open_place %}true{% else %}false{% endif %} }">
   {% if error %}
     <div class="alert alert-error" role="alert">{{ error }}</div>
   {% endif %}
 
-  {% if toast %}
-    <div class="undo-toast" role="status" aria-live="polite">
-      <span>{{ toast }}</span>
-      {% if undo_event %}
-        <form
-          method="post"
-          action="{% url 'inventory:event_undo' pk=undo_event.pk %}"
-          hx-post="{% url 'inventory:event_undo' pk=undo_event.pk %}"
-          hx-target="#product-lots-section"
-          hx-swap="outerHTML"
-        >
-          {% csrf_token %}
-          <input type="hidden" name="context" value="product">
-          <button type="submit" class="btn btn-secondary btn-sm">Undo</button>
-        </form>
-      {% endif %}
-    </div>
-  {% endif %}
-
-  <section class="stat-grid" aria-label="Product summary">
+  <section class="stat-grid" aria-label="{% trans 'Product summary' %}">
     <div class="card stat-card">
-      <span class="stat-label">In Stock</span>
-      <span class="stat-value">{{ product.total_quantity|fmt_qty }} <span class="stat-unit">{{ product.unit }}</span></span>
+      <span class="stat-label">{% trans "In Stock" %}</span>
+      <span class="stat-value">{{ product.total_quantity|fmt_qty }} <span class="stat-unit">{{ product.get_unit_display }}</span></span>
       {% if product.min_quantity > 0 and product.total_quantity < product.min_quantity %}
-        <span class="badge badge-warning">Low stock</span>
+        <span class="badge badge-warning">{% trans "Low stock" %}</span>
       {% elif product.total_quantity <= 0 %}
-        <span class="badge badge-neutral">Empty</span>
+        <span class="badge badge-neutral">{% trans "Empty" %}</span>
       {% else %}
-        <span class="badge badge-ok">Stocked</span>
+        <span class="badge badge-ok">{% trans "Stocked" %}</span>
+      {% endif %}
+      {% if price_analytics.stock_value is not None and product.total_quantity > 0 %}
+        <span class="muted">{% trans "Value:" %} {% if price_analytics.stock_value_is_estimated %}~{% endif %}{{ price_analytics.stock_value|fmt_price:currency_code }}</span>
       {% endif %}
     </div>
     <div class="card stat-card">
-      <span class="stat-label">Minimum</span>
+      <span class="stat-label">{% trans "Minimum" %}</span>
       <span class="stat-value">{% if product.min_quantity > 0 %}{{ product.min_quantity|fmt_qty }}{% else %}—{% endif %}</span>
-      <span class="badge badge-neutral">{{ product.unit }}</span>
+      <span class="badge badge-neutral">{{ product.get_unit_display }}</span>
     </div>
     <div class="card stat-card">
-      <span class="stat-label">Stock Lots</span>
+      <span class="stat-label">{% trans "Stock Lots" %}</span>
       <span class="stat-value">{{ product.lot_count }}</span>
-      <span class="badge badge-neutral">Batches</span>
+      <span class="badge badge-neutral">{% trans "Batches" %}</span>
     </div>
     <div class="card stat-card">
-      <span class="stat-label">Shelf Life</span>
-      <span class="stat-value">{% if product.default_shelf_life_days %}{{ product.default_shelf_life_days }}d{% else %}—{% endif %}</span>
-      <span class="badge badge-neutral">{% if product.default_shelf_life_days %}Default hint{% else %}Optional{% endif %}</span>
+      <span class="stat-label">{% trans "Shelf Life" %}</span>
+      <span class="stat-value">{% if product.default_shelf_life_days %}{{ product.default_shelf_life_days }}{% trans "d" %}{% else %}—{% endif %}</span>
+      <span class="badge badge-neutral">{% if product.default_shelf_life_days %}{% trans "Default hint" %}{% else %}{% trans "Optional" %}{% endif %}</span>
     </div>
   </section>
 
@@ -56,15 +51,77 @@
   <section class="card stack-md">
     <div class="card-header-row">
       <div>
-        <h2>Stock Lots</h2>
+        <h2>{% trans "Stock Lots" %}</h2>
         {% if product.default_location %}
-          <p class="muted">Default spot: <a href="{% url 'qr_spot' code=product.default_location.code %}" class="text-link">{{ product.default_location.name }} [{{ product.default_location.code }}]</a></p>
+          <p class="muted">{% trans "Default spot:" %} <a href="{% url 'qr_spot' code=product.default_location.code %}" class="text-link">{{ product.default_location.name }} [{{ product.default_location.code }}]</a></p>
         {% endif %}
       </div>
-      <button type="button" class="btn btn-primary btn-sm" @click="openPlace = !openPlace" x-text="openPlace ? 'Close' : '+ Place Stock'"></button>
+      <button type="button" class="btn btn-primary btn-sm" @click="openPlace = !openPlace" x-text="openPlace ? '{{ js_close|escapejs }}' : '{{ js_place_stock|escapejs }}'"></button>
     </div>
 
-    <div class="inline-drawer" x-show="openPlace" x-cloak x-transition>
+    <div
+      class="inline-drawer"
+      x-show="openPlace"
+      x-cloak
+      x-transition
+      x-data="{
+        placeQty: '1',
+        placePrice: '',
+        priceMode: 'unit',
+        lang: '{{ CURRENT_LANG|default:'en'|escapejs }}',
+        placeUnitId: '{% if default_purchase_unit %}{{ default_purchase_unit.pk }}{% endif %}',
+        unitFactors: {
+          {% for pu in purchase_units %}
+            '{{ pu.pk }}': { name: '{{ pu.name|escapejs }}', factor: {{ pu.conversion_factor|fmt_input_qty }} }{% if not forloop.last %},{% endif %}
+          {% endfor %}
+        },
+        selectedUnitName() {
+          const info = this.unitFactors[this.placeUnitId];
+          return info ? info.name : '{{ product.get_unit_display|escapejs }}';
+        },
+        fmtMoney(v, dec) {
+          const sym = '{{ currency_symbol|escapejs }}';
+          const s = this.lang.startsWith('de') ? v.toFixed(dec).replace('.', ',') : v.toFixed(dec);
+          return (sym === '€' && this.lang.startsWith('de')) ? `${s} ${sym}` : `${sym}${s}`;
+        },
+        basePreview() {
+          const info = this.unitFactors[this.placeUnitId];
+          if (!info) return '';
+          const parsed = parseFloat(String(this.placeQty).replace(',', '.'));
+          if (!Number.isFinite(parsed) || parsed <= 0) return '';
+          const total = Math.round(parsed * info.factor * 100) / 100;
+          const totalStr = this.lang.startsWith('de') ? String(total).replace('.', ',') : String(total);
+          return '{{ js_adds_stock_tpl|escapejs }}'.replace('%(total)s', totalStr).replace('%(unit)s', '{{ product.get_unit_display|escapejs }}');
+        },
+        pricePreview() {
+          const qty = parseFloat(String(this.placeQty).replace(',', '.'));
+          const price = parseFloat(String(this.placePrice).replace(',', '.'));
+          if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) return '';
+          const info = this.unitFactors[this.placeUnitId];
+          const factor = info ? info.factor : 1;
+          const baseQty = qty * factor;
+          const unitName = this.selectedUnitName();
+          const fmtUnit = (v) => this.fmtMoney(v, v > 0 && v < 0.01 ? 4 : 2);
+          if (this.priceMode === 'total') {
+            const perSelected = price / qty;
+            const perBase = price / baseQty;
+            if (info) {
+              return `→ ${fmtUnit(perSelected)} / ${unitName} (${fmtUnit(perBase)} / {{ product.get_unit_display|escapejs }})`;
+            }
+            return `→ ${fmtUnit(perBase)} / {{ product.get_unit_display|escapejs }}`;
+          }
+          const perBase = price / factor;
+          const parts = [];
+          if (info) {
+            parts.push(`${fmtUnit(perBase)} / {{ product.get_unit_display|escapejs }}`);
+          }
+          if (qty !== 1 || info) {
+            parts.push(`{{ js_batch_total|escapejs }} ${fmtUnit(price * qty)}`);
+          }
+          return parts.length ? `→ ${parts.join(' · ')}` : '';
+        }
+      }"
+    >
       <form
         method="post"
         action="{% url 'inventory:stock_place' %}"
@@ -80,36 +137,97 @@
 
         <div class="form-row-2">
           <div class="field">
-            <label for="prod-place-location">Location</label>
+            <label for="prod-place-location">{% trans "Location" %}</label>
             <select id="prod-place-location" name="location">
               {% for value, label in location_choices %}
                 <option value="{{ value }}"{% if product.default_location_id and value == product.default_location_id|stringformat:"s" %} selected{% endif %}>{{ label }}</option>
               {% endfor %}
             </select>
           </div>
+          <div class="inline-form-row">
+            <div class="field field-short">
+              <label for="prod-place-qty">{% trans "Quantity" %}</label>
+              <input id="prod-place-qty" type="number" name="quantity" x-model="placeQty" value="1" min="0.01" step="any" inputmode="decimal" required>
+            </div>
+            {% if purchase_units %}
+              <div class="field field-grow">
+                <label for="prod-place-unit">{% trans "Unit" %}</label>
+                <select id="prod-place-unit" name="purchase_unit" x-model="placeUnitId">
+                  <option value="">{{ product.get_unit_display }} ({% trans "base" %})</option>
+                  {% for pu in purchase_units %}
+                    <option value="{{ pu.pk }}">{{ pu.name }} ({{ pu.conversion_factor|fmt_qty }} {{ product.get_unit_display }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+            {% else %}
+              <div class="field field-grow">
+                <label>{% trans "Unit" %}</label>
+                <span class="field-help">{{ product.get_unit_display }}</span>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if purchase_units %}
+          <p class="unit-conversion-hint" x-show="basePreview()" x-cloak x-text="basePreview()"></p>
+        {% endif %}
+
+        <div class="form-row-2">
           <div class="field">
-            <label for="prod-place-qty">Quantity ({{ product.unit }})</label>
-            <input id="prod-place-qty" type="number" name="quantity" value="1" min="0.01" step="any" inputmode="decimal" required>
+            <label for="prod-place-variation">{% trans "Brand / variation" %} <span class="muted">({% trans "optional" %})</span></label>
+            <input id="prod-place-variation" type="text" name="variation_name" list="product-variations-list" placeholder="{% trans 'e.g. Store Brand, Organic, Dark Roast' %}">
+          </div>
+          <div class="field">
+            <label for="prod-place-exp">{% trans "Expiry date" %} <span class="muted">({% trans "optional" %})</span></label>
+            <input id="prod-place-exp" type="date" name="expires_at" value="{{ suggested_expiry_iso }}">
           </div>
         </div>
 
         <div class="form-row-2">
           <div class="field">
-            <label for="prod-place-exp">Expiry date <span class="muted">(optional)</span></label>
-            <input id="prod-place-exp" type="date" name="expires_at" value="{{ suggested_expiry_iso }}">
+            <label for="prod-place-price" x-text="priceMode === 'total' ? '{{ js_total_price_tpl|escapejs }}'.replace('%(sym)s', '{{ currency_symbol|escapejs }}') : '{{ js_price_per_tpl|escapejs }}'.replace('%(unit)s', selectedUnitName()).replace('%(sym)s', '{{ currency_symbol|escapejs }}')">{% blocktrans with unit=product.get_unit_display sym=currency_symbol %}Price per {{ unit }} ({{ sym }}){% endblocktrans %}</label>
+            <div class="price-input-group">
+              <input id="prod-place-price" type="number" name="price" x-model="placePrice" min="0.01" step="any" inputmode="decimal" placeholder="{% trans 'Optional' %}">
+              <select name="price_mode" x-model="priceMode" aria-label="{% trans 'Price applies to' %}">
+                <option value="unit" x-text="'{{ js_per_unit_tpl|escapejs }}'.replace('%(unit)s', selectedUnitName())">{% blocktrans with unit=product.get_unit_display %}Per {{ unit }}{% endblocktrans %}</option>
+                <option value="total">{% trans "Total (whole batch)" %}</option>
+              </select>
+            </div>
           </div>
           <div class="field">
-            <label for="prod-place-notes">Batch note <span class="muted">(optional)</span></label>
-            <input id="prod-place-notes" type="text" name="notes" placeholder="e.g. Opened, brand, pack size">
+            <label for="prod-place-store">{% trans "Store" %} <span class="muted">({% trans "optional" %})</span></label>
+            <input id="prod-place-store" type="text" name="store" placeholder="{% trans 'e.g. Local Grocer' %}">
           </div>
         </div>
 
+        <p class="unit-conversion-hint" x-show="pricePreview()" x-cloak x-text="pricePreview()"></p>
+
+        <div class="field">
+          <label for="prod-place-notes">{% trans "Batch note" %} <span class="muted">({% trans "optional" %})</span></label>
+          <input id="prod-place-notes" type="text" name="notes" placeholder="{% trans 'e.g. Opened, batch note' %}">
+        </div>
+
         <div class="inline-actions">
-          <button type="submit" class="btn btn-primary btn-sm">Place Stock</button>
-          <button type="button" class="btn btn-secondary btn-sm" @click="openPlace = false">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">{% trans "Place Stock" %}</button>
+          <button type="button" class="btn btn-secondary btn-sm" @click="openPlace = false">{% trans "Cancel" %}</button>
         </div>
       </form>
     </div>
+
+    {% if variation_summary %}
+      <div class="variation-summary-row" aria-label="{% trans 'Stock by variation' %}">
+        <span class="muted">{% trans "On hand:" %}</span>
+        {% for entry in variation_summary %}
+          <span class="badge badge-variation">{{ entry.label }} · {{ entry.quantity|fmt_qty }} {{ product.get_unit_display }}</span>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <datalist id="product-variations-list">
+      {% for v in variations %}
+        <option value="{{ v.name }}"></option>
+      {% endfor %}
+    </datalist>
 
     {% if lots %}
       <ul class="lot-list">
@@ -124,21 +242,28 @@
                       <span class="code-pill">{{ lot.location.code }}</span>
                     </a>
                   {% else %}
-                    <span class="item-name">Unassigned location</span>
+                    <span class="item-name">{% trans "Unassigned location" %}</span>
+                  {% endif %}
+                  {% if lot.variation %}
+                    <span class="badge badge-variation">{{ lot.variation.name }}</span>
                   {% endif %}
                 </div>
                 <div class="item-meta">
                   <span class="badge {{ lot|expiry_badge_class }}">
-                    {{ lot|expiry_label }}{% if lot.expires_at %} · {{ lot.expires_at|date:"Y-m-d" }}{% endif %}
+                    {{ lot|expiry_label }}{% if lot.expires_at %} · {{ lot.expires_at|fmt_date }}{% endif %}
                   </span>
                   {% if lot.notes %}
                     <span class="muted">{{ lot.notes }}</span>
+                  {% endif %}
+                  {% if lot.unit_price is not None %}
+                    <span class="badge badge-neutral">{{ lot.unit_price|fmt_unit_price:currency_code }}/{{ product.get_unit_display }}</span>
+                    <span class="badge badge-neutral">{% trans "Batch:" %} {{ lot.total_value|fmt_price:currency_code }}</span>
                   {% endif %}
                 </div>
               </div>
 
               <div class="lot-actions">
-                <span class="qty-pill">{{ lot.quantity|fmt_qty }} <span class="qty-unit">{{ product.unit }}</span></span>
+                <span class="qty-pill">{{ lot.quantity|fmt_qty }} <span class="qty-unit">{{ product.get_unit_display }}</span></span>
                 <form
                   method="post"
                   action="{% url 'inventory:lot_take' pk=lot.pk %}"
@@ -149,7 +274,7 @@
                   {% csrf_token %}
                   <input type="hidden" name="context" value="product">
                   <input type="hidden" name="quantity" value="1">
-                  <button type="submit" class="btn btn-take btn-sm" aria-label="Take 1">−1</button>
+                  <button type="submit" class="btn btn-take btn-sm" aria-label="{% trans 'Take 1' %}">−1</button>
                 </form>
                 <form
                   method="post"
@@ -161,17 +286,17 @@
                   {% csrf_token %}
                   <input type="hidden" name="context" value="product">
                   <input type="hidden" name="quantity" value="1">
-                  <button type="submit" class="btn btn-secondary btn-sm" aria-label="Add 1">+1</button>
+                  <button type="submit" class="btn btn-secondary btn-sm" aria-label="{% trans 'Add 1' %}">+1</button>
                 </form>
-                <button type="button" class="btn btn-secondary btn-sm" @click="openManage = !openManage" x-text="openManage ? 'Hide' : 'Manage'"></button>
+                <button type="button" class="btn btn-secondary btn-sm" @click="openManage = !openManage" x-text="openManage ? '{{ js_hide|escapejs }}' : '{{ js_manage|escapejs }}'"></button>
               </div>
             </div>
 
             <div class="lot-edit-panel" x-show="openManage" x-cloak x-transition>
               <div class="segmented-control" role="tablist">
-                <button type="button" class="seg-btn" :class="{ active: tab === 'move' }" @click="tab = 'move'">Move</button>
-                <button type="button" class="seg-btn" :class="{ active: tab === 'adjust' }" @click="tab = 'adjust'">Adjust</button>
-                <button type="button" class="seg-btn" :class="{ active: tab === 'take' }" @click="tab = 'take'">Take Qty</button>
+                <button type="button" class="seg-btn" :class="{ active: tab === 'move' }" @click="tab = 'move'">{% trans "Move" %}</button>
+                <button type="button" class="seg-btn" :class="{ active: tab === 'adjust' }" @click="tab = 'adjust'">{% trans "Adjust" %}</button>
+                <button type="button" class="seg-btn" :class="{ active: tab === 'take' }" @click="tab = 'take'">{% trans "Take Qty" %}</button>
               </div>
 
               <form
@@ -187,7 +312,7 @@
                 <input type="hidden" name="context" value="product">
                 <div class="form-row-2">
                   <div class="field">
-                    <label>Destination</label>
+                    <label>{% trans "Destination" %}</label>
                     <select name="target_location">
                       {% for value, label in location_choices %}
                         <option value="{{ value }}"{% if lot.location_id and value == lot.location_id|stringformat:"s" %} selected{% endif %}>{{ label }}</option>
@@ -195,12 +320,12 @@
                     </select>
                   </div>
                   <div class="field">
-                    <label>Quantity <span class="muted">(blank = all {{ lot.quantity|fmt_qty }})</span></label>
-                    <input type="number" name="quantity" min="0.01" max="{{ lot.quantity }}" step="any" inputmode="decimal" placeholder="{{ lot.quantity|fmt_qty }}">
+                    <label>{% trans "Quantity" %} <span class="muted">({% blocktrans with qty=lot.quantity|fmt_qty %}blank = all {{ qty }}{% endblocktrans %})</span></label>
+                    <input type="number" name="quantity" min="0.01" max="{{ lot.quantity|fmt_input_qty }}" step="any" inputmode="decimal" placeholder="{{ lot.quantity|fmt_qty }}">
                   </div>
                 </div>
                 <div class="inline-actions">
-                  <button type="submit" class="btn btn-primary btn-sm">Move Stock</button>
+                  <button type="submit" class="btn btn-primary btn-sm">{% trans "Move Stock" %}</button>
                 </div>
               </form>
 
@@ -218,20 +343,30 @@
                 <input type="hidden" name="context" value="product">
                 <div class="form-row-2">
                   <div class="field">
-                    <label>New quantity <span class="muted">(0 removes lot)</span></label>
-                    <input type="number" name="quantity" value="{{ lot.quantity|fmt_qty }}" min="0" step="any" inputmode="decimal" required>
+                    <label>{% trans "New quantity" %} <span class="muted">({% trans "0 removes lot" %})</span></label>
+                    <input type="number" name="quantity" value="{{ lot.quantity|fmt_input_qty }}" min="0" step="any" inputmode="decimal" required>
                   </div>
                   <div class="field">
-                    <label>Expiry date <span class="muted">(optional)</span></label>
+                    <label>{% trans "Expiry date" %} <span class="muted">({% trans "optional" %})</span></label>
                     <input type="date" name="expires_at" value="{% if lot.expires_at %}{{ lot.expires_at|date:'Y-m-d' }}{% endif %}">
                   </div>
                 </div>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label>{% trans "Brand / variation" %} <span class="muted">({% trans "optional" %})</span></label>
+                    <input type="text" name="variation_name" list="product-variations-list" value="{% if lot.variation %}{{ lot.variation.name }}{% endif %}" placeholder="{% trans 'Optional' %}">
+                  </div>
+                  <div class="field">
+                    <label>{% blocktrans with sym=currency_symbol unit=product.get_unit_display %}Unit price ({{ sym }}/{{ unit }}){% endblocktrans %} <span class="muted">({% trans "optional" %})</span></label>
+                    <input type="number" name="unit_price" value="{% if lot.unit_price is not None %}{{ lot.unit_price|fmt_input_qty }}{% endif %}" min="0" step="any" inputmode="decimal" placeholder="{% trans 'Optional' %}">
+                  </div>
+                </div>
                 <div class="field">
-                  <label>Batch note <span class="muted">(optional)</span></label>
+                  <label>{% trans "Batch note" %} <span class="muted">({% trans "optional" %})</span></label>
                   <input type="text" name="notes" value="{{ lot.notes }}">
                 </div>
                 <div class="inline-actions">
-                  <button type="submit" class="btn btn-primary btn-sm">Save Adjustment</button>
+                  <button type="submit" class="btn btn-primary btn-sm">{% trans "Save Adjustment" %}</button>
                 </div>
               </form>
 
@@ -247,21 +382,132 @@
               >
                 {% csrf_token %}
                 <input type="hidden" name="context" value="product">
-                <input type="number" name="quantity" value="1" min="0.01" max="{{ lot.quantity }}" step="any" inputmode="decimal" class="inline-qty-input" aria-label="Quantity to take" required>
-                <button type="submit" class="btn btn-take btn-sm">Take {{ product.unit }}</button>
+                <input type="number" name="quantity" value="1" min="0.01" max="{{ lot.quantity|fmt_input_qty }}" step="any" inputmode="decimal" class="inline-qty-input" aria-label="{% trans 'Quantity to take' %}" required>
+                <button type="submit" class="btn btn-take btn-sm">{% blocktrans with unit=product.get_unit_display %}Take {{ unit }}{% endblocktrans %}</button>
               </form>
             </div>
           </li>
         {% endfor %}
       </ul>
     {% else %}
-      <p class="muted">No stock lots recorded for this product yet. Click <strong>+ Place Stock</strong> to add one.</p>
+      <p class="muted">{% blocktrans %}No stock lots recorded for this product yet. Click <strong>+ Place Stock</strong> to add one.{% endblocktrans %}</p>
     {% endif %}
   </section>
 
+  <!-- Purchase Units & Variations -->
+  <section class="card stack-md">
+    <div class="card-header">
+      {% trans "Purchase Units & Variations" as purchase_units_heading %}
+      <h2>{{ purchase_units_heading|force_escape }}</h2>
+      <p class="muted">{% blocktrans with unit=product.get_unit_display %}Define pack units that auto-convert into <strong>{{ unit }}</strong> when placing stock or putting shopping away.{% endblocktrans %}</p>
+    </div>
+
+    {% if purchase_units %}
+      <ul class="member-list">
+        {% for pu in purchase_units %}
+          {% blocktrans with name=pu.name asvar confirm_rm_pu %}Remove purchase unit '{{ name }}'?{% endblocktrans %}
+          <li class="member-row">
+            <div class="member-meta">
+              <span class="member-name">1 {{ pu.name }} = {{ pu.conversion_factor|fmt_qty }} {{ product.get_unit_display }}</span>
+              {% if pu.is_default_purchase %}
+                <span class="badge badge-ok">{% trans "Default" %}</span>
+              {% endif %}
+            </div>
+            <div class="inline-actions">
+              {% if not pu.is_default_purchase %}
+                <form method="post" action="{% url 'inventory:product_unit_set_default' pk=product.pk unit_pk=pu.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-secondary btn-sm">{% trans "Set Default" %}</button>
+                </form>
+              {% endif %}
+              <form
+                method="post"
+                action="{% url 'inventory:product_unit_delete' pk=product.pk unit_pk=pu.pk %}"
+                onsubmit="return confirm('{{ confirm_rm_pu|escapejs }}');"
+              >
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger-ghost btn-sm">{% trans "Remove" %}</button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">{% blocktrans with unit=product.get_unit_display %}No purchase units yet. Example: add <strong>box</strong> = <strong>24</strong> {{ unit }}.{% endblocktrans %}</p>
+    {% endif %}
+
+    <form method="post" action="{% url 'inventory:product_unit_add' pk=product.pk %}" class="unit-add-form">
+      {% csrf_token %}
+      <datalist id="common-pack-units">
+        {% for u in common_pack_units %}
+          <option value="{{ u }}"></option>
+        {% endfor %}
+      </datalist>
+      <div class="inline-form-row">
+        <div class="field field-grow">
+          <label for="new-pu-name">{% trans "Unit name" %}</label>
+          <input id="new-pu-name" type="text" name="name" list="common-pack-units" placeholder="{% trans 'e.g. box, crate, 6-pack' %}" required>
+        </div>
+        <div class="field field-short">
+          <label for="new-pu-factor">= {{ product.get_unit_display }}</label>
+          <input id="new-pu-factor" type="number" name="conversion_factor" min="0.01" step="any" inputmode="decimal" placeholder="24" required>
+        </div>
+        <button type="submit" class="btn btn-secondary">{% trans "+ Add Unit" %}</button>
+      </div>
+      <label class="checkbox-field">
+        <input type="checkbox" name="is_default_purchase">
+        <span>{% trans "Use as default purchase unit when placing or shopping" %}</span>
+      </label>
+    </form>
+
+    <div class="divider"></div>
+    <div class="stack-sm">
+      <h3>{% trans "Known Variations" %}</h3>
+      {% if variations %}
+        <div class="variation-pill-list">
+          {% for v in variations %}
+            {% blocktrans with name=v.name asvar confirm_rm_var %}Remove variation '{{ name }}'? Existing lots will remain with no variation.{% endblocktrans %}
+            <form
+              method="post"
+              action="{% url 'inventory:product_variation_delete' pk=product.pk variation_pk=v.pk %}"
+              class="variation-pill-form"
+              onsubmit="return confirm('{{ confirm_rm_var|escapejs }}');"
+            >
+              {% csrf_token %}
+              <span class="badge badge-variation">
+                {{ v.name }}{% if v.barcode %} <span class="code-pill">{{ v.barcode }}</span>{% endif %}
+                <button type="submit" class="pill-remove-btn" aria-label="{% blocktrans with name=v.name %}Remove variation {{ name }}{% endblocktrans %}">&times;</button>
+              </span>
+            </form>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">{% trans "No variations saved yet. Add one with an optional barcode below." %}</p>
+      {% endif %}
+      <form method="post" action="{% url 'inventory:product_variation_add' pk=product.pk %}" class="inline-form-row">
+        {% csrf_token %}
+        <div class="field field-grow">
+          <label for="new-var-name">{% trans "Variation / brand" %}</label>
+          <input id="new-var-name" type="text" name="name" placeholder="{% trans 'e.g. Store Brand, Organic, Dark Roast' %}" required>
+        </div>
+        <div class="field field-grow">
+          <label for="new-var-barcode">{% trans "Barcode" %} <span class="muted">({% trans "optional" %})</span></label>
+          <input id="new-var-barcode" type="text" name="barcode" inputmode="numeric" placeholder="{% trans 'EAN / UPC' %}">
+        </div>
+        <button type="submit" class="btn btn-secondary btn-sm">{% trans "+ Add Variation" %}</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Price History & Trends -->
+  {% include "inventory/partials/product_price_panel.html" %}
+
+  <!-- Usage & Turnover -->
+  {% include "inventory/partials/product_usage_panel.html" %}
+
   <!-- Recent Activity -->
   <section class="card stack-sm">
-    <h2>Recent Activity</h2>
+    <h2>{% trans "Recent Activity" %}</h2>
     {% if events %}
       <ul class="activity-list">
         {% for ev in events %}
@@ -269,36 +515,39 @@
             <div class="activity-main">
               <div class="meta-row">
                 {% if ev.action == "add" %}
-                  <span class="badge badge-ok">Placed</span>
+                  <span class="badge badge-ok">{% trans "Placed" %}</span>
                 {% elif ev.action == "take" %}
-                  <span class="badge badge-warning">Taken</span>
+                  <span class="badge badge-warning">{% trans "Taken" %}</span>
                 {% elif ev.action == "move" %}
-                  <span class="badge badge-neutral">Moved</span>
+                  <span class="badge badge-neutral">{% trans "Moved" %}</span>
                 {% else %}
-                  <span class="badge badge-neutral">Adjusted</span>
+                  <span class="badge badge-neutral">{% trans "Adjusted" %}</span>
                 {% endif %}
                 <strong>
                   {% if ev.action == "move" %}
-                    {{ ev.delta|fmt_qty }} {{ product.unit }}
+                    {{ ev.delta|fmt_qty }} {{ product.get_unit_display }}
                   {% else %}
-                    {% if ev.delta > 0 %}+{% endif %}{{ ev.delta|fmt_qty }} {{ product.unit }}
+                    {% if ev.delta > 0 %}+{% endif %}{{ ev.delta|fmt_qty }} {{ product.get_unit_display }}
                   {% endif %}
                 </strong>
+                {% if ev.variation %}
+                  <span class="badge badge-variation">{{ ev.variation.name }}</span>
+                {% endif %}
                 {% if ev.action == "move" %}
                   <span class="muted">
-                    {% if ev.from_location %}{{ ev.from_location.name }}{% else %}Unassigned{% endif %}
+                    {% if ev.from_location %}{{ ev.from_location.name }}{% else %}{% trans "Unassigned" %}{% endif %}
                     →
-                    {% if ev.location %}{{ ev.location.name }}{% else %}Unassigned{% endif %}
+                    {% if ev.location %}{{ ev.location.name }}{% else %}{% trans "Unassigned" %}{% endif %}
                   </span>
                 {% elif ev.location %}
                   <span class="muted">@ {{ ev.location.name }}</span>
                 {% endif %}
                 {% if ev.is_undone %}
-                  <span class="badge badge-neutral">Undone</span>
+                  <span class="badge badge-neutral">{% trans "Undone" %}</span>
                 {% endif %}
               </div>
               <span class="activity-meta">
-                {{ ev.created_at|date:"M d, H:i" }}{% if ev.user %} · {{ ev.user.username }}{% endif %}
+                {{ ev.created_at|fmt_event_time }}{% if ev.user %} · {{ ev.user.username }}{% endif %}
               </span>
             </div>
             {% if not ev.is_undone %}
@@ -311,14 +560,17 @@
               >
                 {% csrf_token %}
                 <input type="hidden" name="context" value="product">
-                <button type="submit" class="btn btn-secondary btn-sm">Undo</button>
+                <button type="submit" class="btn btn-secondary btn-sm">{% trans "Undo" %}</button>
               </form>
             {% endif %}
           </li>
         {% endfor %}
       </ul>
     {% else %}
-      <p class="muted">No stock changes recorded yet.</p>
+      <p class="muted">{% trans "No stock changes recorded yet." %}</p>
     {% endif %}
   </section>
 </div>
+{% if is_htmx %}
+  {% include "partials/toast_oob.html" with undo_target="#product-lots-section" undo_context="product" %}
+{% endif %}

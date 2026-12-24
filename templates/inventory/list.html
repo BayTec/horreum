@@ -1,15 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Inventory · Horreum{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Inventory" %} · Horreum{% endblock %}
 
 {% block content %}
 <div class="page-header page-header-wrap">
   <div>
-    <h1>Inventory</h1>
-    <p class="muted">{{ total_product_count }} product{{ total_product_count|pluralize }} tracked across your home.</p>
+    <h1>{% trans "Inventory" %}</h1>
+    <p class="muted">{% blocktrans count counter=total_product_count %}{{ counter }} product tracked across your home.{% plural %}{{ counter }} products tracked across your home.{% endblocktrans %}</p>
   </div>
   <div class="inline-actions">
-    <a href="{% url 'inventory:category_list' %}" class="btn btn-secondary">Categories</a>
-    <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">+ New Product</a>
+    <a href="{% url 'inventory:stats' %}" class="btn btn-secondary">{% trans "Stats" %}</a>
+    <a href="{% url 'inventory:category_list' %}" class="btn btn-secondary">{% trans "Categories" %}</a>
+    <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">{% trans "+ New Product" %}</a>
   </div>
 </div>
 
@@ -33,28 +35,27 @@
         type="search"
         name="q"
         value="{{ query }}"
-        placeholder="Search products, categories, barcodes, notes..."
-        aria-label="Search inventory"
+        placeholder="{% trans 'Search products, categories, barcodes, notes...' %}"
+        aria-label="{% trans 'Search inventory' %}"
         class="search-input"
       >
       {% if has_filters %}
-        <a href="{% url 'inventory:list' %}" class="btn btn-secondary btn-sm">Clear</a>
+        <a href="{% url 'inventory:list' %}" class="btn btn-secondary btn-sm">{% trans "Clear" %}</a>
       {% endif %}
     </div>
 
     <div class="filter-grid">
       <div class="field">
-        <label for="filter-category" class="sr-only">Category</label>
-        <select id="filter-category" name="category" aria-label="Filter by category">
-          <option value="">All categories</option>
-          {% for cat in categories %}
-            <option value="{{ cat.pk }}"{% if selected_category == cat.pk|stringformat:"s" %} selected{% endif %}>{{ cat.name }}</option>
+        <label for="filter-category" class="sr-only">{% trans "Category" %}</label>
+        <select id="filter-category" name="category" aria-label="{% trans 'Filter by category' %}">
+          {% for value, label in category_choices %}
+            <option value="{{ value }}"{% if selected_category == value %} selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
       </div>
       <div class="field">
-        <label for="filter-location" class="sr-only">Location</label>
-        <select id="filter-location" name="location" aria-label="Filter by location">
+        <label for="filter-location" class="sr-only">{% trans "Location" %}</label>
+        <select id="filter-location" name="location" aria-label="{% trans 'Filter by location' %}">
           {% for value, label in location_choices %}
             <option value="{{ value }}"{% if selected_location == value %} selected{% endif %}>{{ label }}</option>
           {% endfor %}
@@ -63,7 +64,7 @@
     </div>
   </form>
 
-  <div class="filter-chips" role="tablist" aria-label="Status filters">
+  <div class="filter-chips" role="tablist" aria-label="{% trans 'Status filters' %}">
     {% for key, label in status_filters %}
       <a
         href="{% url 'inventory:list' %}?q={{ query|urlencode }}&category={{ selected_category|urlencode }}&location={{ selected_location|urlencode }}&status={{ key|urlencode }}"

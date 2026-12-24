@@ -1,0 +1,39 @@
+{% load i18n inventory_tags %}
+<section id="product-usage-section" class="card stack-md">
+  <div class="card-header-row">
+    <div>
+      {% trans "Usage & Turnover" as usage_heading %}
+      <h2>{{ usage_heading|force_escape }}</h2>
+      <p class="muted">{% blocktrans with months=usage_analytics.months %}Monthly consumption based on recorded take events over the last {{ months }} months.{% endblocktrans %}</p>
+    </div>
+    <a href="{% url 'inventory:stats' %}" class="btn btn-secondary btn-sm">{% trans "All Stats" %}</a>
+  </div>
+
+  <div class="stat-grid" aria-label="{% trans 'Usage summary' %}">
+    <div class="card stat-card stat-card-subtle">
+      <span class="stat-label">{% trans "Monthly Avg" %}</span>
+      <span class="stat-value stat-value-sm">{{ usage_analytics.monthly_avg|fmt_qty }} <span class="stat-unit">{{ product.get_unit_display }}</span></span>
+      <span class="muted">{% blocktrans with months=usage_analytics.active_months %}over {{ months }} mo{% endblocktrans %}</span>
+    </div>
+    <div class="card stat-card stat-card-subtle">
+      <span class="stat-label">{% trans "Turnover Rate" %}</span>
+      <span class="stat-value stat-value-sm">{{ usage_analytics.turnover_rate|fmt_qty }}×</span>
+      <span class="muted">{% trans "cycles / month" %}</span>
+    </div>
+    <div class="card stat-card stat-card-subtle">
+      <span class="stat-label">{% trans "Est. Supply" %}</span>
+      <span class="stat-value stat-value-sm">
+        {% if usage_analytics.days_of_supply is not None %}{{ usage_analytics.days_of_supply }}{% trans "d" %}{% else %}—{% endif %}
+      </span>
+      <span class="muted">{% if usage_analytics.days_of_supply == 0 %}{% trans "Out of stock" %}{% elif usage_analytics.days_of_supply is not None %}{% trans "At current rate" %}{% else %}{% trans "No takes yet" %}{% endif %}</span>
+    </div>
+    <div class="card stat-card stat-card-subtle">
+      <span class="stat-label">{% blocktrans with months=usage_analytics.months %}Consumed ({{ months }}m){% endblocktrans %}</span>
+      <span class="stat-value stat-value-sm">{{ usage_analytics.total_consumed|fmt_qty }} <span class="stat-unit">{{ product.get_unit_display }}</span></span>
+      <span class="muted">{% blocktrans count counter=usage_analytics.total_take_events %}{{ counter }} take{% plural %}{{ counter }} takes{% endblocktrans %}</span>
+    </div>
+  </div>
+
+  {% trans "Monthly consumption chart" as consumption_chart_aria %}
+  {% include "inventory/partials/usage_chart.html" with chart=usage_analytics.chart aria_label=consumption_chart_aria %}
+</section>

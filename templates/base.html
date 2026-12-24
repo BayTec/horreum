@@ -1,5 +1,5 @@
-{% load static %}<!DOCTYPE html>
-<html lang="en">
+{% load i18n static %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -18,7 +18,7 @@
 <body class="app-body" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <div class="app-layout">
     <!-- Desktop Sidebar -->
-    <aside class="sidebar no-print" aria-label="Main navigation">
+    <aside class="sidebar no-print" aria-label="{% trans 'Main navigation' %}">
       <a href="{% url 'core:dashboard' %}" class="sidebar-brand">
         <img src="{% static 'icons/icon.svg' %}" alt="Horreum" class="brand-logo">
         <span class="brand-name">Horreum</span>
@@ -27,36 +27,44 @@
       <nav class="sidebar-nav">
         <a href="{% url 'core:dashboard' %}" class="sidebar-link{% if active_nav == 'home' %} active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
-          <span>Home</span>
+          <span>{% trans "Home" %}</span>
         </a>
         <a href="{% url 'locations:list' %}" class="sidebar-link{% if active_nav == 'locations' %} active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/></svg>
-          <span>Locations</span>
+          <span>{% trans "Locations" %}</span>
         </a>
         <a href="{% url 'locations:scan' %}" class="sidebar-link{% if active_nav == 'scan' %} active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/></svg>
-          <span>Scan QR</span>
+          <span>{% trans "Scan" %}</span>
         </a>
         <a href="{% url 'inventory:list' %}" class="sidebar-link{% if active_nav == 'inventory' %} active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 8L12 13l8.7-5M12 13v8"/></svg>
-          <span>Inventory</span>
+          <span>{% trans "Inventory" %}</span>
         </a>
         <a href="{% url 'shopping:list' %}" class="sidebar-link{% if active_nav == 'shopping' %} active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.5L22 7H6"/></svg>
-          <span>Shop</span>
+          <span>{% trans "Shop" %}</span>
+        </a>
+        <a href="{% url 'core:meals' %}" class="sidebar-link{% if active_nav == 'meals' %} active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+          <span>{% trans "Meals" %}</span>
+        </a>
+        <a href="{% url 'inventory:stats' %}" class="sidebar-link{% if active_nav == 'stats' %} active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+          <span>{% trans "Stats" %}</span>
         </a>
       </nav>
 
       <div class="sidebar-footer">
         <a href="{% url 'core:settings' %}" class="sidebar-link{% if active_nav == 'settings' %} active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span>Settings</span>
+          <span>{% trans "Settings" %}</span>
         </a>
         <div class="sidebar-user">
           <span class="sidebar-username">{{ request.user.username }}</span>
           <form method="post" action="{% url 'core:logout' %}">
             {% csrf_token %}
-            <button type="submit" class="btn-link">Sign out</button>
+            <button type="submit" class="btn-link">{% trans "Sign out" %}</button>
           </form>
         </div>
       </div>
@@ -71,12 +79,20 @@
           <span>Horreum</span>
         </a>
         <div class="topbar-actions">
-          <a href="{% url 'core:settings' %}" class="icon-btn{% if active_nav == 'settings' %} active{% endif %}" aria-label="Settings">
+          {% trans "Meal Ideas" as nav_meals_aria %}
+          <a href="{% url 'core:meals' %}" class="icon-btn{% if active_nav == 'meals' %} active{% endif %}" aria-label="{{ nav_meals_aria|force_escape }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+          </a>
+          {% trans "Stats & Prices" as nav_stats_aria %}
+          <a href="{% url 'inventory:stats' %}" class="icon-btn{% if active_nav == 'stats' %} active{% endif %}" aria-label="{{ nav_stats_aria|force_escape }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+          </a>
+          <a href="{% url 'core:settings' %}" class="icon-btn{% if active_nav == 'settings' %} active{% endif %}" aria-label="{% trans 'Settings' %}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </a>
           <form method="post" action="{% url 'core:logout' %}">
             {% csrf_token %}
-            <button type="submit" class="icon-btn" aria-label="Sign out">
+            <button type="submit" class="icon-btn" aria-label="{% trans 'Sign out' %}">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
             </button>
           </form>
@@ -84,44 +100,51 @@
       </header>
 
       <main class="content">
-        {% if messages %}
-          <div class="toast-stack" role="status" aria-live="polite">
-            {% for message in messages %}
-              <div class="toast toast-{{ message.tags|default:'info' }}" x-data="{ open: true }" x-show="open" x-init="setTimeout(() => open = false, 5000)" x-transition>
-                <span>{{ message }}</span>
-                <button type="button" class="toast-close" @click="open = false" aria-label="Dismiss">&times;</button>
-              </div>
-            {% endfor %}
-          </div>
-        {% endif %}
-
         {% block content %}{% endblock %}
       </main>
     </div>
 
+    <div id="toast-region" class="toast-region no-print" aria-live="polite" aria-atomic="false">
+      {% for message in messages %}
+        <div
+          class="toast toast-{{ message.tags|default:'info' }}"
+          role="status"
+          x-data="{ open: true }"
+          x-show="open"
+          x-init="setTimeout(() => open = false, 5000)"
+          x-transition
+        >
+          <span class="toast-message">{{ message }}</span>
+          <div class="toast-actions">
+            <button type="button" class="toast-close" @click="open = false" aria-label="{% trans 'Dismiss' %}">&times;</button>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
     <!-- Mobile Bottom Tab Bar -->
-    <nav class="bottom-nav no-print" aria-label="Mobile navigation">
+    <nav class="bottom-nav no-print" aria-label="{% trans 'Mobile navigation' %}">
       <a href="{% url 'core:dashboard' %}" class="tab-link{% if active_nav == 'home' %} active{% endif %}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
-        <span>Home</span>
+        <span>{% trans "Home" %}</span>
       </a>
       <a href="{% url 'locations:list' %}" class="tab-link{% if active_nav == 'locations' %} active{% endif %}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/></svg>
-        <span>Locations</span>
+        <span>{% trans "Locations" %}</span>
       </a>
-      <a href="{% url 'locations:scan' %}" class="tab-link tab-scan{% if active_nav == 'scan' %} active{% endif %}" aria-label="Scan QR Code">
+      <a href="{% url 'locations:scan' %}" class="tab-link tab-scan{% if active_nav == 'scan' %} active{% endif %}" aria-label="{% trans 'Scan QR Code' %}">
         <span class="tab-scan-btn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/></svg>
         </span>
-        <span>Scan</span>
+        <span>{% trans "Scan" %}</span>
       </a>
       <a href="{% url 'inventory:list' %}" class="tab-link{% if active_nav == 'inventory' %} active{% endif %}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 8L12 13l8.7-5M12 13v8"/></svg>
-        <span>Inventory</span>
+        <span>{% trans "Inventory" %}</span>
       </a>
       <a href="{% url 'shopping:list' %}" class="tab-link{% if active_nav == 'shopping' %} active{% endif %}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.5L22 7H6"/></svg>
-        <span>Shop</span>
+        <span>{% trans "Shop" %}</span>
       </a>
     </nav>
   </div>

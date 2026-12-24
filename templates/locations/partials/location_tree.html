@@ -1,14 +1,14 @@
-<div id="location-tree-container" x-data="{ selected: [] }">
+{% load i18n %}<div id="location-tree-container" x-data="{ selected: [] }">
   {% if rows %}
     <div class="card tree-card">
       <div class="tree-toolbar" x-show="selected.length > 0" x-transition>
-        <span class="muted"><strong x-text="selected.length"></strong> selected</span>
+        <span class="muted"><strong x-text="selected.length"></strong> {% trans "selected" %}</span>
         <div class="inline-actions">
-          <button type="button" class="btn btn-secondary btn-sm" @click="selected = []">Clear</button>
+          <button type="button" class="btn btn-secondary btn-sm" @click="selected = []">{% trans "Clear" %}</button>
           <a
             :href="'{% url 'locations:labels' %}?codes=' + encodeURIComponent(selected.join(','))"
             class="btn btn-primary btn-sm"
-          >Print Selected Labels</a>
+          >{% trans "Print Selected Labels" %}</a>
         </div>
       </div>
 
@@ -21,7 +21,7 @@
                   type="checkbox"
                   value="{{ loc.code }}"
                   x-model="selected"
-                  aria-label="Select {{ loc.name }} for label printing"
+                  aria-label="{% blocktrans with name=loc.name %}Select {{ name }} for label printing{% endblocktrans %}"
                   class="tree-checkbox"
                 >
                 <a href="{% url 'qr_spot' code=loc.code %}" class="tree-link">
@@ -36,7 +36,7 @@
                 </a>
               </div>
               <div class="tree-row-actions">
-                <a href="{% url 'locations:create' %}?parent={{ loc.pk }}" class="btn btn-secondary btn-sm" title="Add child location inside {{ loc.name }}">+ Add</a>
+                <a href="{% url 'locations:create' %}?parent={{ loc.pk }}" class="btn btn-secondary btn-sm" title="{% blocktrans with name=loc.name %}Add child location inside {{ name }}{% endblocktrans %}">{% trans "+ Add" %}</a>
               </div>
             </li>
           {% endwith %}
@@ -45,18 +45,18 @@
     </div>
   {% elif query %}
     <section class="card empty-state stack-sm">
-      <h2>No locations match "{{ query }}"</h2>
-      <p class="muted">Try another name, room, or QR code.</p>
+      <h2>{% blocktrans with q=query %}No locations match "{{ q }}"{% endblocktrans %}</h2>
+      <p class="muted">{% trans "Try another name, room, or QR code." %}</p>
       <div>
-        <a href="{% url 'locations:list' %}" class="btn btn-secondary">Clear Search</a>
+        <a href="{% url 'locations:list' %}" class="btn btn-secondary">{% trans "Clear Search" %}</a>
       </div>
     </section>
   {% else %}
     <section class="card empty-state stack-sm">
-      <h2>No locations yet</h2>
-      <p class="muted">Create your first room, cabinet, or shelf unit. Once a shelf exists, you can bulk-generate spots (like 3 rows × 4 positions) and print QR labels in seconds.</p>
+      <h2>{% trans "No locations yet" %}</h2>
+      <p class="muted">{% trans "Create your first room, cabinet, or shelf unit. Once a shelf exists, you can bulk-generate spots (like 3 rows × 4 positions) and print QR labels in seconds." %}</p>
       <div>
-        <a href="{% url 'locations:create' %}" class="btn btn-primary">+ Create First Location</a>
+        <a href="{% url 'locations:create' %}" class="btn btn-primary">{% trans "+ Create First Location" %}</a>
       </div>
     </section>
   {% endif %}
