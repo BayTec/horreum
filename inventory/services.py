@@ -166,15 +166,23 @@ def get_category_descendant_ids(category: Category, include_self: bool = True) -
     return {cat.pk for cat in get_category_descendants(category, include_self=include_self)}
 
 
-def resolve_product_variation(product: Product, variation_name: str | None) -> ProductVariation | None:
+def resolve_product_variation(
+    product: Product,
+    variation_name: str | None,
+    barcode: str = "",
+) -> ProductVariation | None:
     """Return an existing case-insensitive variation for product, or create it if non-empty."""
     clean = (variation_name or "").strip()
     if not clean:
         return None
+    clean_barcode = "".join(ch for ch in (barcode or "").strip() if ch not in (" ", "-"))[:64]
     existing = ProductVariation.objects.filter(product=product, name__iexact=clean).first()
     if existing is not None:
+        if clean_barcode and not existing.barcode:
+            existing.barcode = clean_barcode
+            existing.save(update_fields=["barcode"])
         return existing
-    return ProductVariation.objects.create(product=product, name=clean[:120])
+    return ProductVariation.objects.create(product=product, name=clean[:120], barcode=clean_barcode)
 
 
 @transaction.atomic
@@ -775,8 +783,8 @@ def filter_products(
             )
             | Exists(
                 ProductVariation.objects.filter(
+                    Q(name__icontains=query) | Q(barcode__icontains=query),
                     product=OuterRef("pk"),
-                    name__icontains=query,
                 )
             )
         )

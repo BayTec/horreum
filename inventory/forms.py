@@ -160,6 +160,7 @@ class PlaceStockForm(forms.Form):
         required=False,
     )
     new_product_shelf_life_days = forms.IntegerField(min_value=1, required=False)
+    new_product_barcode = forms.CharField(max_length=64, required=False)
     location = forms.ModelChoiceField(queryset=Location.objects.all(), required=False)
     quantity = forms.DecimalField(max_digits=10, decimal_places=2, min_value=0.01, initial=1)
     purchase_unit = forms.ModelChoiceField(queryset=ProductUnit.objects.all(), required=False)

@@ -2020,3 +2020,60 @@ h3 {
   gap: 0.35rem;
   padding-top: 0.25rem;
 }
+
+/* Barcode Lookup & Notification Settings */
+.barcode-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.barcode-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.spot-barcode-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.inline-scanner-wrap {
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #111111;
+  max-width: 360px;
+}
+
+.barcode-lookup-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.notif-channel-panel {
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.field-checkbox-align {
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 0.35rem;
+}
+
+.notif-error-text {
+  color: var(--danger);
+  word-break: break-word;
+}

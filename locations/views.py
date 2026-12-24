@@ -346,25 +346,53 @@ def scan_resolve(request):
         raw_value = request.POST.get("code", "").strip()
 
     location = resolve_scan_target(raw_value)
-    if location is None:
-        msg = (
-            f"No location found matching '{raw_value}'."
-            if raw_value
-            else "Please enter or scan a valid location code."
-        )
+    if location is not None:
+        target_url = location.get_absolute_url()
         if _expects_json(request):
-            return JsonResponse({"ok": False, "error": msg}, status=404)
-        messages.error(request, msg)
-        return redirect("locations:scan")
+            return JsonResponse(
+                {
+                    "ok": True,
+                    "url": target_url,
+                    "code": location.code,
+                    "name": location.name,
+                }
+            )
+        return redirect(target_url)
 
-    target_url = location.get_absolute_url()
+    from inventory.barcode_services import (
+        is_likely_barcode,
+        lookup_local_barcode,
+        normalize_barcode,
+    )
+
+    local_match = lookup_local_barcode(raw_value)
+    normalized = normalize_barcode(raw_value)
+    if local_match is not None or is_likely_barcode(normalized):
+        target_url = reverse("inventory:barcode_detail", kwargs={"code": normalized})
+        if local_match is not None:
+            product = local_match["product"]
+            variation = local_match["variation"]
+            label = f"{product.name} ({variation.name})" if variation is not None else product.name
+        else:
+            label = normalized
+        if _expects_json(request):
+            return JsonResponse(
+                {
+                    "ok": True,
+                    "url": target_url,
+                    "code": normalized,
+                    "name": label,
+                    "kind": "barcode",
+                }
+            )
+        return redirect(target_url)
+
+    msg = (
+        f"No location or barcode found matching '{raw_value}'."
+        if raw_value
+        else "Please enter or scan a valid location code or barcode."
+    )
     if _expects_json(request):
-        return JsonResponse(
-            {
-                "ok": True,
-                "url": target_url,
-                "code": location.code,
-                "name": location.name,
-            }
-        )
-    return redirect(target_url)
+        return JsonResponse({"ok": False, "error": msg}, status=404)
+    messages.error(request, msg)
+    return redirect("locations:scan")

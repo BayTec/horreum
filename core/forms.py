@@ -3,6 +3,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 
+from .models import HouseholdSettings
+from .notifications import parse_email_recipients, validate_http_url
 from .services import get_timezone_choices, is_valid_timezone
 
 User = get_user_model()
@@ -145,3 +147,158 @@ class TimezoneSettingsForm(forms.Form):
         if not is_valid_timezone(tz_name):
             raise forms.ValidationError("Select a valid timezone.")
         return tz_name
+
+
+class NotificationSettingsForm(forms.Form):
+    openfoodfacts_enabled = forms.BooleanField(
+        label="Enable OpenFoodFacts barcode auto-fill",
+        required=False,
+    )
+    notifications_enabled = forms.BooleanField(
+        label="Enable scheduled expiration alerts",
+        required=False,
+    )
+    notify_days_before = forms.IntegerField(
+        label="Days before expiry",
+        min_value=0,
+        max_value=365,
+        initial=7,
+        widget=forms.NumberInput(attrs={"min": 0, "max": 365, "inputmode": "numeric"}),
+    )
+    notify_include_expired = forms.BooleanField(
+        label="Include already expired batches",
+        required=False,
+        initial=True,
+    )
+    notify_check_hour = forms.IntegerField(
+        label="Daily check hour (local)",
+        min_value=0,
+        max_value=23,
+        initial=8,
+        widget=forms.NumberInput(attrs={"min": 0, "max": 23, "inputmode": "numeric"}),
+    )
+    notify_cooldown_days = forms.IntegerField(
+        label="Repeat cooldown (days)",
+        min_value=1,
+        max_value=30,
+        initial=3,
+        widget=forms.NumberInput(attrs={"min": 1, "max": 30, "inputmode": "numeric"}),
+    )
+
+    # ntfy
+    ntfy_enabled = forms.BooleanField(label="Enable ntfy alerts", required=False)
+    ntfy_url = forms.CharField(
+        label="ntfy topic URL",
+        max_length=500,
+        required=False,
+        widget=forms.URLInput(attrs={"placeholder": "https://ntfy.example.com/horreum-alerts"}),
+    )
+    ntfy_token = forms.CharField(
+        label="Access token",
+        max_length=255,
+        required=False,
+        widget=forms.PasswordInput(render_value=False, attrs={"placeholder": "Leave blank to keep saved token", "autocomplete": "new-password"}),
+    )
+    clear_ntfy_token = forms.BooleanField(label="Clear saved ntfy token", required=False)
+    ntfy_priority = forms.ChoiceField(
+        label="Priority",
+        choices=HouseholdSettings.NtfyPriority.choices,
+        required=False,
+        initial=HouseholdSettings.NtfyPriority.DEFAULT,
+    )
+
+    # Webhook
+    webhook_enabled = forms.BooleanField(label="Enable webhook alerts", required=False)
+    webhook_url = forms.CharField(
+        label="Webhook URL",
+        max_length=500,
+        required=False,
+        widget=forms.URLInput(attrs={"placeholder": "https://hooks.example.com/horreum"}),
+    )
+    webhook_secret = forms.CharField(
+        label="HMAC signing secret",
+        max_length=255,
+        required=False,
+        widget=forms.PasswordInput(render_value=False, attrs={"placeholder": "Leave blank to keep saved secret", "autocomplete": "new-password"}),
+    )
+    clear_webhook_secret = forms.BooleanField(label="Clear saved webhook secret", required=False)
+
+    # Email / SMTP
+    email_enabled = forms.BooleanField(label="Enable email alerts", required=False)
+    email_recipients = forms.CharField(
+        label="Recipient email(s)",
+        max_length=500,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "household@example.com, alex@example.com"}),
+    )
+    smtp_host = forms.CharField(
+        label="SMTP host",
+        max_length=255,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "Optional — falls back to EMAIL_HOST env var"}),
+    )
+    smtp_port = forms.IntegerField(
+        label="SMTP port",
+        min_value=1,
+        max_value=65535,
+        required=False,
+        initial=587,
+        widget=forms.NumberInput(attrs={"min": 1, "max": 65535, "inputmode": "numeric"}),
+    )
+    smtp_username = forms.CharField(
+        label="SMTP username",
+        max_length=255,
+        required=False,
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+    )
+    smtp_password = forms.CharField(
+        label="SMTP password",
+        max_length=255,
+        required=False,
+        widget=forms.PasswordInput(render_value=False, attrs={"placeholder": "Leave blank to keep saved password", "autocomplete": "new-password"}),
+    )
+    clear_smtp_password = forms.BooleanField(label="Clear saved SMTP password", required=False)
+    smtp_use_tls = forms.BooleanField(label="Use STARTTLS", required=False, initial=True)
+    smtp_use_ssl = forms.BooleanField(label="Use SSL/TLS", required=False, initial=False)
+    smtp_from_email = forms.EmailField(
+        label="From email",
+        max_length=255,
+        required=False,
+        widget=forms.EmailInput(attrs={"placeholder": "horreum@example.com (optional)"}),
+    )
+
+    def clean_ntfy_url(self):
+        value = (self.cleaned_data.get("ntfy_url") or "").strip()
+        if not value:
+            return ""
+        try:
+            return validate_http_url(value)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
+    def clean_webhook_url(self):
+        value = (self.cleaned_data.get("webhook_url") or "").strip()
+        if not value:
+            return ""
+        try:
+            return validate_http_url(value)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
+    def clean_email_recipients(self):
+        value = (self.cleaned_data.get("email_recipients") or "").strip()
+        if not value:
+            return ""
+        try:
+            return ", ".join(parse_email_recipients(value))
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
+    def clean_smtp_port(self):
+        return self.cleaned_data.get("smtp_port") or 587
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("smtp_use_tls") and cleaned.get("smtp_use_ssl"):
+            self.add_error("smtp_use_ssl", "Enable either STARTTLS or SSL/TLS, not both.")
+        return cleaned

@@ -58,6 +58,288 @@
   </form>
 </section>
 
+<section class="card stack-md" x-data="{ channelTab: 'ntfy' }">
+  <div class="card-header">
+    <h2>Barcode Lookup &amp; Expiration Alerts</h2>
+    <p class="muted">Configure OpenFoodFacts auto-fill and proactive alerts via ntfy, webhooks, or email.</p>
+  </div>
+
+  {% if can_manage_users %}
+    <form method="post" action="{% url 'core:notifications_update' %}" class="stack-md">
+      {% csrf_token %}
+
+      <div class="stack-xs">
+        <h3>Barcode Auto-Fill</h3>
+        <label class="checkbox-field">
+          {{ notif_form.openfoodfacts_enabled }}
+          <span>{{ notif_form.openfoodfacts_enabled.label }}</span>
+        </label>
+        <p class="field-help">Queries OpenFoodFacts when scanning an unknown EAN/UPC barcode. Existing local items always match locally first.</p>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="stack-sm">
+        <h3>Alert Schedule &amp; Rules</h3>
+        <label class="checkbox-field">
+          {{ notif_form.notifications_enabled }}
+          <span>{{ notif_form.notifications_enabled.label }}</span>
+        </label>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="{{ notif_form.notify_days_before.id_for_label }}">{{ notif_form.notify_days_before.label }}</label>
+            {{ notif_form.notify_days_before }}
+          </div>
+          <div class="field">
+            <label for="{{ notif_form.notify_check_hour.id_for_label }}">{{ notif_form.notify_check_hour.label }} ({{ effective_tz }})</label>
+            {{ notif_form.notify_check_hour }}
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="{{ notif_form.notify_cooldown_days.id_for_label }}">{{ notif_form.notify_cooldown_days.label }}</label>
+            {{ notif_form.notify_cooldown_days }}
+          </div>
+          <div class="field field-checkbox-align">
+            <label class="checkbox-field">
+              {{ notif_form.notify_include_expired }}
+              <span>{{ notif_form.notify_include_expired.label }}</span>
+            </label>
+          </div>
+        </div>
+        {% if household_settings.last_expiry_check_date %}
+          <p class="field-help">Last scheduled check date: <strong>{{ household_settings.last_expiry_check_date|date:"Y-m-d" }}</strong></p>
+        {% endif %}
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="stack-sm">
+        <div class="card-header-row">
+          <h3>Notification Channels</h3>
+          <div class="segmented-control" role="tablist" aria-label="Notification channels">
+            <button type="button" class="seg-btn" :class="{ active: channelTab === 'ntfy' }" @click="channelTab = 'ntfy'">
+              ntfy{% if household_settings.ntfy_enabled %} · On{% endif %}
+            </button>
+            <button type="button" class="seg-btn" :class="{ active: channelTab === 'webhook' }" @click="channelTab = 'webhook'">
+              Webhook{% if household_settings.webhook_enabled %} · On{% endif %}
+            </button>
+            <button type="button" class="seg-btn" :class="{ active: channelTab === 'email' }" @click="channelTab = 'email'">
+              Email{% if household_settings.email_enabled %} · On{% endif %}
+            </button>
+          </div>
+        </div>
+
+        <!-- ntfy -->
+        <div class="notif-channel-panel stack-sm" x-show="channelTab === 'ntfy'">
+          <label class="checkbox-field">
+            {{ notif_form.ntfy_enabled }}
+            <span>{{ notif_form.ntfy_enabled.label }}</span>
+          </label>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="{{ notif_form.ntfy_url.id_for_label }}">{{ notif_form.ntfy_url.label }}</label>
+              {{ notif_form.ntfy_url }}
+            </div>
+            <div class="field">
+              <label for="{{ notif_form.ntfy_priority.id_for_label }}">{{ notif_form.ntfy_priority.label }}</label>
+              {{ notif_form.ntfy_priority }}
+            </div>
+          </div>
+          <div class="field">
+            <label for="{{ notif_form.ntfy_token.id_for_label }}">
+              {{ notif_form.ntfy_token.label }}
+              {% if household_settings.ntfy_token %}
+                <span class="badge badge-ok">Saved</span>
+              {% endif %}
+            </label>
+            {{ notif_form.ntfy_token }}
+          </div>
+          {% if household_settings.ntfy_token %}
+            <label class="checkbox-field">
+              {{ notif_form.clear_ntfy_token }}
+              <span>{{ notif_form.clear_ntfy_token.label }}</span>
+            </label>
+          {% endif %}
+        </div>
+
+        <!-- Webhook -->
+        <div class="notif-channel-panel stack-sm" x-show="channelTab === 'webhook'" x-cloak>
+          <label class="checkbox-field">
+            {{ notif_form.webhook_enabled }}
+            <span>{{ notif_form.webhook_enabled.label }}</span>
+          </label>
+          <div class="field">
+            <label for="{{ notif_form.webhook_url.id_for_label }}">{{ notif_form.webhook_url.label }}</label>
+            {{ notif_form.webhook_url }}
+            <span class="field-help">Receives JSON with <code>event</code>, <code>title</code>, <code>message</code>, <code>text</code>, <code>content</code>, and structured <code>lots</code>.</span>
+          </div>
+          <div class="field">
+            <label for="{{ notif_form.webhook_secret.id_for_label }}">
+              {{ notif_form.webhook_secret.label }}
+              {% if household_settings.webhook_secret %}
+                <span class="badge badge-ok">Saved</span>
+              {% endif %}
+            </label>
+            {{ notif_form.webhook_secret }}
+            <span class="field-help">If set, requests include an <code>X-Horreum-Signature: sha256=...</code> header.</span>
+          </div>
+          {% if household_settings.webhook_secret %}
+            <label class="checkbox-field">
+              {{ notif_form.clear_webhook_secret }}
+              <span>{{ notif_form.clear_webhook_secret.label }}</span>
+            </label>
+          {% endif %}
+        </div>
+
+        <!-- Email -->
+        <div class="notif-channel-panel stack-sm" x-show="channelTab === 'email'" x-cloak>
+          <label class="checkbox-field">
+            {{ notif_form.email_enabled }}
+            <span>{{ notif_form.email_enabled.label }}</span>
+          </label>
+          <div class="field">
+            <label for="{{ notif_form.email_recipients.id_for_label }}">{{ notif_form.email_recipients.label }}</label>
+            {{ notif_form.email_recipients }}
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="{{ notif_form.smtp_host.id_for_label }}">{{ notif_form.smtp_host.label }}</label>
+              {{ notif_form.smtp_host }}
+            </div>
+            <div class="field">
+              <label for="{{ notif_form.smtp_port.id_for_label }}">{{ notif_form.smtp_port.label }}</label>
+              {{ notif_form.smtp_port }}
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="{{ notif_form.smtp_username.id_for_label }}">{{ notif_form.smtp_username.label }}</label>
+              {{ notif_form.smtp_username }}
+            </div>
+            <div class="field">
+              <label for="{{ notif_form.smtp_password.id_for_label }}">
+                {{ notif_form.smtp_password.label }}
+                {% if household_settings.smtp_password %}
+                  <span class="badge badge-ok">Saved</span>
+                {% endif %}
+              </label>
+              {{ notif_form.smtp_password }}
+            </div>
+          </div>
+          {% if household_settings.smtp_password %}
+            <label class="checkbox-field">
+              {{ notif_form.clear_smtp_password }}
+              <span>{{ notif_form.clear_smtp_password.label }}</span>
+            </label>
+          {% endif %}
+          <div class="form-row-2">
+            <div class="field">
+              <label for="{{ notif_form.smtp_from_email.id_for_label }}">{{ notif_form.smtp_from_email.label }}</label>
+              {{ notif_form.smtp_from_email }}
+            </div>
+            <div class="inline-actions field-checkbox-align">
+              <label class="checkbox-field">
+                {{ notif_form.smtp_use_tls }}
+                <span>STARTTLS</span>
+              </label>
+              <label class="checkbox-field">
+                {{ notif_form.smtp_use_ssl }}
+                <span>SSL/TLS</span>
+              </label>
+            </div>
+          </div>
+          {% if effective_smtp.source == "env" %}
+            <p class="field-help">Using SMTP host from environment variable: <code>{{ effective_smtp.host }}:{{ effective_smtp.port }}</code>.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="inline-actions">
+        <button type="submit" class="btn btn-primary">Save Alert Settings</button>
+      </div>
+    </form>
+
+    <div class="divider"></div>
+
+    <div class="stack-sm">
+      <h3>Test &amp; Manual Check</h3>
+      <div class="inline-actions">
+        <form method="post" action="{% url 'core:notifications_test' %}">
+          {% csrf_token %}
+          <input type="hidden" name="channel" value="ntfy">
+          <button type="submit" class="btn btn-secondary btn-sm">Send Test ntfy</button>
+        </form>
+        <form method="post" action="{% url 'core:notifications_test' %}">
+          {% csrf_token %}
+          <input type="hidden" name="channel" value="webhook">
+          <button type="submit" class="btn btn-secondary btn-sm">Send Test Webhook</button>
+        </form>
+        <form method="post" action="{% url 'core:notifications_test' %}">
+          {% csrf_token %}
+          <input type="hidden" name="channel" value="email">
+          <button type="submit" class="btn btn-secondary btn-sm">Send Test Email</button>
+        </form>
+        <form method="post" action="{% url 'core:notifications_run' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary btn-sm">Run Expiration Check Now</button>
+        </form>
+      </div>
+    </div>
+
+    {% if recent_dispatches %}
+      <div class="divider"></div>
+      <div class="stack-sm">
+        <h3>Recent Notification Log</h3>
+        <ul class="activity-list">
+          {% for log in recent_dispatches %}
+            <li class="activity-row">
+              <div class="activity-main">
+                <div class="meta-row">
+                  <span class="badge {% if log.status == 'sent' %}badge-ok{% else %}badge-danger{% endif %}">{{ log.get_status_display }}</span>
+                  <span class="badge badge-neutral">{{ log.get_channel_display }}</span>
+                  {% if log.is_test %}
+                    <span class="badge badge-variation">Test</span>
+                  {% endif %}
+                  <strong>{{ log.summary }}</strong>
+                </div>
+                {% if log.error_message %}
+                  <span class="field-help notif-error-text">{{ log.error_message }}</span>
+                {% endif %}
+                <span class="activity-meta">{{ log.created_at|date:"Y-m-d H:i" }}{% if log.lot_count %} · {{ log.lot_count }} lot{{ log.lot_count|pluralize }}{% endif %}</span>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+  {% else %}
+    <dl class="info-list">
+      <div>
+        <dt>OpenFoodFacts auto-fill</dt>
+        <dd>{% if household_settings.openfoodfacts_enabled %}Enabled{% else %}Disabled{% endif %}</dd>
+      </div>
+      <div>
+        <dt>Scheduled expiration alerts</dt>
+        <dd>{% if household_settings.notifications_enabled %}Enabled ({{ household_settings.notify_days_before }}d lead time){% else %}Disabled{% endif %}</dd>
+      </div>
+      <div>
+        <dt>Active channels</dt>
+        <dd>
+          {% if household_settings.ntfy_enabled or household_settings.webhook_enabled or household_settings.email_enabled %}
+            {% if household_settings.ntfy_enabled %}ntfy {% endif %}
+            {% if household_settings.webhook_enabled %}Webhook {% endif %}
+            {% if household_settings.email_enabled %}Email{% endif %}
+          {% else %}
+            None
+          {% endif %}
+        </dd>
+      </div>
+    </dl>
+    <p class="field-help">Only household admins can edit notification credentials and settings.</p>
+  {% endif %}
+</section>
+
 <section class="card stack-md">
   <div class="card-header">
     <h2>Household Members</h2>

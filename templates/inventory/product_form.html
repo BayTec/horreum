@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{% if is_edit %}Edit {{ product.name }}{% else %}New Product{% endif %} · Horreum{% endblock %}
 
 {% block content %}
@@ -9,7 +10,122 @@
   </div>
 </div>
 
-<section class="card">
+<section
+  class="card"
+  x-data="{
+    lookingUp: false,
+    lookupMsg: '',
+    lookupKind: 'info',
+    lookupUrl: '',
+    lookupLinkLabel: '',
+    scanning: false,
+    scanner: null,
+    insecureContext: !window.isSecureContext,
+    async lookupBarcode() {
+      const input = document.getElementById('{{ form.barcode.id_for_label }}');
+      const code = (input?.value || '').trim();
+      if (!code) {
+        this.lookupKind = 'warning';
+        this.lookupMsg = 'Enter a barcode first.';
+        this.lookupUrl = '';
+        return;
+      }
+      this.lookingUp = true;
+      this.lookupMsg = '';
+      this.lookupUrl = '';
+      try {
+        const resp = await fetch(`{% url 'inventory:barcode_lookup' %}?code=${encodeURIComponent(code)}`);
+        const data = await resp.json();
+        if (input && data.barcode) input.value = data.barcode;
+        if (data.source === 'local' && data.local) {
+          this.lookupKind = 'warning';
+          const vLabel = data.local.variation_name ? ` (${data.local.variation_name})` : '';
+          this.lookupMsg = `Already in your inventory: ${data.local.product_name}${vLabel}.`;
+          this.lookupUrl = data.local.barcode_url || data.local.product_url;
+          this.lookupLinkLabel = 'Open item';
+        } else if (data.source === 'openfoodfacts' && data.external) {
+          const ext = data.external;
+          const nameEl = document.getElementById('{{ form.name.id_for_label }}');
+          if (nameEl && !nameEl.value.trim() && ext.suggested_product_name) {
+            nameEl.value = ext.suggested_product_name;
+          }
+          const unitEl = document.getElementById('{{ form.unit.id_for_label }}');
+          if (unitEl && ext.suggested_unit) {
+            unitEl.value = ext.suggested_unit;
+          }
+          const notesEl = document.getElementById('{{ form.notes.id_for_label }}');
+          if (notesEl && !notesEl.value.trim() && ext.suggested_notes) {
+            notesEl.value = ext.suggested_notes;
+          }
+          const varEl = document.getElementById('id_initial_variation');
+          if (varEl && !varEl.value.trim() && ext.suggested_variation_name) {
+            varEl.value = ext.suggested_variation_name;
+          }
+          this.lookupKind = 'success';
+          this.lookupMsg = `Auto-filled from OpenFoodFacts${ext.pack_label ? ` (detected ${ext.pack_label})` : ''}.`;
+          this.lookupUrl = `{% url 'inventory:barcode_detail' code='__CODE__' %}`.replace('__CODE__', encodeURIComponent(data.barcode));
+          this.lookupLinkLabel = 'Full barcode setup';
+        } else {
+          this.lookupKind = data.external_status === 'error' ? 'warning' : 'info';
+          this.lookupMsg = data.external_message || 'No match found.';
+        }
+      } catch (_) {
+        this.lookupKind = 'warning';
+        this.lookupMsg = 'Could not look up barcode right now.';
+      } finally {
+        this.lookingUp = false;
+      }
+    },
+    async toggleScanner() {
+      if (this.scanning) {
+        await this.stopScanner();
+        return;
+      }
+      if (this.insecureContext || typeof Html5Qrcode === 'undefined') {
+        this.lookupKind = 'warning';
+        this.lookupMsg = 'Camera scanning requires HTTPS (or localhost).';
+        return;
+      }
+      try {
+        const formats = typeof Html5QrcodeSupportedFormats !== 'undefined'
+          ? [
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.EAN_8,
+              Html5QrcodeSupportedFormats.UPC_A,
+              Html5QrcodeSupportedFormats.UPC_E,
+              Html5QrcodeSupportedFormats.CODE_128,
+            ]
+          : undefined;
+        this.scanner = formats
+          ? new Html5Qrcode('form-barcode-reader', { formatsToSupport: formats, verbose: false })
+          : new Html5Qrcode('form-barcode-reader');
+        this.scanning = true;
+        await this.scanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 120 } },
+          async (decoded) => {
+            await this.stopScanner();
+            const input = document.getElementById('{{ form.barcode.id_for_label }}');
+            if (input) input.value = decoded;
+            await this.lookupBarcode();
+          },
+          () => {}
+        );
+      } catch (_) {
+        this.scanning = false;
+        this.lookupKind = 'warning';
+        this.lookupMsg = 'Could not start camera. Allow permission or type the barcode.';
+      }
+    },
+    async stopScanner() {
+      if (this.scanner && this.scanning) {
+        try { await this.scanner.stop(); } catch (_) {}
+      }
+      this.scanning = false;
+      this.scanner = null;
+    }
+  }"
+>
   <form method="post" class="stack-md" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}
@@ -58,8 +174,28 @@
       </div>
       <div class="field">
         <label for="{{ form.barcode.id_for_label }}">Barcode <span class="muted">(optional)</span></label>
-        {{ form.barcode }}
+        <div class="barcode-input-row">
+          {{ form.barcode }}
+          <button type="button" class="btn btn-secondary btn-sm" @click="lookupBarcode()" :disabled="lookingUp" x-text="lookingUp ? '…' : 'Lookup'">Lookup</button>
+          <button type="button" class="btn btn-secondary btn-sm" x-show="!insecureContext" x-cloak @click="toggleScanner()" x-text="scanning ? 'Stop' : 'Scan'">Scan</button>
+        </div>
         {% if form.barcode.errors %}<ul class="field-errors">{% for e in form.barcode.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="inline-scanner-wrap" x-show="scanning" x-cloak>
+          <div id="form-barcode-reader"></div>
+        </div>
+        <div
+          x-show="lookupMsg"
+          x-cloak
+          class="barcode-lookup-feedback"
+          :class="{
+            'alert alert-success': lookupKind === 'success',
+            'alert alert-warning': lookupKind === 'warning',
+            'alert alert-info': lookupKind === 'info'
+          }"
+        >
+          <span x-text="lookupMsg"></span>
+          <a x-show="lookupUrl" :href="lookupUrl" class="text-link" x-text="lookupLinkLabel"></a>
+        </div>
       </div>
     </div>
 
@@ -114,4 +250,6 @@
     </div>
   </form>
 </section>
+
+<script src="{% static 'vendor/html5-qrcode.min.js' %}" defer></script>
 {% endblock %}

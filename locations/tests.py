@@ -352,3 +352,25 @@ class LocationViewTests(TestCase):
 
         miss_form = self.client.post(reverse("locations:scan_resolve"), {"code": "NOPE"})
         self.assertRedirects(miss_form, reverse("locations:scan"))
+
+    def test_scan_resolve_routes_ean_barcodes_to_barcode_detail(self):
+        self.client.force_login(self.user)
+
+        json_res = self.client.post(
+            reverse("locations:scan_resolve"),
+            data=json.dumps({"code": "400-1234567890"}),
+            content_type="application/json",
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(json_res.status_code, 200)
+        data = json_res.json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["kind"], "barcode")
+        self.assertEqual(data["url"], "/inventory/barcode/4001234567890/")
+
+        form_res = self.client.post(reverse("locations:scan_resolve"), {"code": "4001234567890"})
+        self.assertRedirects(
+            form_res,
+            "/inventory/barcode/4001234567890/",
+            fetch_redirect_response=False,
+        )

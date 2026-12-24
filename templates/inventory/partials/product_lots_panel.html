@@ -377,10 +377,10 @@
       </label>
     </form>
 
-    {% if variations %}
-      <div class="divider"></div>
-      <div class="stack-xs">
-        <h3>Known Variations</h3>
+    <div class="divider"></div>
+    <div class="stack-sm">
+      <h3>Known Variations</h3>
+      {% if variations %}
         <div class="variation-pill-list">
           {% for v in variations %}
             <form
@@ -391,14 +391,28 @@
             >
               {% csrf_token %}
               <span class="badge badge-variation">
-                {{ v.name }}
+                {{ v.name }}{% if v.barcode %} <span class="code-pill">{{ v.barcode }}</span>{% endif %}
                 <button type="submit" class="pill-remove-btn" aria-label="Remove variation {{ v.name }}">&times;</button>
               </span>
             </form>
           {% endfor %}
         </div>
-      </div>
-    {% endif %}
+      {% else %}
+        <p class="muted">No variations saved yet. Add one with an optional barcode below.</p>
+      {% endif %}
+      <form method="post" action="{% url 'inventory:product_variation_add' pk=product.pk %}" class="inline-form-row">
+        {% csrf_token %}
+        <div class="field field-grow">
+          <label for="new-var-name">Variation / brand</label>
+          <input id="new-var-name" type="text" name="name" placeholder="e.g. Store Brand, Organic, Dark Roast" required>
+        </div>
+        <div class="field field-grow">
+          <label for="new-var-barcode">Barcode <span class="muted">(optional)</span></label>
+          <input id="new-var-barcode" type="text" name="barcode" inputmode="numeric" placeholder="EAN / UPC">
+        </div>
+        <button type="submit" class="btn btn-secondary btn-sm">+ Add Variation</button>
+      </form>
+    </div>
   </section>
 
   <!-- Recent Activity -->
@@ -420,10 +434,7 @@
                   <span class="badge badge-neutral">Adjusted</span>
                 {% endif %}
                 <strong>
-                  {% if ev.variation %}
-                  <span class="badge badge-variation">{{ ev.variation.name }}</span>
-                {% endif %}
-                {% if ev.action == "move" %}
+                  {% if ev.action == "move" %}
                     {{ ev.delta|fmt_qty }} {{ product.unit }}
                   {% else %}
                     {% if ev.delta > 0 %}+{% endif %}{{ ev.delta|fmt_qty }} {{ product.unit }}

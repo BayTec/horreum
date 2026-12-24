@@ -47,7 +47,7 @@
 - **Product variations (per stock batch):** Attach specific brands or variations to individual `StockLot` batches under a generic `Product` (e.g. generic product `Coffee` with batches for `Dark Roast` or `Decaf`), so you can track overall stock for the base item while seeing exactly which variations are on hand.
 - **Purchase units & base unit conversion:** Define one base tracking unit per `Product` alongside optional purchase/pack units with conversion factors (e.g. base unit `bottle`, purchase unit `box` = `24` bottles), so adding 1 box automatically adds 24 bottles to stock (integrated into Place and Shopping "Put away").
 
-### Milestone 7 — Capture & Proactive Alerts
+### Milestone 7 — Capture & Proactive Alerts (Done)
 - **Barcode scanning:** EAN/UPC scanning with OpenFoodFacts auto-fill, leveraging product variations and purchase/pack units.
 - **Expiration notifications:** Alerts via `ntfy`, webhooks, or email.
 

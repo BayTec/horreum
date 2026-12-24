@@ -16,9 +16,23 @@ from django.views.decorators.http import require_GET, require_POST
 from horreum import __version__
 from inventory.services import get_dashboard_summary
 
-from .forms import HouseholdUserCreateForm, LoginForm, SetupForm, TimezoneSettingsForm
+from .forms import (
+    HouseholdUserCreateForm,
+    LoginForm,
+    NotificationSettingsForm,
+    SetupForm,
+    TimezoneSettingsForm,
+)
+from .models import NotificationDispatch
+from .notifications import (
+    get_effective_smtp_config,
+    run_expiration_notifications,
+    send_test_notification,
+    update_notification_settings,
+)
 from .services import (
     get_effective_timezone_name,
+    get_household_settings,
     get_timezone_offset_label,
     update_household_timezone,
 )
@@ -91,10 +105,38 @@ def settings_view(request):
     tz_offset = get_timezone_offset_label(effective_tz)
     local_now = timezone.localtime(timezone.now())
     tz_form = TimezoneSettingsForm(initial={"timezone": effective_tz}, current_tz=effective_tz)
+    household_settings = get_household_settings()
+    notif_form = NotificationSettingsForm(
+        initial={
+            "openfoodfacts_enabled": household_settings.openfoodfacts_enabled,
+            "notifications_enabled": household_settings.notifications_enabled,
+            "notify_days_before": household_settings.notify_days_before,
+            "notify_include_expired": household_settings.notify_include_expired,
+            "notify_check_hour": household_settings.notify_check_hour,
+            "notify_cooldown_days": household_settings.notify_cooldown_days,
+            "ntfy_enabled": household_settings.ntfy_enabled,
+            "ntfy_url": household_settings.ntfy_url,
+            "ntfy_priority": household_settings.ntfy_priority,
+            "webhook_enabled": household_settings.webhook_enabled,
+            "webhook_url": household_settings.webhook_url,
+            "email_enabled": household_settings.email_enabled,
+            "email_recipients": household_settings.email_recipients,
+            "smtp_host": household_settings.smtp_host,
+            "smtp_port": household_settings.smtp_port,
+            "smtp_username": household_settings.smtp_username,
+            "smtp_use_tls": household_settings.smtp_use_tls,
+            "smtp_use_ssl": household_settings.smtp_use_ssl,
+            "smtp_from_email": household_settings.smtp_from_email,
+        }
+    )
 
     context = {
         "active_nav": "settings",
         "tz_form": tz_form,
+        "notif_form": notif_form,
+        "household_settings": household_settings,
+        "effective_smtp": get_effective_smtp_config(household_settings),
+        "recent_dispatches": list(NotificationDispatch.objects.all()[:10]),
         "effective_tz": effective_tz,
         "tz_offset": tz_offset,
         "local_now": local_now,
@@ -128,6 +170,81 @@ def timezone_update_view(request):
     for field_errors in form.errors.values():
         for error in field_errors:
             messages.error(request, error)
+    return redirect("core:settings")
+
+
+@login_required
+@require_POST
+def notifications_update_view(request):
+    if not (request.user.is_staff or request.user.is_superuser):
+        return HttpResponse("Forbidden", status=403)
+
+    form = NotificationSettingsForm(request.POST)
+    if not form.is_valid():
+        for field_errors in form.errors.values():
+            for error in field_errors:
+                messages.error(request, error)
+        return redirect("core:settings")
+
+    try:
+        update_notification_settings(form.cleaned_data)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, "Saved barcode lookup and notification settings.")
+    return redirect("core:settings")
+
+
+@login_required
+@require_POST
+def notifications_test_view(request):
+    if not (request.user.is_staff or request.user.is_superuser):
+        return HttpResponse("Forbidden", status=403)
+
+    channel = request.POST.get("channel", "").strip().lower()
+    try:
+        dispatch = send_test_notification(channel)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect("core:settings")
+
+    if dispatch.status == NotificationDispatch.Status.SENT:
+        messages.success(request, f"Sent test notification via {dispatch.get_channel_display()}.")
+    else:
+        messages.error(
+            request,
+            f"Test notification via {dispatch.get_channel_display()} failed: {dispatch.error_message}",
+        )
+    return redirect("core:settings")
+
+
+@login_required
+@require_POST
+def notifications_run_view(request):
+    if not (request.user.is_staff or request.user.is_superuser):
+        return HttpResponse("Forbidden", status=403)
+
+    outcome = run_expiration_notifications(force=True)
+    if outcome["skipped"]:
+        if outcome["reason"] == "no_channels":
+            messages.warning(request, "Enable at least one notification channel first.")
+        else:
+            messages.info(request, f"Expiration check skipped ({outcome['reason']}).")
+        return redirect("core:settings")
+
+    sent = sum(1 for r in outcome["results"] if r["status"] == "sent")
+    failed = sum(1 for r in outcome["results"] if r["status"] == "failed")
+    skipped = sum(1 for r in outcome["results"] if r["status"] == "skipped")
+
+    if sent and not failed:
+        messages.success(request, f"Expiration check sent via {sent} channel(s).")
+    elif failed:
+        messages.warning(
+            request,
+            f"Expiration check finished: {sent} sent, {failed} failed. Check the log below.",
+        )
+    elif skipped:
+        messages.info(request, "No expiring or expired stock lots found to notify.")
     return redirect("core:settings")
 
 

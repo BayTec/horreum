@@ -1,5 +1,9 @@
+import io
+import json
+import urllib.error
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -7,8 +11,18 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from core.services import get_household_settings
 from locations.models import Location
 
+from .barcode_services import (
+    barcode_lookup_candidates,
+    fetch_openfoodfacts_product,
+    is_likely_barcode,
+    lookup_barcode,
+    normalize_barcode,
+    parse_openfoodfacts_payload,
+    parse_pack_and_unit,
+)
 from .models import Category, Product, ProductUnit, ProductVariation, StockEvent, StockLot
 from .services import (
     adjust_lot,
@@ -772,3 +786,230 @@ class RichInventoryModelTests(TestCase):
         )
         self.assertRedirects(del_res, reverse("inventory:product_detail", args=[self.juice.pk]))
         self.assertFalse(ProductUnit.objects.filter(pk=tray.pk).exists())
+
+
+class BarcodeAndOpenFoodFactsTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_superuser(
+            username="owner",
+            email="owner@example.com",
+            password="Owner!Password#1",
+        )
+        self.client.force_login(self.user)
+        self.pantry = Location.objects.create(name="Pantry", kind=Location.Kind.ROOM, code="PANTRY")
+        self.shelf = Location.objects.create(
+            name="Shelf A", parent=self.pantry, kind=Location.Kind.SHELF, code="SHF-A"
+        )
+
+    def _mock_http_json(self, payload: dict):
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(payload).encode("utf-8")
+        mock_resp.__enter__.return_value = mock_resp
+        mock_resp.__exit__.return_value = False
+        return mock_resp
+
+    def test_normalization_candidates_and_pack_parsing(self):
+        self.assertEqual(normalize_barcode(" 400-1234 567890 "), "4001234567890")
+        self.assertTrue(is_likely_barcode("4001234567890"))
+        self.assertTrue(is_likely_barcode("01234567"))
+        self.assertFalse(is_likely_barcode("SHF-A"))
+        self.assertFalse(is_likely_barcode("1234"))
+
+        self.assertEqual(barcode_lookup_candidates("012345678905"), ["012345678905", "0012345678905"])
+        self.assertEqual(barcode_lookup_candidates("0012345678905"), ["0012345678905", "012345678905"])
+
+        six_pack = parse_pack_and_unit("6 x 500 ml", "Plastic bottle")
+        self.assertEqual(six_pack["unit"], Product.Unit.BOTTLE)
+        self.assertEqual(six_pack["purchase_unit_name"], "6-pack")
+        self.assertEqual(six_pack["conversion_factor"], Decimal("6"))
+
+        twelve_cans = parse_pack_and_unit("12 x 330 ml", "Aluminium can")
+        self.assertEqual(twelve_cans["unit"], Product.Unit.CAN)
+        self.assertEqual(twelve_cans["purchase_unit_name"], "12-pack")
+        self.assertEqual(twelve_cans["conversion_factor"], Decimal("12"))
+
+        four_rolls = parse_pack_and_unit("4 rolls")
+        self.assertEqual(four_rolls["unit"], Product.Unit.ROLL)
+        self.assertEqual(four_rolls["purchase_unit_name"], "4-pack")
+        self.assertEqual(four_rolls["conversion_factor"], Decimal("4"))
+
+        single_l = parse_pack_and_unit("1 L", "Carton")
+        self.assertEqual(single_l["unit"], Product.Unit.BOX)
+        self.assertEqual(single_l["purchase_unit_name"], "")
+
+        single_g = parse_pack_and_unit("500 g")
+        self.assertEqual(single_g["unit"], Product.Unit.G)
+        self.assertEqual(single_g["purchase_unit_name"], "")
+
+    def test_openfoodfacts_parsing_and_error_handling(self):
+        payload = {
+            "status": 1,
+            "product": {
+                "product_name": "Sparkling Water",
+                "brands": "House Brand, Secondary",
+                "quantity": "6 x 500 ml",
+                "packaging": "Plastic bottle",
+                "categories": "Beverages, Water",
+            },
+        }
+        parsed = parse_openfoodfacts_payload("4001234567890", payload)
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed["suggested_product_name"], "Sparkling Water")
+        self.assertEqual(parsed["suggested_variation_name"], "House Brand")
+        self.assertEqual(parsed["suggested_link_variation"], "House Brand Sparkling Water")
+        self.assertEqual(parsed["suggested_unit"], Product.Unit.BOTTLE)
+        self.assertEqual(parsed["suggested_purchase_unit_name"], "6-pack")
+        self.assertEqual(parsed["suggested_conversion_factor"], "6")
+
+        with patch("inventory.barcode_services.urllib.request.urlopen", return_value=self._mock_http_json(payload)):
+            data, status, _ = fetch_openfoodfacts_product("4001234567890")
+        self.assertEqual(status, "found")
+        self.assertEqual(data["suggested_product_name"], "Sparkling Water")
+
+        err_404 = urllib.error.HTTPError("https://example.test", 404, "Not Found", {}, io.BytesIO(b""))
+        with patch("inventory.barcode_services.urllib.request.urlopen", side_effect=err_404):
+            data, status, _ = fetch_openfoodfacts_product("4009999999999")
+        self.assertIsNone(data)
+        self.assertEqual(status, "not_found")
+
+        with patch("inventory.barcode_services.urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+            data, status, _ = fetch_openfoodfacts_product("4009999999999")
+        self.assertIsNone(data)
+        self.assertEqual(status, "error")
+
+        cfg = get_household_settings()
+        cfg.openfoodfacts_enabled = False
+        cfg.save(update_fields=["openfoodfacts_enabled"])
+        with patch("inventory.barcode_services.urllib.request.urlopen") as mock_open:
+            data, status, _ = fetch_openfoodfacts_product("4001234567890")
+        self.assertIsNone(data)
+        self.assertEqual(status, "disabled")
+        mock_open.assert_not_called()
+
+    def test_local_lookup_prefers_variation_and_skips_external(self):
+        prod = Product.objects.create(name="Juice", unit=Product.Unit.BOTTLE, barcode="0012345678905")
+        var = ProductVariation.objects.create(product=prod, name="Store Brand", barcode="012345678905")
+
+        with patch("inventory.barcode_services.urllib.request.urlopen") as mock_open:
+            result = lookup_barcode("0012345678905", fetch_external=True)
+        mock_open.assert_not_called()
+        self.assertEqual(result["source"], "local")
+        self.assertEqual(result["local"]["match_type"], "variation")
+        self.assertEqual(result["local"]["variation"], var)
+
+        # Inventory search matches variation barcode
+        found = list(filter_products(search="012345678905"))
+        self.assertEqual(found, [prod])
+
+    def test_barcode_lookup_api_and_commit_create_and_link(self):
+        off_payload = {
+            "status": 1,
+            "product": {
+                "product_name": "Sparkling Water",
+                "brands": "House Brand",
+                "quantity": "6 x 500 ml",
+                "packaging": "bottle",
+            },
+        }
+        with patch("inventory.barcode_services.urllib.request.urlopen", return_value=self._mock_http_json(off_payload)):
+            api_res = self.client.get(reverse("inventory:barcode_lookup"), {"code": "4001234567890"})
+        self.assertEqual(api_res.status_code, 200)
+        api_data = api_res.json()
+        self.assertEqual(api_data["source"], "openfoodfacts")
+        self.assertEqual(api_data["external"]["suggested_purchase_unit_name"], "6-pack")
+
+        # Detail page renders pre-filled OpenFoodFacts form
+        with patch("inventory.barcode_services.urllib.request.urlopen", return_value=self._mock_http_json(off_payload)):
+            detail_res = self.client.get(reverse("inventory:barcode_detail", args=["4001234567890"]))
+        self.assertEqual(detail_res.status_code, 200)
+        self.assertContains(detail_res, "Sparkling Water")
+        self.assertContains(detail_res, "House Brand")
+        self.assertContains(detail_res, "1 6-pack = 6 bottle")
+
+        # Commit: Create New Product with variation, 6-pack unit, and 2 packs (= 12 bottles)
+        commit_res = self.client.post(
+            reverse("inventory:barcode_commit", args=["4001234567890"]),
+            {
+                "action": "create_new",
+                "product_name": "Sparkling Water",
+                "unit": Product.Unit.BOTTLE,
+                "variation_name": "House Brand",
+                "new_purchase_unit_name": "6-pack",
+                "new_purchase_unit_factor": "6",
+                "place_location": self.shelf.pk,
+                "place_quantity": "2",
+                "place_in_purchase_unit": "1",
+            },
+        )
+        created = Product.objects.get(name="Sparkling Water")
+        self.assertRedirects(commit_res, reverse("inventory:product_detail", args=[created.pk]))
+        self.assertEqual(created.barcode, "")
+        var = ProductVariation.objects.get(product=created, name="House Brand")
+        self.assertEqual(var.barcode, "4001234567890")
+        pu = ProductUnit.objects.get(product=created, name="6-pack")
+        self.assertTrue(pu.is_default_purchase)
+        lot = StockLot.objects.get(product=created, variation=var)
+        self.assertEqual(lot.quantity, Decimal("12.00"))
+
+        # Local match API & detail page skip external lookup
+        with patch("inventory.barcode_services.urllib.request.urlopen") as mock_open:
+            local_api = self.client.get(reverse("inventory:barcode_lookup"), {"code": "4001234567890"})
+            local_detail = self.client.get(reverse("inventory:barcode_detail", args=["4001234567890"]))
+        mock_open.assert_not_called()
+        self.assertEqual(local_api.json()["source"], "local")
+        self.assertContains(local_detail, "Matched variation")
+        self.assertContains(local_detail, "House Brand")
+
+        # Commit: Link another barcode to existing product as a new variation
+        link_res = self.client.post(
+            reverse("inventory:barcode_commit", args=["4005555666677"]),
+            {
+                "action": "link_existing",
+                "existing_product": created.pk,
+                "variation_name": "Spring Water",
+                "save_barcode": "1",
+                "existing_purchase_unit": pu.pk,
+                "place_location": self.shelf.pk,
+                "place_quantity": "1",
+                "place_in_purchase_unit": "1",
+            },
+        )
+        self.assertRedirects(link_res, reverse("inventory:product_detail", args=[created.pk]))
+        spring_var = ProductVariation.objects.get(product=created, name="Spring Water")
+        self.assertEqual(spring_var.barcode, "4005555666677")
+        self.assertEqual(StockLot.objects.get(product=created, variation=spring_var).quantity, Decimal("6.00"))
+
+    def test_product_variation_add_and_spot_new_product_barcode(self):
+        prod = Product.objects.create(name="Coffee", unit=Product.Unit.PACK)
+        res = self.client.post(
+            reverse("inventory:product_variation_add", args=[prod.pk]),
+            {"name": "Dark Roast", "barcode": "500-111222333"},
+        )
+        self.assertRedirects(res, reverse("inventory:product_detail", args=[prod.pk]))
+        self.assertEqual(
+            ProductVariation.objects.get(product=prod, name="Dark Roast").barcode,
+            "500111222333",
+        )
+
+        # Spot place with new product barcode saves on variation when variation_name given
+        spot_res = self.client.post(
+            reverse("inventory:stock_place"),
+            {
+                "context": "spot",
+                "location_code": self.shelf.code,
+                "location": self.shelf.pk,
+                "mode": "new",
+                "new_product_name": "Pasta",
+                "new_product_unit": Product.Unit.PACK,
+                "new_product_barcode": "400-888999000",
+                "variation_name": "Whole Grain",
+                "quantity": "2",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(spot_res.status_code, 200)
+        pasta = Product.objects.get(name="Pasta")
+        self.assertEqual(
+            ProductVariation.objects.get(product=pasta, name="Whole Grain").barcode,
+            "400888999000",
+        )

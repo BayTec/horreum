@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load inventory_tags %}
+{% load static inventory_tags %}
 {% block title %}{{ location.name }} [{{ location.code }}] · Horreum{% endblock %}
 
 {% block content %}
@@ -143,4 +143,6 @@
     <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
   </form>
 </section>
+
+<script src="{% static 'vendor/html5-qrcode.min.js' %}" defer></script>
 {% endblock %}

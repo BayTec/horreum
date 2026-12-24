@@ -11,6 +11,15 @@
     selectedProductId: '',
     placeQty: '1',
     selectedUnitId: '',
+    newBarcode: '',
+    barcodeInput: '',
+    barcodeStatus: '',
+    barcodeKind: 'info',
+    barcodeUrl: '',
+    barcodeLookingUp: false,
+    barcodeScanning: false,
+    barcodeScanner: null,
+    insecureContext: !window.isSecureContext,
     init() {
       const el = document.getElementById('spot-products-meta');
       if (el) {
@@ -68,6 +77,114 @@
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const day = String(d.getDate()).padStart(2, '0');
       this.expiresAt = `${y}-${m}-${day}`;
+    },
+    async lookupSpotBarcode() {
+      const code = String(this.barcodeInput || '').trim();
+      if (!code) {
+        this.barcodeKind = 'warning';
+        this.barcodeStatus = 'Enter or scan a barcode first.';
+        this.barcodeUrl = '';
+        return;
+      }
+      this.barcodeLookingUp = true;
+      this.barcodeStatus = '';
+      this.barcodeUrl = '';
+      try {
+        const resp = await fetch(`{% url 'inventory:barcode_lookup' %}?code=${encodeURIComponent(code)}`);
+        const data = await resp.json();
+        if (data.barcode) this.barcodeInput = data.barcode;
+        if (data.source === 'local' && data.local) {
+          this.mode = 'existing';
+          this.selectedProductId = String(data.local.product_id);
+          const prodSelect = document.getElementById('spot-place-product');
+          if (prodSelect) {
+            prodSelect.value = this.selectedProductId;
+            this.onProductChange(prodSelect);
+          }
+          if (data.local.default_purchase_unit_id) {
+            this.selectedUnitId = String(data.local.default_purchase_unit_id);
+          }
+          const varEl = document.getElementById('spot-place-variation');
+          if (varEl && data.local.variation_name) varEl.value = data.local.variation_name;
+          this.newBarcode = '';
+          this.barcodeKind = 'success';
+          this.barcodeStatus = `Matched ${data.local.product_name}${data.local.variation_name ? ` (${data.local.variation_name})` : ''}.`;
+          this.barcodeUrl = `{% url 'inventory:barcode_detail' code='__CODE__' %}`.replace('__CODE__', encodeURIComponent(data.barcode)) + '?location={{ location.code|urlencode }}';
+        } else if (data.source === 'openfoodfacts' && data.external) {
+          const ext = data.external;
+          this.mode = 'new';
+          this.newBarcode = data.barcode;
+          const nameEl = document.getElementById('spot-new-name');
+          if (nameEl && ext.suggested_product_name) nameEl.value = ext.suggested_product_name;
+          const unitEl = document.getElementById('spot-new-unit');
+          if (unitEl && ext.suggested_unit) unitEl.value = ext.suggested_unit;
+          const varEl = document.getElementById('spot-place-variation');
+          if (varEl && ext.suggested_variation_name) varEl.value = ext.suggested_variation_name;
+          const notesEl = document.getElementById('spot-place-notes');
+          if (notesEl && ext.suggested_notes) notesEl.value = ext.suggested_notes;
+          this.barcodeKind = 'success';
+          this.barcodeStatus = `Found on OpenFoodFacts: ${ext.suggested_product_name}${ext.pack_label ? ` (${ext.pack_label})` : ''}.`;
+          this.barcodeUrl = `{% url 'inventory:barcode_detail' code='__CODE__' %}`.replace('__CODE__', encodeURIComponent(data.barcode)) + '?location={{ location.code|urlencode }}';
+        } else {
+          this.mode = 'new';
+          this.newBarcode = data.barcode || code;
+          this.barcodeKind = data.external_status === 'error' ? 'warning' : 'info';
+          this.barcodeStatus = data.external_message || 'Barcode not found. Enter details below.';
+          this.barcodeUrl = `{% url 'inventory:barcode_detail' code='__CODE__' %}`.replace('__CODE__', encodeURIComponent(this.newBarcode)) + '?location={{ location.code|urlencode }}';
+        }
+      } catch (_) {
+        this.barcodeKind = 'warning';
+        this.barcodeStatus = 'Could not look up barcode right now.';
+      } finally {
+        this.barcodeLookingUp = false;
+      }
+    },
+    async toggleSpotScanner() {
+      if (this.barcodeScanning) {
+        await this.stopSpotScanner();
+        return;
+      }
+      if (this.insecureContext || typeof Html5Qrcode === 'undefined') {
+        this.barcodeKind = 'warning';
+        this.barcodeStatus = 'Camera scanning requires HTTPS (or localhost).';
+        return;
+      }
+      try {
+        const formats = typeof Html5QrcodeSupportedFormats !== 'undefined'
+          ? [
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.EAN_8,
+              Html5QrcodeSupportedFormats.UPC_A,
+              Html5QrcodeSupportedFormats.UPC_E,
+              Html5QrcodeSupportedFormats.CODE_128,
+            ]
+          : undefined;
+        this.barcodeScanner = formats
+          ? new Html5Qrcode('spot-barcode-reader', { formatsToSupport: formats, verbose: false })
+          : new Html5Qrcode('spot-barcode-reader');
+        this.barcodeScanning = true;
+        await this.barcodeScanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 120 } },
+          async (decoded) => {
+            await this.stopSpotScanner();
+            this.barcodeInput = decoded;
+            await this.lookupSpotBarcode();
+          },
+          () => {}
+        );
+      } catch (_) {
+        this.barcodeScanning = false;
+        this.barcodeKind = 'warning';
+        this.barcodeStatus = 'Could not start camera. Allow permission or type the barcode.';
+      }
+    },
+    async stopSpotScanner() {
+      if (this.barcodeScanner && this.barcodeScanning) {
+        try { await this.barcodeScanner.stop(); } catch (_) {}
+      }
+      this.barcodeScanning = false;
+      this.barcodeScanner = null;
     }
   }"
 >
@@ -104,6 +221,41 @@
       <input type="hidden" name="location_code" value="{{ location.code }}">
       <input type="hidden" name="location" value="{{ location.pk }}">
       <input type="hidden" name="mode" :value="mode">
+      <input type="hidden" name="new_product_barcode" :value="newBarcode">
+
+      <div class="spot-barcode-bar">
+        <div class="field">
+          <label for="spot-barcode-lookup">Scan / Lookup barcode <span class="muted">(optional)</span></label>
+          <div class="barcode-input-row">
+            <input
+              id="spot-barcode-lookup"
+              type="text"
+              x-model="barcodeInput"
+              inputmode="numeric"
+              placeholder="EAN / UPC barcode"
+              @keydown.enter.prevent="lookupSpotBarcode()"
+            >
+            <button type="button" class="btn btn-secondary btn-sm" @click="lookupSpotBarcode()" :disabled="barcodeLookingUp" x-text="barcodeLookingUp ? '…' : 'Lookup'">Lookup</button>
+            <button type="button" class="btn btn-secondary btn-sm" x-show="!insecureContext" x-cloak @click="toggleSpotScanner()" x-text="barcodeScanning ? 'Stop' : 'Scan'">Scan</button>
+          </div>
+        </div>
+        <div class="inline-scanner-wrap" x-show="barcodeScanning" x-cloak>
+          <div id="spot-barcode-reader"></div>
+        </div>
+        <div
+          x-show="barcodeStatus"
+          x-cloak
+          class="barcode-lookup-feedback"
+          :class="{
+            'alert alert-success': barcodeKind === 'success',
+            'alert alert-warning': barcodeKind === 'warning',
+            'alert alert-info': barcodeKind === 'info'
+          }"
+        >
+          <span x-text="barcodeStatus"></span>
+          <a x-show="barcodeUrl" :href="barcodeUrl" class="text-link">Full barcode setup</a>
+        </div>
+      </div>
 
       {% if products %}
         <div class="segmented-control" role="tablist" aria-label="Product choice">

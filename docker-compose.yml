@@ -17,6 +17,18 @@ services:
       # TZ: "Europe/Berlin"
       # Optional: switch from default SQLite (/data/db.sqlite3) to PostgreSQL
       # DATABASE_URL: "postgres://horreum:password@db:5432/horreum"
+      # Optional: background expiration alert scheduler (default true, every 900s)
+      # HORREUM_ENABLE_SCHEDULER: "true"
+      # HORREUM_ALERT_CHECK_INTERVAL: "900"
+      # Optional: OpenFoodFacts API base URL for barcode auto-fill
+      # HORREUM_OPENFOODFACTS_BASE_URL: "https://world.openfoodfacts.org"
+      # Optional: SMTP defaults (can also be configured inside Settings)
+      # EMAIL_HOST: "smtp.example.com"
+      # EMAIL_PORT: "587"
+      # EMAIL_HOST_USER: ""
+      # EMAIL_HOST_PASSWORD: ""
+      # EMAIL_USE_TLS: "true"
+      # DEFAULT_FROM_EMAIL: "horreum@example.com"
     volumes:
       - horreum_data:/data
 

@@ -1,15 +1,23 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from locations.models import Location
+
+from .barcode_services import (
+    commit_barcode_item,
+    create_or_update_variation,
+    lookup_barcode,
+    normalize_barcode,
+)
 
 from .forms import (
     AdjustLotForm,
@@ -443,7 +451,10 @@ def stock_place(request):
     if target_location is None and context_mode == "spot" and spot_location is not None:
         target_location = spot_location
 
+    variation_name = (cleaned.get("variation_name") or "").strip()
+
     if cleaned["mode"] == "new":
+        new_barcode = normalize_barcode(cleaned.get("new_product_barcode") or "")
         product = Product.objects.create(
             name=cleaned["new_product_name"],
             unit=cleaned["new_product_unit"],
@@ -451,7 +462,14 @@ def stock_place(request):
             min_quantity=cleaned.get("new_product_min_quantity") or Decimal("0"),
             default_location=target_location,
             default_shelf_life_days=cleaned.get("new_product_shelf_life_days"),
+            barcode="" if variation_name else new_barcode,
         )
+        if variation_name and new_barcode:
+            create_or_update_variation(
+                product=product,
+                name=variation_name,
+                barcode=new_barcode,
+            )
         purchase_unit = None
     else:
         product = cleaned["product"]
@@ -465,8 +483,6 @@ def stock_place(request):
                 error="Selected purchase unit does not belong to this product.",
                 open_place=True,
             )
-
-    variation_name = (cleaned.get("variation_name") or "").strip()
 
     try:
         lot, event = place_stock(
@@ -761,6 +777,24 @@ def product_unit_delete(request, pk: int, unit_pk: int):
 
 @login_required
 @require_POST
+def product_variation_add(request, pk: int):
+    product = get_object_or_404(Product, pk=pk)
+    name = (request.POST.get("name") or "").strip()
+    barcode = (request.POST.get("barcode") or "").strip()
+    try:
+        variation = create_or_update_variation(product=product, name=name, barcode=barcode)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        if variation.barcode:
+            messages.success(request, f"Saved variation '{variation.name}' ({variation.barcode}).")
+        else:
+            messages.success(request, f"Saved variation '{variation.name}'.")
+    return redirect("inventory:product_detail", pk=product.pk)
+
+
+@login_required
+@require_POST
 def product_variation_delete(request, pk: int, variation_pk: int):
     product = get_object_or_404(Product, pk=pk)
     variation = get_object_or_404(ProductVariation, pk=variation_pk, product=product)
@@ -875,3 +909,207 @@ def category_delete(request, pk: int):
         return render(request, "inventory/partials/category_list.html", _category_list_context())
     messages.success(request, f"Deleted category '{name}'.")
     return redirect("inventory:category_list")
+
+
+def _parse_optional_date(raw: str | None) -> date | None:
+    text = (raw or "").strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError as exc:
+        raise ValueError("Enter a valid expiry date (YYYY-MM-DD).") from exc
+
+
+@login_required
+@require_GET
+def barcode_lookup_api(request):
+    raw_code = request.GET.get("code", "")
+    fetch_ext_param = request.GET.get("external", "1").strip().lower()
+    fetch_external = fetch_ext_param not in ("0", "false", "no")
+
+    result = lookup_barcode(raw_code, fetch_external=fetch_external)
+    local_payload = None
+    if result["local"] is not None:
+        loc_product = result["local"]["product"]
+        loc_variation = result["local"]["variation"]
+        local_payload = {
+            "match_type": result["local"]["match_type"],
+            "product_id": loc_product.pk,
+            "product_name": loc_product.name,
+            "product_url": loc_product.get_absolute_url(),
+            "barcode_url": reverse("inventory:barcode_detail", kwargs={"code": result["barcode"]}),
+            "unit": loc_product.unit,
+            "default_shelf_life_days": loc_product.default_shelf_life_days,
+            "variation_id": loc_variation.pk if loc_variation is not None else None,
+            "variation_name": loc_variation.name if loc_variation is not None else "",
+            "default_purchase_unit_id": (
+                str(
+                    loc_product.purchase_units.filter(is_default_purchase=True)
+                    .values_list("pk", flat=True)
+                    .first()
+                    or ""
+                )
+            ),
+        }
+
+    return JsonResponse(
+        {
+            "ok": bool(result["barcode"]),
+            "source": result["source"],
+            "barcode": result["barcode"],
+            "local": local_payload,
+            "external": result["external"],
+            "external_status": result["external_status"],
+            "external_message": result["external_message"],
+        }
+    )
+
+
+@login_required
+@require_GET
+def barcode_detail(request, code: str):
+    normalized = normalize_barcode(code)
+    if not normalized:
+        messages.error(request, "Please scan or enter a valid barcode.")
+        return redirect("locations:scan")
+    if code != normalized:
+        return redirect("inventory:barcode_detail", code=normalized)
+
+    location_code = request.GET.get("location", "").strip()
+    preselected_location = _get_location_from_code(location_code)
+
+    result = lookup_barcode(normalized, fetch_external=True)
+    products = list(
+        Product.objects.select_related("category", "category__parent")
+        .prefetch_related("purchase_units", "variations")
+        .order_by("name")
+    )
+
+    context = {
+        "active_nav": "scan",
+        "barcode": normalized,
+        "source": result["source"],
+        "local_match": result["local"],
+        "external": result["external"],
+        "external_status": result["external_status"],
+        "external_message": result["external_message"],
+        "products": products,
+        "barcode_products_meta": _build_products_meta(products),
+        "category_choices": build_category_choices("— Uncategorized —"),
+        "location_choices": build_location_choices("— Unassigned —"),
+        "unit_choices": Product.Unit.choices,
+        "common_pack_units": COMMON_PACK_UNITS,
+        "today_iso": timezone.localdate().isoformat(),
+        "preselected_location": preselected_location,
+        "location_code": preselected_location.code if preselected_location else "",
+    }
+
+    if result["local"] is not None:
+        matched_product = result["local"]["product"]
+        matched_variation = result["local"]["variation"]
+        panel = get_product_panel_context(matched_product, open_place=True)
+        annotated = panel["product"]
+        context.update(
+            {
+                "product": annotated,
+                "matched_variation": matched_variation,
+                "lots": panel["lots"],
+                "purchase_units": panel["purchase_units"],
+                "variations": panel["variations"],
+                "default_purchase_unit": panel["default_purchase_unit"],
+                "suggested_expiry_iso": panel["suggested_expiry_iso"],
+                "total_quantity": annotated.total_quantity,
+            }
+        )
+
+    return render(request, "inventory/barcode_detail.html", context)
+
+
+@login_required
+@require_POST
+def barcode_commit(request, code: str):
+    normalized = normalize_barcode(code)
+    action = request.POST.get("action", "create_new").strip().lower()
+    location_code = request.POST.get("location_code", "").strip()
+
+    category_obj = None
+    cat_id = _parse_int(request.POST.get("category"))
+    if cat_id:
+        category_obj = Category.objects.filter(pk=cat_id).first()
+
+    place_location = None
+    loc_id = _parse_int(request.POST.get("place_location"))
+    if loc_id:
+        place_location = Location.objects.filter(pk=loc_id).first()
+    elif location_code:
+        place_location = _get_location_from_code(location_code)
+
+    existing_product = None
+    existing_prod_id = _parse_int(request.POST.get("existing_product"))
+    if existing_prod_id:
+        existing_product = Product.objects.filter(pk=existing_prod_id).first()
+
+    existing_unit = None
+    existing_unit_id = _parse_int(request.POST.get("existing_purchase_unit"))
+    if existing_unit_id:
+        existing_unit = ProductUnit.objects.filter(pk=existing_unit_id).first()
+
+    shelf_life_raw = (request.POST.get("default_shelf_life_days") or "").strip()
+    shelf_life_days = int(shelf_life_raw) if shelf_life_raw.isdigit() and int(shelf_life_raw) > 0 else None
+
+    min_qty_raw = (request.POST.get("min_quantity") or "").strip()
+    place_qty_raw = (request.POST.get("place_quantity") or "").strip()
+    place_in_pack = request.POST.get("place_in_purchase_unit", "").strip().lower() in ("1", "true", "yes", "on")
+    save_barcode = request.POST.get("save_barcode", "on").strip().lower() not in ("0", "false", "no", "off")
+
+    try:
+        expires_at = _parse_optional_date(request.POST.get("expires_at"))
+        outcome = commit_barcode_item(
+            barcode=normalized,
+            action=action,
+            user=request.user,
+            product_name=request.POST.get("product_name", ""),
+            unit=request.POST.get("unit", Product.Unit.PCS),
+            category=category_obj,
+            min_quantity=min_qty_raw or Decimal("0"),
+            default_shelf_life_days=shelf_life_days,
+            product_notes=request.POST.get("product_notes", ""),
+            existing_product=existing_product,
+            save_barcode=save_barcode,
+            variation_name=request.POST.get("variation_name", ""),
+            existing_purchase_unit=existing_unit,
+            new_purchase_unit_name=request.POST.get("new_purchase_unit_name", ""),
+            new_purchase_unit_factor=request.POST.get("new_purchase_unit_factor") or None,
+            place_quantity=place_qty_raw or None,
+            place_location=place_location,
+            place_in_purchase_unit=place_in_pack,
+            expires_at=expires_at,
+            lot_notes=request.POST.get("lot_notes", ""),
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        target = reverse("inventory:barcode_detail", kwargs={"code": normalized})
+        if location_code:
+            target = f"{target}?location={location_code}"
+        return redirect(target)
+
+    product = outcome["product"]
+    variation = outcome["variation"]
+    lot = outcome["lot"]
+    event = outcome["event"]
+    prod_label = f"{product.name} ({variation.name})" if variation is not None else product.name
+    if lot is not None and event is not None:
+        loc_label = lot.location.name if lot.location_id else "Unassigned"
+        messages.success(
+            request,
+            f"Saved {prod_label} and placed {format_quantity(event.delta)} {product.unit} in {loc_label}.",
+        )
+    else:
+        messages.success(request, f"Saved barcode {normalized} to {prod_label}.")
+
+    if location_code:
+        spot = _get_location_from_code(location_code)
+        if spot is not None:
+            return redirect("qr_spot", code=spot.code)
+    return redirect("inventory:product_detail", pk=product.pk)
