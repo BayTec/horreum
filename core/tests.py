@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import tomllib
 from datetime import datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from pathlib import Path
@@ -18,6 +19,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from horreum import __version__
 from inventory.models import Product, StockEvent, StockLot
 from locations.models import Location
 from .models import HouseholdSettings, NotificationDispatch, NotifiedLotState
@@ -692,3 +694,21 @@ class CurrencySettingsTests(TestCase):
         res = self.client.post(reverse("core:currency_update"), {"currency_code": "USD"})
         self.assertEqual(res.status_code, 302)
         self.assertIn(reverse("core:login"), res["Location"])
+
+
+class VersionSyncTests(TestCase):
+    def test_pyproject_version_matches_package_version(self):
+        pyproject_path = Path(__file__).resolve().parent.parent / "pyproject.toml"
+        data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+        self.assertTrue(__version__)
+        self.assertEqual(data["project"]["version"], __version__)
+
+    def test_settings_displays_current_version(self):
+        user = User.objects.create_user(
+            username="viewer",
+            password="Viewer!Password#1",
+        )
+        self.client.force_login(user)
+        res = self.client.get(reverse("core:settings"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, f"v{__version__}")
