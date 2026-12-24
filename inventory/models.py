@@ -241,6 +241,14 @@ class StockLot(models.Model):
         decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"))],
     )
+    unit_price = models.DecimalField(
+        max_digits=12,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0"))],
+        help_text="Optional purchase price per 1 base unit of the product.",
+    )
     expires_at = models.DateField(null=True, blank=True, db_index=True)
     notes = models.CharField(max_length=240, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -278,6 +286,12 @@ class StockLot(models.Model):
         if self.is_expiring_soon:
             return "expiring"
         return "ok"
+
+    @property
+    def total_value(self) -> Decimal | None:
+        if self.unit_price is None:
+            return None
+        return (self.quantity * self.unit_price).quantize(Decimal("0.01"))
 
 
 class StockEvent(models.Model):
@@ -342,3 +356,88 @@ class StockEvent(models.Model):
     @property
     def is_undone(self) -> bool:
         return self.undone_at is not None
+
+
+class PriceRecord(models.Model):
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="price_records",
+    )
+    variation = models.ForeignKey(
+        ProductVariation,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="price_records",
+    )
+    purchase_unit = models.ForeignKey(
+        ProductUnit,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="price_records",
+    )
+    unit_label = models.CharField(max_length=40, blank=True, default="")
+    conversion_factor = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("1.00"),
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    base_unit_price = models.DecimalField(
+        max_digits=12,
+        decimal_places=4,
+        validators=[MinValueValidator(Decimal("0"))],
+    )
+    quantity = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    store = models.CharField(max_length=120, blank=True, default="")
+    notes = models.CharField(max_length=240, blank=True, default="")
+    recorded_at = models.DateField(default=timezone.localdate, db_index=True)
+    lot = models.ForeignKey(
+        StockLot,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="price_records",
+    )
+    stock_event = models.ForeignKey(
+        StockEvent,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="price_records",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="price_records",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-recorded_at", "-created_at", "-id"]
+
+    def __str__(self) -> str:
+        label = f"{self.product.name} ({self.variation.name})" if self.variation_id else self.product.name
+        unit_text = self.unit_label or self.product.unit
+        return f"{label}: {self.price} / {unit_text} ({self.recorded_at})"
+
+    @property
+    def total_spend(self) -> Decimal | None:
+        if self.quantity is None:
+            return None
+        return (self.base_unit_price * self.quantity).quantize(Decimal("0.01"))

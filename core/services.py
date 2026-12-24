@@ -1,3 +1,4 @@
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo, available_timezones
 
 from django.conf import settings
@@ -5,6 +6,25 @@ from django.db import OperationalError, ProgrammingError
 from django.utils import timezone
 
 from .models import HouseholdSettings
+
+CURRENCY_CONFIG: dict[str, tuple[str, str]] = {
+    "EUR": ("€", "prefix"),
+    "USD": ("$", "prefix"),
+    "GBP": ("£", "prefix"),
+    "CHF": ("CHF ", "prefix"),
+    "CAD": ("CA$", "prefix"),
+    "AUD": ("A$", "prefix"),
+    "JPY": ("¥", "prefix"),
+    "SEK": ("kr", "suffix"),
+    "NOK": ("kr", "suffix"),
+    "DKK": ("kr", "suffix"),
+    "PLN": ("zł", "suffix"),
+    "CZK": ("Kč", "suffix"),
+}
+
+CURRENCY_CHOICES: list[tuple[str, str]] = [
+    (code, f"{code} ({sym.strip()})") for code, (sym, _) in CURRENCY_CONFIG.items()
+]
 
 CANONICAL_TZ_PREFIXES = (
     "Africa/",
@@ -108,3 +128,65 @@ def get_timezone_choices(current_tz: str | None = None) -> list[tuple[str, list[
         groups.append(("Other", [(clean_current, label)]))
 
     return groups
+
+
+def is_valid_currency(code: str) -> bool:
+    clean = (code or "").strip().upper()
+    return clean in CURRENCY_CONFIG
+
+
+def get_effective_currency_code() -> str:
+    try:
+        stored = HouseholdSettings.objects.filter(pk=1).values_list("currency_code", flat=True).first()
+    except (OperationalError, ProgrammingError):
+        return "EUR"
+    if stored and is_valid_currency(stored):
+        return stored.strip().upper()
+    return "EUR"
+
+
+def get_currency_symbol(currency_code: str | None = None) -> str:
+    code = (currency_code or get_effective_currency_code()).strip().upper()
+    symbol, _ = CURRENCY_CONFIG.get(code, CURRENCY_CONFIG["EUR"])
+    return symbol.strip()
+
+
+def format_price(amount, currency_code: str | None = None, *, decimals: int = 2) -> str:
+    """Format a monetary amount using the household's configured currency."""
+    if amount is None or amount == "":
+        return "—"
+    try:
+        value = amount if isinstance(amount, Decimal) else Decimal(str(amount))
+    except (InvalidOperation, ValueError):
+        return str(amount)
+
+    code = (currency_code or get_effective_currency_code()).strip().upper()
+    symbol, position = CURRENCY_CONFIG.get(code, CURRENCY_CONFIG["EUR"])
+    quant = Decimal("1").scaleb(-decimals)
+    formatted = format(value.quantize(quant), f",.{decimals}f")
+    if position == "suffix":
+        return f"{formatted} {symbol}"
+    return f"{symbol}{formatted}"
+
+
+def format_unit_price(amount, currency_code: str | None = None) -> str:
+    """Format a per-base-unit price, showing 4 decimals for small sub-cent values."""
+    if amount is None or amount == "":
+        return "—"
+    try:
+        value = amount if isinstance(amount, Decimal) else Decimal(str(amount))
+    except (InvalidOperation, ValueError):
+        return str(amount)
+
+    decimals = 4 if Decimal("0") < abs(value) < Decimal("0.01") else 2
+    return format_price(value, currency_code=currency_code, decimals=decimals)
+
+
+def update_household_currency(currency_code: str) -> HouseholdSettings:
+    clean = (currency_code or "").strip().upper()
+    if not is_valid_currency(clean):
+        raise ValueError("Select a valid currency.")
+    obj = get_household_settings()
+    obj.currency_code = clean
+    obj.save(update_fields=["currency_code", "updated_at"])
+    return obj

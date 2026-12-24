@@ -23,6 +23,9 @@
                   {% if product.min_quantity > 0 %}
                     <span class="muted">· Min {{ product.min_quantity|fmt_qty }} {{ product.unit }}</span>
                   {% endif %}
+                  {% if product.latest_unit_price is not None %}
+                    <span class="badge badge-neutral">{{ product.latest_unit_price|fmt_unit_price }}/{{ product.unit }}</span>
+                  {% endif %}
                   {% if product.has_expired_lot %}
                     <span class="badge badge-danger">Expired</span>
                   {% elif product.has_expiring_lot %}

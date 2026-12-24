@@ -8,6 +8,9 @@
     <h1>Home</h1>
     <p class="muted">Signed in as <strong>{{ request.user.username }}</strong></p>
   </div>
+  <div class="inline-actions">
+    <a href="{% url 'inventory:stats' %}" class="btn btn-secondary btn-sm">Stats</a>
+  </div>
 </div>
 
 <section class="stat-grid" aria-label="Inventory summary">
@@ -64,6 +67,26 @@
     </a>
   </div>
 </section>
+
+{% if summary.consumed_30d_events > 0 or summary.spend_30d > 0 %}
+  <section class="card stats-value-banner">
+    <div>
+      <h2>Usage &amp; Spend (30d)</h2>
+      <p class="muted">
+        {{ summary.consumed_30d_events }} take event{{ summary.consumed_30d_events|pluralize }}
+        {% if summary.priced_products_count > 0 %}
+          · {{ summary.priced_products_count }} product{{ summary.priced_products_count|pluralize }} with price history
+        {% endif %}
+      </p>
+    </div>
+    <div class="inline-actions">
+      {% if summary.spend_30d > 0 %}
+        <span class="qty-pill">{{ summary.spend_30d|fmt_price }}</span>
+      {% endif %}
+      <a href="{% url 'inventory:stats' %}" class="btn btn-secondary btn-sm">View Stats</a>
+    </div>
+  </section>
+{% endif %}
 
 {% if summary.expiring_attention_lots %}
   <section class="card stack-sm">

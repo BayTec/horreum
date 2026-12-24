@@ -24,17 +24,30 @@
   <form method="post" class="stack-md">
     {% csrf_token %}
 
+    <section class="card">
+      <div class="field">
+        <label for="put-away-store">Store <span class="muted">(optional — applies to priced items below)</span></label>
+        <input id="put-away-store" type="text" name="store" value="{{ shared_store }}" placeholder="e.g. Local Grocer, Supermarket">
+      </div>
+    </section>
+
     {% for row in rows %}
       <section
         class="card put-away-card stack-sm"
         x-data="{
           action: '{{ row.action }}',
           qty: '{{ row.quantity }}',
+          price: '',
+          priceMode: 'unit',
           unitId: '{{ row.selected_purchase_unit_id }}',
           unitFactors: {
             {% for pu in row.purchase_units %}
               '{{ pu.id }}': { name: '{{ pu.name|escapejs }}', factor: {{ pu.factor }} }{% if not forloop.last %},{% endif %}
             {% endfor %}
+          },
+          selectedUnitName() {
+            const info = this.unitFactors[this.unitId];
+            return info ? info.name : '{% if row.item.product %}{{ row.item.product.unit|escapejs }}{% else %}{{ row.unit|escapejs }}{% endif %}';
           },
           basePreview() {
             const info = this.unitFactors[this.unitId];
@@ -43,6 +56,25 @@
             if (!Number.isFinite(parsed) || parsed <= 0) return '';
             const total = Math.round(parsed * info.factor * 100) / 100;
             return `→ Places ${total} {% if row.item.product %}{{ row.item.product.unit|escapejs }}{% endif %} into stock`;
+          },
+          unitPricePreview() {
+            const qty = parseFloat(String(this.qty).replace(',', '.'));
+            const parsed = parseFloat(String(this.price).replace(',', '.'));
+            if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(parsed) || parsed <= 0) return '';
+            const info = this.unitFactors[this.unitId];
+            const factor = info ? info.factor : 1;
+            const sym = '{{ currency_symbol|escapejs }}';
+            const fmtUnit = (v) => `${sym}${v.toFixed(v > 0 && v < 0.01 ? 4 : 2)}`;
+            const unitName = this.selectedUnitName();
+            const baseUnit = '{% if row.item.product %}{{ row.item.product.unit|escapejs }}{% else %}{{ row.unit|escapejs }}{% endif %}';
+            if (this.priceMode === 'total') {
+              if (info) return `${fmtUnit(parsed / qty)} / ${unitName} (${fmtUnit(parsed / (qty * factor))} / ${baseUnit})`;
+              return `${fmtUnit(parsed / qty)} / ${baseUnit}`;
+            }
+            const parts = [];
+            if (info) parts.push(`${fmtUnit(parsed / factor)} / ${baseUnit}`);
+            if (qty !== 1 || info) parts.push(`Batch total: ${sym}${(parsed * qty).toFixed(2)}`);
+            return parts.join(' · ');
           }
         }"
       >
@@ -108,7 +140,11 @@
           </div>
 
           {% if row.item.product and row.purchase_units %}
-            <p class="unit-conversion-hint" x-show="basePreview()" x-cloak x-text="basePreview()"></p>
+            <p class="unit-conversion-hint" x-show="basePreview() || unitPricePreview()" x-cloak>
+              <span x-text="basePreview()"></span>
+              <span x-show="basePreview() && unitPricePreview()"> · </span>
+              <span x-text="unitPricePreview()"></span>
+            </p>
           {% endif %}
 
           {% if row.item.product %}
@@ -129,9 +165,21 @@
                 <input id="exp-{{ row.item.pk }}" type="date" name="expires_at_{{ row.item.pk }}" value="{{ row.expires_at }}">
               </div>
             </div>
-            <div class="field">
-              <label for="notes-{{ row.item.pk }}">Batch note <span class="muted">(optional)</span></label>
-              <input id="notes-{{ row.item.pk }}" type="text" name="notes_{{ row.item.pk }}" value="{{ row.notes }}">
+            <div class="form-row-2">
+              <div class="field">
+                <label for="price-{{ row.item.pk }}" x-text="priceMode === 'total' ? 'Total price for batch ({{ currency_symbol }})' : 'Price per ' + selectedUnitName() + ' ({{ currency_symbol }})'">Price per unit ({{ currency_symbol }}) <span class="muted">(optional)</span></label>
+                <div class="price-input-group">
+                  <input id="price-{{ row.item.pk }}" type="number" name="price_{{ row.item.pk }}" x-model="price" min="0.01" step="any" inputmode="decimal" placeholder="Optional">
+                  <select name="price_mode_{{ row.item.pk }}" x-model="priceMode" aria-label="Price applies to">
+                    <option value="unit" x-text="'Per ' + selectedUnitName()">Per unit</option>
+                    <option value="total">Total (whole batch)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="notes-{{ row.item.pk }}">Batch note <span class="muted">(optional)</span></label>
+                <input id="notes-{{ row.item.pk }}" type="text" name="notes_{{ row.item.pk }}" value="{{ row.notes }}">
+              </div>
             </div>
           {% else %}
             <div class="form-row-2">
@@ -148,10 +196,25 @@
                 </select>
               </div>
             </div>
-            <div class="field">
-              <label for="notes-{{ row.item.pk }}">Batch note <span class="muted">(optional)</span></label>
-              <input id="notes-{{ row.item.pk }}" type="text" name="notes_{{ row.item.pk }}" value="{{ row.notes }}">
+            <div class="form-row-2">
+              <div class="field">
+                <label for="price-{{ row.item.pk }}" x-text="priceMode === 'total' ? 'Total price for batch ({{ currency_symbol }})' : 'Price per ' + selectedUnitName() + ' ({{ currency_symbol }})'">Price per unit ({{ currency_symbol }}) <span class="muted">(optional)</span></label>
+                <div class="price-input-group">
+                  <input id="price-{{ row.item.pk }}" type="number" name="price_{{ row.item.pk }}" x-model="price" min="0.01" step="any" inputmode="decimal" placeholder="Optional">
+                  <select name="price_mode_{{ row.item.pk }}" x-model="priceMode" aria-label="Price applies to">
+                    <option value="unit" x-text="'Per ' + selectedUnitName()">Per unit</option>
+                    <option value="total">Total (whole batch)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="notes-{{ row.item.pk }}">Batch note <span class="muted">(optional)</span></label>
+                <input id="notes-{{ row.item.pk }}" type="text" name="notes_{{ row.item.pk }}" value="{{ row.notes }}">
+              </div>
             </div>
+          {% endif %}
+          {% if not row.item.product or not row.purchase_units %}
+            <p class="unit-conversion-hint" x-show="unitPricePreview()" x-cloak x-text="'→ ' + unitPricePreview()"></p>
           {% endif %}
         </div>
       </section>

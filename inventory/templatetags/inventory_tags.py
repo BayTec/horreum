@@ -1,8 +1,10 @@
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from django import template
 from django.utils import timezone
 
+from core.services import format_price, format_unit_price, get_currency_symbol
 from inventory.models import EXPIRING_SOON_DAYS
 from inventory.services import format_quantity
 
@@ -61,3 +63,34 @@ def get_item(mapping, key):
     if isinstance(mapping, dict):
         return mapping.get(key)
     return None
+
+
+@register.filter(name="fmt_price")
+def fmt_price(value, currency_code=None) -> str:
+    return format_price(value, currency_code=currency_code or None)
+
+
+@register.filter(name="fmt_unit_price")
+def fmt_unit_price(value, currency_code=None) -> str:
+    return format_unit_price(value, currency_code=currency_code or None)
+
+
+@register.filter(name="fmt_pct")
+def fmt_pct(value) -> str:
+    if value is None or value == "":
+        return "—"
+    try:
+        dec = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        return str(value)
+    dec = dec.quantize(Decimal("0.1"))
+    if dec > 0:
+        return f"+{format_quantity(dec)}%"
+    if dec < 0:
+        return f"{format_quantity(dec)}%"
+    return "0%"
+
+
+@register.simple_tag(name="currency_symbol")
+def currency_symbol_tag(currency_code=None) -> str:
+    return get_currency_symbol(currency_code or None)

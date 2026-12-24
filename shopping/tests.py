@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from inventory.models import Product, ProductUnit, StockEvent, StockLot
+from inventory.models import PriceRecord, Product, ProductUnit, StockEvent, StockLot
 from inventory.services import create_product_unit, place_stock
 from locations.models import Location
 
@@ -461,3 +461,81 @@ class ShoppingViewTests(TestCase):
         lot_b = StockLot.objects.get(product=juice, variation__name="Brand B")
         self.assertEqual(lot_a.quantity, Decimal("24.00"))
         self.assertEqual(lot_b.quantity, Decimal("12.00"))
+
+    def test_put_away_records_price_and_store_with_purchase_unit_conversion(self):
+        self.client.force_login(self.user)
+        juice = Product.objects.create(
+            name="Sparkling Water",
+            unit=Product.Unit.BOTTLE,
+            default_location=self.pantry,
+        )
+        pack = create_product_unit(
+            product=juice, name="6-pack", conversion_factor=Decimal("6"), is_default_purchase=True
+        )
+        item, _ = add_shopping_item(product=juice, purchase_unit=pack, quantity=Decimal("2"))
+        toggle_item_checked(item=item)
+
+        res = self.client.post(
+            reverse("shopping:put_away"),
+            {
+                "store": "Local Grocer",
+                "item_ids": [str(item.pk)],
+                f"action_{item.pk}": "place",
+                f"quantity_{item.pk}": "2",
+                f"purchase_unit_{item.pk}": str(pack.pk),
+                f"price_{item.pk}": "4.80",
+                f"variation_{item.pk}": "Store Brand",
+                f"location_{item.pk}": str(self.pantry.pk),
+                f"expires_at_{item.pk}": "",
+                f"notes_{item.pk}": "",
+            },
+        )
+        self.assertRedirects(res, reverse("shopping:list"))
+        lot = StockLot.objects.get(product=juice)
+        self.assertEqual(lot.quantity, Decimal("12.00"))
+        self.assertEqual(lot.unit_price, Decimal("0.8000"))
+        pr = PriceRecord.objects.get(product=juice)
+        self.assertEqual(pr.price, Decimal("4.80"))
+        self.assertEqual(pr.base_unit_price, Decimal("0.8000"))
+        self.assertEqual(pr.quantity, Decimal("12.00"))
+        self.assertEqual(pr.store, "Local Grocer")
+        self.assertEqual(pr.unit_label, "6-pack")
+
+    def test_put_away_total_price_mode_with_purchase_unit(self):
+        self.client.force_login(self.user)
+        water = Product.objects.create(
+            name="Sparkling Water",
+            unit=Product.Unit.BOTTLE,
+            default_location=self.pantry,
+        )
+        pack = create_product_unit(
+            product=water, name="6-pack", conversion_factor=Decimal("6"), is_default_purchase=True
+        )
+        item, _ = add_shopping_item(product=water, purchase_unit=pack, quantity=Decimal("2"))
+        toggle_item_checked(item=item)
+
+        res = self.client.post(
+            reverse("shopping:put_away"),
+            {
+                "store": "Supermarket",
+                "item_ids": [str(item.pk)],
+                f"action_{item.pk}": "place",
+                f"quantity_{item.pk}": "2",
+                f"purchase_unit_{item.pk}": str(pack.pk),
+                f"price_{item.pk}": "9.60",
+                f"price_mode_{item.pk}": "total",
+                f"variation_{item.pk}": "Store Brand",
+                f"location_{item.pk}": str(self.pantry.pk),
+                f"expires_at_{item.pk}": "",
+                f"notes_{item.pk}": "",
+            },
+        )
+        self.assertRedirects(res, reverse("shopping:list"))
+        lot = StockLot.objects.get(product=water)
+        self.assertEqual(lot.quantity, Decimal("12.00"))
+        self.assertEqual(lot.unit_price, Decimal("0.8000"))
+        self.assertEqual(lot.total_value, Decimal("9.60"))
+        pr = PriceRecord.objects.get(product=water)
+        self.assertEqual(pr.price, Decimal("4.80"))
+        self.assertEqual(pr.base_unit_price, Decimal("0.8000"))
+        self.assertEqual(pr.total_spend, Decimal("9.60"))

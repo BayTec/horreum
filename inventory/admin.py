@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Category, Product, ProductUnit, ProductVariation, StockEvent, StockLot
+from .models import Category, PriceRecord, Product, ProductUnit, ProductVariation, StockEvent, StockLot
 
 
 @admin.register(Category)
@@ -32,7 +32,7 @@ class ProductUnitAdmin(admin.ModelAdmin):
 
 @admin.register(StockLot)
 class StockLotAdmin(admin.ModelAdmin):
-    list_display = ("product", "variation", "location", "quantity", "expires_at", "updated_at")
+    list_display = ("product", "variation", "location", "quantity", "unit_price", "expires_at", "updated_at")
     list_filter = ("expires_at",)
     search_fields = ("product__name", "variation__name", "location__name", "location__code", "notes")
 
@@ -43,3 +43,19 @@ class StockEventAdmin(admin.ModelAdmin):
     list_filter = ("action", "undone_at")
     search_fields = ("product__name", "variation__name", "location__name", "user__username")
     readonly_fields = ("undo_payload", "created_at")
+
+
+@admin.register(PriceRecord)
+class PriceRecordAdmin(admin.ModelAdmin):
+    list_display = (
+        "product",
+        "variation",
+        "price",
+        "unit_label",
+        "base_unit_price",
+        "quantity",
+        "store",
+        "recorded_at",
+    )
+    list_filter = ("recorded_at", "store")
+    search_fields = ("product__name", "variation__name", "store", "notes")

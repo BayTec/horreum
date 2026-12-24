@@ -53,11 +53,17 @@
     class="card stack-md"
     x-data="{
       placeQty: '1',
+      placePrice: '',
+      priceMode: 'unit',
       placeUnitId: '{% if default_purchase_unit %}{{ default_purchase_unit.pk }}{% endif %}',
       unitFactors: {
         {% for pu in purchase_units %}
           '{{ pu.pk }}': { name: '{{ pu.name|escapejs }}', factor: {{ pu.conversion_factor }} }{% if not forloop.last %},{% endif %}
         {% endfor %}
+      },
+      selectedUnitName() {
+        const info = this.unitFactors[this.placeUnitId];
+        return info ? info.name : '{{ product.unit|escapejs }}';
       },
       basePreview() {
         const info = this.unitFactors[this.placeUnitId];
@@ -66,6 +72,25 @@
         if (!Number.isFinite(parsed) || parsed <= 0) return '';
         const total = Math.round(parsed * info.factor * 100) / 100;
         return `→ Adds ${total} {{ product.unit|escapejs }} to stock`;
+      },
+      pricePreview() {
+        const qty = parseFloat(String(this.placeQty).replace(',', '.'));
+        const price = parseFloat(String(this.placePrice).replace(',', '.'));
+        if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) return '';
+        const info = this.unitFactors[this.placeUnitId];
+        const factor = info ? info.factor : 1;
+        const baseQty = qty * factor;
+        const unitName = this.selectedUnitName();
+        const sym = '{{ currency_symbol|escapejs }}';
+        const fmtUnit = (v) => `${sym}${v.toFixed(v > 0 && v < 0.01 ? 4 : 2)}`;
+        if (this.priceMode === 'total') {
+          if (info) return `→ ${fmtUnit(price / qty)} / ${unitName} (${fmtUnit(price / baseQty)} / {{ product.unit|escapejs }})`;
+          return `→ ${fmtUnit(price / baseQty)} / {{ product.unit|escapejs }}`;
+        }
+        const parts = [];
+        if (info) parts.push(`${fmtUnit(price / factor)} / {{ product.unit|escapejs }}`);
+        if (qty !== 1 || info) parts.push(`Batch total: ${sym}${(price * qty).toFixed(2)}`);
+        return parts.length ? `→ ${parts.join(' · ')}` : '';
       }
     }"
   >
@@ -150,6 +175,25 @@
         </div>
       </div>
 
+      <div class="form-row-2">
+        <div class="field">
+          <label for="bc-place-price" x-text="priceMode === 'total' ? 'Total price for batch ({{ currency_symbol }})' : 'Price per ' + selectedUnitName() + ' ({{ currency_symbol }})'">Price per {{ product.unit }} ({{ currency_symbol }})</label>
+          <div class="price-input-group">
+            <input id="bc-place-price" type="number" name="price" x-model="placePrice" min="0.01" step="any" inputmode="decimal" placeholder="Optional">
+            <select name="price_mode" x-model="priceMode" aria-label="Price applies to">
+              <option value="unit" x-text="'Per ' + selectedUnitName()">Per {{ product.unit }}</option>
+              <option value="total">Total (whole batch)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="bc-place-store">Store <span class="muted">(optional)</span></label>
+          <input id="bc-place-store" type="text" name="store" placeholder="e.g. Local Grocer">
+        </div>
+      </div>
+
+      <p class="unit-conversion-hint" x-show="pricePreview()" x-cloak x-text="pricePreview()"></p>
+
       <div class="field">
         <label for="bc-place-notes">Batch note <span class="muted">(optional)</span></label>
         <input id="bc-place-notes" type="text" name="notes" placeholder="Optional note for this batch">
@@ -191,6 +235,10 @@
                   </span>
                   {% if lot.notes %}
                     <span class="muted">{{ lot.notes }}</span>
+                  {% endif %}
+                  {% if lot.unit_price is not None %}
+                    <span class="badge badge-neutral">{{ lot.unit_price|fmt_unit_price:currency_code }}/{{ product.unit }}</span>
+                    <span class="badge badge-neutral">Batch: {{ lot.total_value|fmt_price:currency_code }}</span>
                   {% endif %}
                 </div>
               </div>
@@ -268,6 +316,8 @@
       newUnitFactor: '{{ external.suggested_conversion_factor|default:''|escapejs }}',
       createUnit: '{{ external.suggested_unit|default:'pcs'|escapejs }}',
       placeQty: '1',
+      placePrice: '',
+      priceMode: 'unit',
       placeInPack: {% if external.suggested_purchase_unit_name %}true{% else %}false{% endif %},
       init() {
         const el = document.getElementById('barcode-products-meta');
@@ -308,6 +358,39 @@
         const total = Math.round(qty * factor * 100) / 100;
         return `→ Adds ${total} ${this.createUnit} to stock`;
       },
+      createUnitName() {
+        return (this.placeInPack && this.newUnitName) ? this.newUnitName : (this.createUnit || 'unit');
+      },
+      createPricePreview() {
+        const qty = parseFloat(String(this.placeQty).replace(',', '.'));
+        const price = parseFloat(String(this.placePrice).replace(',', '.'));
+        if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) return '';
+        const sym = '{{ currency_symbol|escapejs }}';
+        const fmtUnit = (v) => `${sym}${v.toFixed(v > 0 && v < 0.01 ? 4 : 2)}`;
+        const usePack = this.placeInPack && this.newUnitName && this.newUnitFactor;
+        const factor = usePack ? parseFloat(String(this.newUnitFactor).replace(',', '.')) : 1;
+        if (!Number.isFinite(factor) || factor <= 0) return '';
+        const unitName = this.createUnitName();
+        if (this.priceMode === 'total') {
+          if (usePack) return `→ ${fmtUnit(price / qty)} / ${unitName} (${fmtUnit(price / (qty * factor))} / ${this.createUnit})`;
+          return `→ ${fmtUnit(price / qty)} / ${this.createUnit}`;
+        }
+        const parts = [];
+        if (usePack) parts.push(`${fmtUnit(price / factor)} / ${this.createUnit}`);
+        if (qty !== 1 || usePack) parts.push(`Batch total: ${sym}${(price * qty).toFixed(2)}`);
+        return parts.length ? `→ ${parts.join(' · ')}` : '';
+      },
+      linkUnitName() {
+        const meta = this.currentMeta();
+        if (this.placeInPack) {
+          if (this.newUnitName) return this.newUnitName;
+          if (this.existingUnitId) {
+            const u = this.availableUnits().find(x => String(x.id) === String(this.existingUnitId));
+            if (u) return u.name;
+          }
+        }
+        return meta ? meta.unit : 'unit';
+      },
       linkPreview() {
         if (!this.placeInPack) return '';
         const meta = this.currentMeta();
@@ -324,6 +407,38 @@
         if (!Number.isFinite(factor) || factor <= 0) return '';
         const total = Math.round(qty * factor * 100) / 100;
         return `→ Adds ${total} ${meta.unit} to stock`;
+      },
+      linkPricePreview() {
+        const meta = this.currentMeta();
+        if (!meta) return '';
+        const qty = parseFloat(String(this.placeQty).replace(',', '.'));
+        const price = parseFloat(String(this.placePrice).replace(',', '.'));
+        if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) return '';
+        let factor = 1;
+        let usePack = false;
+        if (this.placeInPack) {
+          if (this.newUnitName && this.newUnitFactor) {
+            const f = parseFloat(String(this.newUnitFactor).replace(',', '.'));
+            if (Number.isFinite(f) && f > 0) { factor = f; usePack = true; }
+          } else if (this.existingUnitId) {
+            const u = this.availableUnits().find(x => String(x.id) === String(this.existingUnitId));
+            if (u) {
+              const f = parseFloat(String(u.factor));
+              if (Number.isFinite(f) && f > 0) { factor = f; usePack = true; }
+            }
+          }
+        }
+        const sym = '{{ currency_symbol|escapejs }}';
+        const fmtUnit = (v) => `${sym}${v.toFixed(v > 0 && v < 0.01 ? 4 : 2)}`;
+        const unitName = this.linkUnitName();
+        if (this.priceMode === 'total') {
+          if (usePack) return `→ ${fmtUnit(price / qty)} / ${unitName} (${fmtUnit(price / (qty * factor))} / ${meta.unit})`;
+          return `→ ${fmtUnit(price / qty)} / ${meta.unit}`;
+        }
+        const parts = [];
+        if (usePack) parts.push(`${fmtUnit(price / factor)} / ${meta.unit}`);
+        if (qty !== 1 || usePack) parts.push(`Batch total: ${sym}${(price * qty).toFixed(2)}`);
+        return parts.length ? `→ ${parts.join(' · ')}` : '';
       }
     }"
   >
@@ -436,6 +551,23 @@
             <input id="bc-create-lot-notes" type="text" name="lot_notes" placeholder="Optional note for this batch">
           </div>
         </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="bc-create-price" x-text="priceMode === 'total' ? 'Total price for batch ({{ currency_symbol }})' : 'Price per ' + createUnitName() + ' ({{ currency_symbol }})'">Price per unit ({{ currency_symbol }})</label>
+            <div class="price-input-group">
+              <input id="bc-create-price" type="number" name="price" x-model="placePrice" min="0.01" step="any" inputmode="decimal" placeholder="Optional">
+              <select name="price_mode" x-model="priceMode" aria-label="Price applies to">
+                <option value="unit" x-text="'Per ' + createUnitName()">Per unit</option>
+                <option value="total">Total (whole batch)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="bc-create-store">Store <span class="muted">(optional)</span></label>
+            <input id="bc-create-store" type="text" name="store" placeholder="e.g. Local Grocer">
+          </div>
+        </div>
+        <p class="unit-conversion-hint" x-show="createPricePreview()" x-cloak x-text="createPricePreview()"></p>
       </div>
 
       <div class="inline-actions">
@@ -538,6 +670,23 @@
               <input id="bc-link-notes" type="text" name="lot_notes" placeholder="Optional note for this batch">
             </div>
           </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="bc-link-price" x-text="priceMode === 'total' ? 'Total price for batch ({{ currency_symbol }})' : 'Price per ' + linkUnitName() + ' ({{ currency_symbol }})'">Price per unit ({{ currency_symbol }})</label>
+              <div class="price-input-group">
+                <input id="bc-link-price" type="number" name="price" x-model="placePrice" min="0.01" step="any" inputmode="decimal" placeholder="Optional">
+                <select name="price_mode" x-model="priceMode" aria-label="Price applies to">
+                  <option value="unit" x-text="'Per ' + linkUnitName()">Per unit</option>
+                  <option value="total">Total (whole batch)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="bc-link-store">Store <span class="muted">(optional)</span></label>
+              <input id="bc-link-store" type="text" name="store" placeholder="e.g. Local Grocer">
+            </div>
+          </div>
+          <p class="unit-conversion-hint" x-show="linkPricePreview()" x-cloak x-text="linkPricePreview()"></p>
         </div>
 
         <div class="inline-actions">

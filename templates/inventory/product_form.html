@@ -207,7 +207,44 @@
 
     {% if not is_edit %}
       <div class="divider"></div>
-      <div class="stack-sm">
+      <div
+        class="stack-sm"
+        x-data="{
+          unit: '{{ form.unit.value|default:"pcs"|escapejs }}',
+          qty: '{{ form.initial_quantity.value|default:""|escapejs }}',
+          price: '{{ form.initial_price.value|default:""|escapejs }}',
+          priceMode: '{{ form.initial_price_mode.value|default:"unit"|escapejs }}',
+          init() {
+            const unitEl = document.getElementById('{{ form.unit.id_for_label }}');
+            const qtyEl = document.getElementById('{{ form.initial_quantity.id_for_label }}');
+            const priceEl = document.getElementById('{{ form.initial_price.id_for_label }}');
+            if (unitEl) {
+              this.unit = unitEl.value || 'pcs';
+              unitEl.addEventListener('change', () => { this.unit = unitEl.value || 'pcs'; });
+            }
+            if (qtyEl) {
+              this.qty = qtyEl.value || '';
+              qtyEl.addEventListener('input', () => { this.qty = qtyEl.value || ''; });
+            }
+            if (priceEl) {
+              this.price = priceEl.value || '';
+              priceEl.addEventListener('input', () => { this.price = priceEl.value || ''; });
+            }
+          },
+          pricePreview() {
+            const q = parseFloat(String(this.qty).replace(',', '.'));
+            const p = parseFloat(String(this.price).replace(',', '.'));
+            if (!Number.isFinite(q) || q <= 0 || !Number.isFinite(p) || p <= 0) return '';
+            const sym = '{{ currency_symbol|escapejs }}';
+            if (this.priceMode === 'total') {
+              const unitP = p / q;
+              const dec = unitP > 0 && unitP < 0.01 ? 4 : 2;
+              return `→ ${sym}${unitP.toFixed(dec)} / ${this.unit}`;
+            }
+            return q !== 1 ? `→ Batch total: ${sym}${(p * q).toFixed(2)}` : '';
+          }
+        }"
+      >
         <div>
           <h2>Opening Stock <span class="muted">(optional)</span></h2>
           <p class="muted">Leave quantity blank if you just want to create the product catalog entry.</p>
@@ -236,6 +273,25 @@
             {% if form.initial_expires_at.errors %}<ul class="field-errors">{% for e in form.initial_expires_at.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
           </div>
         </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="{{ form.initial_price.id_for_label }}" x-text="priceMode === 'total' ? 'Total price for batch ({{ currency_symbol }})' : 'Price per ' + unit + ' ({{ currency_symbol }})'">{{ form.initial_price.label }} <span class="muted">(optional)</span></label>
+            <div class="price-input-group">
+              {{ form.initial_price }}
+              <select id="{{ form.initial_price_mode.id_for_label }}" name="{{ form.initial_price_mode.html_name }}" x-model="priceMode" aria-label="Price applies to">
+                <option value="unit" x-text="'Per ' + unit">Per unit</option>
+                <option value="total">Total (whole batch)</option>
+              </select>
+            </div>
+            {% if form.initial_price.errors %}<ul class="field-errors">{% for e in form.initial_price.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+          <div class="field">
+            <label for="{{ form.initial_store.id_for_label }}">{{ form.initial_store.label }} <span class="muted">(optional)</span></label>
+            {{ form.initial_store }}
+            {% if form.initial_store.errors %}<ul class="field-errors">{% for e in form.initial_store.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+        </div>
+        <p class="unit-conversion-hint" x-show="pricePreview()" x-cloak x-text="pricePreview()"></p>
         <div class="field">
           <label for="{{ form.initial_notes.id_for_label }}">{{ form.initial_notes.label }} <span class="muted">(optional)</span></label>
           {{ form.initial_notes }}

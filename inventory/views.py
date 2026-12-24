@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from core.services import get_currency_symbol, get_effective_currency_code
 from locations.models import Location
 
 from .barcode_services import (
@@ -24,18 +25,20 @@ from .forms import (
     CategoryForm,
     MoveLotForm,
     PlaceStockForm,
+    PriceRecordForm,
     ProductCreateForm,
     ProductForm,
     ProductUnitForm,
     build_category_choices,
     build_location_choices,
 )
-from .models import Category, Product, ProductUnit, ProductVariation, StockEvent, StockLot
+from .models import Category, PriceRecord, Product, ProductUnit, ProductVariation, StockEvent, StockLot
 from .services import (
     adjust_lot,
     annotate_products,
     build_category_tree,
     create_product_unit,
+    delete_price_record,
     filter_products,
     flatten_category_tree,
     format_quantity,
@@ -43,9 +46,17 @@ from .services import (
     move_lot,
     parse_positive_decimal,
     place_stock,
+    record_price,
     set_default_product_unit,
     take_stock,
     undo_event,
+)
+from .stats_services import (
+    VALID_STATS_MONTHS,
+    get_household_stats,
+    get_product_price_analytics,
+    get_product_usage_analytics,
+    normalize_stats_months,
 )
 
 COMMON_PACK_UNITS = [
@@ -139,6 +150,8 @@ def get_spot_panel_context(
         "category_choices": build_category_choices("— Uncategorized —"),
         "unit_choices": Product.Unit.choices,
         "location_choices": build_location_choices("— Unassigned —"),
+        "currency_code": get_effective_currency_code(),
+        "currency_symbol": get_currency_symbol(),
         "toast": toast,
         "undo_event": undo_event_obj,
         "error": error,
@@ -154,6 +167,8 @@ def get_product_panel_context(
     undo_event_obj: StockEvent | None = None,
     error: str | None = None,
     open_place: bool = False,
+    price_variation_id: int | None = None,
+    stats_months: int = 6,
 ) -> dict:
     """Build template context for the stock lots panel on a product detail page."""
     annotated = (
@@ -194,6 +209,14 @@ def get_product_panel_context(
         suggested_expiry_iso = (
             timezone.localdate() + timedelta(days=annotated.default_shelf_life_days)
         ).isoformat()
+    currency_code = get_effective_currency_code()
+    currency_symbol = get_currency_symbol(currency_code)
+    price_analytics = get_product_price_analytics(
+        annotated,
+        variation_id=price_variation_id,
+    )
+    usage_analytics = get_product_usage_analytics(annotated, months=stats_months)
+
     return {
         "product": annotated,
         "lots": lots,
@@ -206,6 +229,12 @@ def get_product_panel_context(
         "common_pack_units": COMMON_PACK_UNITS,
         "location_choices": build_location_choices("— Unassigned —"),
         "suggested_expiry_iso": suggested_expiry_iso,
+        "price_analytics": price_analytics,
+        "usage_analytics": usage_analytics,
+        "price_variation_id": price_variation_id,
+        "currency_code": currency_code,
+        "currency_symbol": currency_symbol,
+        "today_iso": timezone.localdate().isoformat(),
         "toast": toast,
         "undo_event": undo_event_obj,
         "error": error,
@@ -285,6 +314,7 @@ def inventory_list(request):
     expired_ids: set[int] = set()
     expiring_ids: set[int] = set()
     active_variations_map: dict[int, list[str]] = {}
+    latest_price_map: dict[int, Decimal] = {}
     if product_ids:
         expired_ids = set(
             StockLot.objects.filter(product_id__in=product_ids, expires_at__lt=today)
@@ -307,11 +337,19 @@ def inventory_list(request):
             .order_by("variation__name")
         ):
             active_variations_map.setdefault(pid, []).append(var_name)
+        for pid, base_price in (
+            PriceRecord.objects.filter(product_id__in=product_ids)
+            .order_by("product_id", "-recorded_at", "-created_at", "-id")
+            .values_list("product_id", "base_unit_price")
+        ):
+            if pid not in latest_price_map:
+                latest_price_map[pid] = base_price
 
     for product in products:
         product.has_expired_lot = product.pk in expired_ids
         product.has_expiring_lot = product.pk in expiring_ids
         product.active_variations = active_variations_map.get(product.pk, [])
+        product.latest_unit_price = latest_price_map.get(product.pk)
         product.is_low_stock = (
             product.min_quantity > 0 and product.total_quantity < product.min_quantity
         )
@@ -354,6 +392,9 @@ def product_create(request):
                     expires_at=init_exp,
                     notes=init_notes,
                     variation_name=form.cleaned_data.get("initial_variation") or "",
+                    price=form.cleaned_data.get("initial_price"),
+                    price_mode=form.cleaned_data.get("initial_price_mode") or "unit",
+                    store=form.cleaned_data.get("initial_store") or "",
                     user=request.user,
                 )
             messages.success(request, f"Created product '{product.name}'.")
@@ -368,6 +409,7 @@ def product_create(request):
                 initial["initial_location"] = loc_obj.pk
         form = ProductCreateForm(initial=initial)
 
+    currency_code = get_effective_currency_code()
     return render(
         request,
         "inventory/product_form.html",
@@ -375,6 +417,8 @@ def product_create(request):
             "active_nav": "inventory",
             "form": form,
             "is_edit": False,
+            "currency_code": currency_code,
+            "currency_symbol": get_currency_symbol(currency_code),
             "cancel_url": reverse("inventory:list"),
         },
     )
@@ -384,8 +428,18 @@ def product_create(request):
 @require_GET
 def product_detail(request, pk: int):
     product = get_object_or_404(Product.objects.select_related("category", "default_location"), pk=pk)
+    raw_variation = request.GET.get("variation", "").strip()
+    price_variation_id = int(raw_variation) if raw_variation.isdigit() else None
+    stats_months = normalize_stats_months(request.GET.get("months"), default=6)
+    panel_ctx = get_product_panel_context(
+        product,
+        price_variation_id=price_variation_id,
+        stats_months=stats_months,
+    )
+    if _is_htmx(request) and request.headers.get("HX-Target") == "product-price-section":
+        return render(request, "inventory/partials/product_price_panel.html", panel_ctx)
     context = {"active_nav": "inventory"}
-    context.update(get_product_panel_context(product))
+    context.update(panel_ctx)
     return render(request, "inventory/product_detail.html", context)
 
 
@@ -401,6 +455,7 @@ def product_edit(request, pk: int):
     else:
         form = ProductForm(instance=product)
 
+    currency_code = get_effective_currency_code()
     return render(
         request,
         "inventory/product_form.html",
@@ -409,6 +464,8 @@ def product_edit(request, pk: int):
             "form": form,
             "is_edit": True,
             "product": product,
+            "currency_code": currency_code,
+            "currency_symbol": get_currency_symbol(currency_code),
             "cancel_url": reverse("inventory:product_detail", kwargs={"pk": product.pk}),
         },
     )
@@ -493,6 +550,9 @@ def stock_place(request):
             notes=cleaned.get("notes") or "",
             variation_name=variation_name,
             purchase_unit=purchase_unit,
+            price=cleaned.get("price"),
+            price_mode=cleaned.get("price_mode") or "unit",
+            store=cleaned.get("store") or "",
             user=request.user,
         )
     except ValueError as exc:
@@ -665,14 +725,17 @@ def lot_adjust(request, pk: int):
         )
 
     try:
-        remaining, event = adjust_lot(
-            lot=lot,
-            new_quantity=form.cleaned_data["quantity"],
-            expires_at=form.cleaned_data.get("expires_at"),
-            notes=form.cleaned_data.get("notes") or "",
-            variation_name=form.cleaned_data.get("variation_name") or "",
-            user=request.user,
-        )
+        adjust_kwargs = {
+            "lot": lot,
+            "new_quantity": form.cleaned_data["quantity"],
+            "expires_at": form.cleaned_data.get("expires_at"),
+            "notes": form.cleaned_data.get("notes") or "",
+            "variation_name": form.cleaned_data.get("variation_name") or "",
+            "user": request.user,
+        }
+        if "unit_price" in request.POST:
+            adjust_kwargs["unit_price"] = form.cleaned_data.get("unit_price")
+        remaining, event = adjust_lot(**adjust_kwargs)
     except ValueError as exc:
         return _mutation_response(
             request,
@@ -1000,6 +1063,8 @@ def barcode_detail(request, code: str):
         "location_choices": build_location_choices("— Unassigned —"),
         "unit_choices": Product.Unit.choices,
         "common_pack_units": COMMON_PACK_UNITS,
+        "currency_code": get_effective_currency_code(),
+        "currency_symbol": get_currency_symbol(),
         "today_iso": timezone.localdate().isoformat(),
         "preselected_location": preselected_location,
         "location_code": preselected_location.code if preselected_location else "",
@@ -1086,6 +1151,9 @@ def barcode_commit(request, code: str):
             place_in_purchase_unit=place_in_pack,
             expires_at=expires_at,
             lot_notes=request.POST.get("lot_notes", ""),
+            price=request.POST.get("price") or None,
+            price_mode=request.POST.get("price_mode", "unit"),
+            store=request.POST.get("store", ""),
         )
     except ValueError as exc:
         messages.error(request, str(exc))
@@ -1113,3 +1181,81 @@ def barcode_commit(request, code: str):
         if spot is not None:
             return redirect("qr_spot", code=spot.code)
     return redirect("inventory:product_detail", pk=product.pk)
+
+
+@login_required
+@require_POST
+def price_record_add(request, pk: int):
+    product = get_object_or_404(Product, pk=pk)
+    form = PriceRecordForm(request.POST)
+    if not form.is_valid():
+        return _mutation_response(
+            request,
+            context_mode="product",
+            product=product,
+            error=_first_form_error(form),
+        )
+
+    cleaned = form.cleaned_data
+    purchase_unit = cleaned.get("purchase_unit")
+    try:
+        pr = record_price(
+            product=product,
+            price=cleaned["price"],
+            purchase_unit=purchase_unit,
+            variation_name=cleaned.get("variation_name") or "",
+            store=cleaned.get("store") or "",
+            recorded_at=cleaned.get("recorded_at"),
+            notes=cleaned.get("notes") or "",
+            user=request.user,
+        )
+    except ValueError as exc:
+        return _mutation_response(
+            request,
+            context_mode="product",
+            product=product,
+            error=str(exc),
+        )
+
+    toast = f"Recorded price {pr.price} / {pr.unit_label} for {product.name}."
+    return _mutation_response(
+        request,
+        context_mode="product",
+        product=product,
+        toast=toast,
+    )
+
+
+@login_required
+@require_POST
+def price_record_delete(request, pk: int, price_pk: int):
+    product = get_object_or_404(Product, pk=pk)
+    price_record = get_object_or_404(PriceRecord, pk=price_pk, product=product)
+    delete_price_record(price_record=price_record)
+    return _mutation_response(
+        request,
+        context_mode="product",
+        product=product,
+        toast="Removed price entry.",
+    )
+
+
+@login_required
+@require_GET
+def inventory_stats(request):
+    months = normalize_stats_months(request.GET.get("months"), default=6)
+    category_id = _parse_int(request.GET.get("category"))
+    stats = get_household_stats(months=months, category_id=category_id)
+    context = {
+        "active_nav": "stats",
+        "stats": stats,
+        "valid_months": VALID_STATS_MONTHS,
+        "selected_months": months,
+        "selected_category": str(category_id) if category_id else "",
+        "category_choices": build_category_choices("All categories"),
+        "currency_code": stats["currency_code"],
+        "currency_symbol": get_currency_symbol(stats["currency_code"]),
+    }
+    if _is_htmx(request):
+        return render(request, "inventory/partials/stats_board.html", context)
+    return render(request, "inventory/stats.html", context)

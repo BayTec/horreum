@@ -8,6 +8,7 @@
     <p class="muted">{{ total_product_count }} product{{ total_product_count|pluralize }} tracked across your home.</p>
   </div>
   <div class="inline-actions">
+    <a href="{% url 'inventory:stats' %}" class="btn btn-secondary">Stats</a>
     <a href="{% url 'inventory:category_list' %}" class="btn btn-secondary">Categories</a>
     <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">+ New Product</a>
   </div>

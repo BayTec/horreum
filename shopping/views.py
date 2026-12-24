@@ -8,9 +8,10 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
+from core.services import get_currency_symbol, get_effective_currency_code
 from inventory.forms import build_location_choices
 from inventory.models import Product, ProductUnit
-from inventory.services import format_quantity, parse_positive_decimal
+from inventory.services import format_quantity, parse_optional_price, parse_positive_decimal
 from locations.models import Location
 
 from .forms import AddShoppingItemForm
@@ -286,10 +287,13 @@ def put_away(request):
         .prefetch_related("product__purchase_units", "product__variations")
     )
     location_choices = build_location_choices("— Unassigned —")
+    currency_code = get_effective_currency_code()
+    currency_symbol = get_currency_symbol(currency_code)
 
     if request.method == "POST":
         items_by_id = {item.pk: item for item in checked_items}
         submitted_ids = [raw for raw in request.POST.getlist("item_ids") if raw.isdigit()]
+        shared_store = request.POST.get("store", "").strip()
         entries: list[dict] = []
         error = None
 
@@ -309,6 +313,16 @@ def put_away(request):
                 except ValueError as exc:
                     error = f"{item.display_name}: {exc}"
                     break
+
+                price_raw = request.POST.get(f"price_{item.pk}", "").strip()
+                try:
+                    price = parse_optional_price(price_raw)
+                except ValueError as exc:
+                    error = f"{item.display_name}: {exc}"
+                    break
+                price_mode = request.POST.get(f"price_mode_{item.pk}", "unit").strip().lower()
+                if price_mode not in ("unit", "total"):
+                    price_mode = "unit"
 
                 exp_raw = request.POST.get(f"expires_at_{item.pk}", "").strip()
                 expires_at = None
@@ -344,6 +358,9 @@ def put_away(request):
                         "unit": unit,
                         "variation_name": variation_name,
                         "purchase_unit": purchase_unit,
+                        "price": price,
+                        "price_mode": price_mode,
+                        "store": shared_store,
                     }
                 )
             else:
@@ -379,6 +396,9 @@ def put_away(request):
                 "rows": _build_put_away_rows(checked_items),
                 "location_choices": location_choices,
                 "unit_choices": Product.Unit.choices,
+                "currency_code": currency_code,
+                "currency_symbol": currency_symbol,
+                "shared_store": shared_store,
                 "error": error,
             },
         )
@@ -391,5 +411,8 @@ def put_away(request):
             "rows": _build_put_away_rows(checked_items),
             "location_choices": location_choices,
             "unit_choices": Product.Unit.choices,
+            "currency_code": currency_code,
+            "currency_symbol": currency_symbol,
+            "shared_store": "",
         },
     )

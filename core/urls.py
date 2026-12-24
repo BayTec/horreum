@@ -11,6 +11,7 @@ urlpatterns = [
     path("logout/", views.HorreumLogoutView.as_view(), name="logout"),
     path("settings/", views.settings_view, name="settings"),
     path("settings/timezone/", views.timezone_update_view, name="timezone_update"),
+    path("settings/currency/", views.currency_update_view, name="currency_update"),
     path("settings/notifications/", views.notifications_update_view, name="notifications_update"),
     path("settings/notifications/test/", views.notifications_test_view, name="notifications_test"),
     path("settings/notifications/run/", views.notifications_run_view, name="notifications_run"),

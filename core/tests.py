@@ -28,7 +28,15 @@ from .notifications import (
     send_ntfy,
     send_webhook,
 )
-from .services import get_effective_timezone_name, get_household_settings, update_household_timezone
+from .services import (
+    format_price,
+    format_unit_price,
+    get_effective_currency_code,
+    get_effective_timezone_name,
+    get_household_settings,
+    update_household_currency,
+    update_household_timezone,
+)
 
 User = get_user_model()
 
@@ -631,3 +639,56 @@ class ExpirationNotificationsTests(TestCase):
             run_res = self.client.post(reverse("core:notifications_run"), follow=True)
         self.assertRedirects(run_res, reverse("core:settings"))
         self.assertContains(run_res, "Expiration check sent via 1 channel(s).")
+
+
+class CurrencySettingsTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_superuser(
+            username="owner",
+            email="owner@example.com",
+            password="Owner!Password#1",
+        )
+        self.client.force_login(self.user)
+
+    def test_currency_defaults_updates_and_rejects_invalid(self):
+        self.assertEqual(get_effective_currency_code(), "EUR")
+        settings_page = self.client.get(reverse("core:settings"))
+        self.assertEqual(settings_page.status_code, 200)
+        self.assertContains(settings_page, "Display currency")
+        self.assertContains(settings_page, "EUR (€)")
+
+        res = self.client.post(
+            reverse("core:currency_update"),
+            {"currency_code": "USD"},
+            follow=True,
+        )
+        self.assertRedirects(res, reverse("core:settings"))
+        self.assertEqual(get_effective_currency_code(), "USD")
+        self.assertContains(res, "Display currency set to USD.")
+        self.assertContains(res, "USD ($)")
+
+        bad = self.client.post(
+            reverse("core:currency_update"),
+            {"currency_code": "INVALID"},
+            follow=True,
+        )
+        self.assertRedirects(bad, reverse("core:settings"))
+        self.assertEqual(get_effective_currency_code(), "USD")
+        self.assertContains(bad, "toast-error")
+
+    def test_format_price_and_unit_price_prefix_and_suffix_currencies(self):
+        self.assertEqual(format_price(None, "EUR"), "—")
+        self.assertEqual(format_price(Decimal("2.50"), "EUR"), "€2.50")
+        self.assertEqual(format_price(Decimal("2.50"), "USD"), "$2.50")
+        self.assertEqual(format_price(Decimal("3.20"), "CHF"), "CHF 3.20")
+        self.assertEqual(format_price(Decimal("25.00"), "SEK"), "25.00 kr")
+        self.assertEqual(format_unit_price(Decimal("0.0025"), "EUR"), "€0.0025")
+        self.assertEqual(format_unit_price(Decimal("1.8900"), "EUR"), "€1.89")
+        update_household_currency("GBP")
+        self.assertEqual(format_price(Decimal("4.99")), "£4.99")
+
+    def test_currency_update_requires_login(self):
+        self.client.logout()
+        res = self.client.post(reverse("core:currency_update"), {"currency_code": "USD"})
+        self.assertEqual(res.status_code, 302)
+        self.assertIn(reverse("core:login"), res["Location"])

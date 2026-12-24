@@ -51,7 +51,7 @@
 - **Barcode scanning:** EAN/UPC scanning with OpenFoodFacts auto-fill, leveraging product variations and purchase/pack units.
 - **Expiration notifications:** Alerts via `ntfy`, webhooks, or email.
 
-### Milestone 8 — Price Tracking & Usage Statistics
+### Milestone 8 — Price Tracking & Usage Statistics (Done)
 - **Price tracking:** Record purchase prices on products/lots (per purchase unit or base unit and per variation) and track price changes over time.
 - **Usage statistics:** Monthly consumption metrics (e.g. milk per month), item turnover rate, and price trend charts.
 
@@ -61,3 +61,8 @@
 ### Milestone 10 — Platform & AI Ecosystem
 - **REST API & external integrations:** Django Ninja API with OpenAPI docs for external shopping-list apps.
 - **AI agent integrations:** Recipe and meal suggestions based on available and soon-to-expire stock.
+
+---
+
+## Backlog (Unscheduled)
+- **Built-in metric unit conversions when stocking up:** Automatically offer standard compatible metric units in stock-in / put-away unit selectors without needing manual product conversion rules—e.g., if a product's base unit is `g`, always allow selecting `kg` (`1 kg = 1000 g`) (and symmetrically `kg` ↔ `g`, `ml` ↔ `L`).

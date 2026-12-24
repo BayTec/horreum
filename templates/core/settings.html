@@ -56,6 +56,21 @@
       <button type="button" class="btn btn-secondary" @click="useBrowserTimezone()">Use browser timezone</button>
     </div>
   </form>
+
+  <div class="divider"></div>
+
+  <form method="post" action="{% url 'core:currency_update' %}" class="inline-form-row">
+    {% csrf_token %}
+    <div class="field field-grow">
+      <label for="{{ currency_form.currency_code.id_for_label }}">{{ currency_form.currency_code.label }}</label>
+      <select id="{{ currency_form.currency_code.id_for_label }}" name="{{ currency_form.currency_code.html_name }}">
+        {% for value, label in currency_form.currency_code.field.choices %}
+          <option value="{{ value }}"{% if value == effective_currency %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-secondary">Save Currency</button>
+  </form>
 </section>
 
 <section class="card stack-md" x-data="{ channelTab: 'ntfy' }">
@@ -372,6 +387,10 @@
     <div>
       <dt>Timezone</dt>
       <dd>{{ instance_info.timezone }}</dd>
+    </div>
+    <div>
+      <dt>Currency</dt>
+      <dd>{{ instance_info.currency }}</dd>
     </div>
     <div>
       <dt>Base URL (QR links)</dt>

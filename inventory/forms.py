@@ -105,6 +105,12 @@ class ProductForm(forms.ModelForm):
         return value if value is not None else 0
 
 
+PRICE_MODE_CHOICES = [
+    ("unit", "Per unit"),
+    ("total", "Total"),
+]
+
+
 class ProductCreateForm(ProductForm):
     initial_quantity = forms.DecimalField(
         label="Opening quantity",
@@ -135,6 +141,28 @@ class ProductCreateForm(ProductForm):
         max_length=120,
         required=False,
         widget=forms.TextInput(attrs={"placeholder": "Optional, e.g. Store Brand, Organic"}),
+    )
+    initial_price = forms.DecimalField(
+        label="Purchase price",
+        max_digits=10,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        required=False,
+        widget=forms.NumberInput(
+            attrs={"min": "0.01", "step": "any", "placeholder": "Optional, e.g. 2.49", "inputmode": "decimal"}
+        ),
+    )
+    initial_price_mode = forms.ChoiceField(
+        label="Price applies to",
+        choices=PRICE_MODE_CHOICES,
+        initial="unit",
+        required=False,
+    )
+    initial_store = forms.CharField(
+        label="Store",
+        max_length=120,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "Optional, e.g. Local Grocer"}),
     )
 
     def __init__(self, *args, **kwargs):
@@ -167,6 +195,18 @@ class PlaceStockForm(forms.Form):
     variation_name = forms.CharField(max_length=120, required=False)
     expires_at = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
     notes = forms.CharField(max_length=240, required=False)
+    price = forms.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        required=False,
+    )
+    price_mode = forms.ChoiceField(
+        choices=PRICE_MODE_CHOICES,
+        initial="unit",
+        required=False,
+    )
+    store = forms.CharField(max_length=120, required=False)
 
     def clean(self):
         cleaned = super().clean()
@@ -195,7 +235,28 @@ class MoveLotForm(forms.Form):
 class AdjustLotForm(forms.Form):
     quantity = forms.DecimalField(max_digits=10, decimal_places=2, min_value=0)
     variation_name = forms.CharField(max_length=120, required=False)
+    unit_price = forms.DecimalField(
+        max_digits=12,
+        decimal_places=4,
+        min_value=Decimal("0"),
+        required=False,
+    )
     expires_at = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    notes = forms.CharField(max_length=240, required=False)
+
+
+class PriceRecordForm(forms.Form):
+    price = forms.DecimalField(
+        label="Price",
+        max_digits=10,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        widget=forms.NumberInput(attrs={"min": "0.01", "step": "any", "placeholder": "e.g. 2.49", "inputmode": "decimal"}),
+    )
+    purchase_unit = forms.ModelChoiceField(queryset=ProductUnit.objects.all(), required=False)
+    variation_name = forms.CharField(max_length=120, required=False)
+    store = forms.CharField(max_length=120, required=False)
+    recorded_at = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
     notes = forms.CharField(max_length=240, required=False)
 
 

@@ -1,0 +1,222 @@
+{% load inventory_tags %}
+<section
+  id="product-price-section"
+  class="card stack-md"
+  x-data="{
+    openRecordPrice: false,
+    priceVal: '',
+    priceUnitId: '{% if default_purchase_unit %}{{ default_purchase_unit.pk }}{% endif %}',
+    unitFactors: {
+      {% for pu in purchase_units %}
+        '{{ pu.pk }}': { name: '{{ pu.name|escapejs }}', factor: {{ pu.conversion_factor }} }{% if not forloop.last %},{% endif %}
+      {% endfor %}
+    },
+    unitPricePreview() {
+      const info = this.unitFactors[this.priceUnitId];
+      if (!info) return '';
+      const parsed = parseFloat(String(this.priceVal).replace(',', '.'));
+      if (!Number.isFinite(parsed) || parsed <= 0 || !Number.isFinite(info.factor) || info.factor <= 0) return '';
+      const unitP = parsed / info.factor;
+      const decimals = unitP < 0.01 ? 4 : 2;
+      return `→ {{ currency_symbol|escapejs }}${unitP.toFixed(decimals)} per {{ product.unit|escapejs }}`;
+    }
+  }"
+>
+  <div class="card-header-row">
+    <div>
+      <h2>Price History &amp; Trends</h2>
+      <p class="muted">Track purchase prices per {{ product.unit }} (or per pack unit) and compare variations over time.</p>
+    </div>
+    <button
+      type="button"
+      class="btn btn-secondary btn-sm"
+      @click="openRecordPrice = !openRecordPrice"
+      x-text="openRecordPrice ? 'Close' : '+ Record Price'"
+    ></button>
+  </div>
+
+  <div class="inline-drawer" x-show="openRecordPrice" x-cloak x-transition>
+    <form
+      method="post"
+      action="{% url 'inventory:price_record_add' pk=product.pk %}"
+      hx-post="{% url 'inventory:price_record_add' pk=product.pk %}"
+      hx-target="#product-lots-section"
+      hx-swap="outerHTML"
+      class="stack-sm"
+    >
+      {% csrf_token %}
+      <div class="form-row-2">
+        <div class="inline-form-row">
+          <div class="field field-grow">
+            <label for="pr-price">Price ({{ currency_symbol }})</label>
+            <input id="pr-price" type="number" name="price" x-model="priceVal" min="0.01" step="any" inputmode="decimal" placeholder="e.g. 2.49" required>
+          </div>
+          {% if purchase_units %}
+            <div class="field field-grow">
+              <label for="pr-unit">Per unit</label>
+              <select id="pr-unit" name="purchase_unit" x-model="priceUnitId">
+                <option value="">{{ product.unit }} (base)</option>
+                {% for pu in purchase_units %}
+                  <option value="{{ pu.pk }}">{{ pu.name }} ({{ pu.conversion_factor|fmt_qty }} {{ product.unit }})</option>
+                {% endfor %}
+              </select>
+            </div>
+          {% else %}
+            <div class="field field-short">
+              <label>Per unit</label>
+              <span class="field-help">{{ product.unit }}</span>
+            </div>
+          {% endif %}
+        </div>
+        <div class="field">
+          <label for="pr-date">Date</label>
+          <input id="pr-date" type="date" name="recorded_at" value="{{ today_iso }}">
+        </div>
+      </div>
+
+      {% if purchase_units %}
+        <p class="unit-conversion-hint" x-show="unitPricePreview()" x-cloak x-text="unitPricePreview()"></p>
+      {% endif %}
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="pr-variation">Brand / variation <span class="muted">(optional)</span></label>
+          <input id="pr-variation" type="text" name="variation_name" list="product-variations-list" placeholder="e.g. Store Brand, Organic">
+        </div>
+        <div class="field">
+          <label for="pr-store">Store <span class="muted">(optional)</span></label>
+          <input id="pr-store" type="text" name="store" placeholder="e.g. Local Grocer, Supermarket">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="pr-notes">Note <span class="muted">(optional)</span></label>
+        <input id="pr-notes" type="text" name="notes" placeholder="e.g. On sale, weekly deal">
+      </div>
+
+      <div class="inline-actions">
+        <button type="submit" class="btn btn-primary btn-sm">Save Price</button>
+        <button type="button" class="btn btn-secondary btn-sm" @click="openRecordPrice = false">Cancel</button>
+      </div>
+    </form>
+  </div>
+
+  {% if price_analytics.has_multiple_variations %}
+    <div class="filter-chips" role="tablist" aria-label="Filter price history by variation">
+      <a
+        href="{% url 'inventory:product_detail' pk=product.pk %}"
+        hx-get="{% url 'inventory:product_detail' pk=product.pk %}"
+        hx-target="#product-price-section"
+        hx-swap="outerHTML"
+        class="chip{% if price_analytics.selected_variation_id is None %} active{% endif %}"
+      >All variations</a>
+      {% for vs in price_analytics.variation_summaries %}
+        <a
+          href="{% url 'inventory:product_detail' pk=product.pk %}?variation={{ vs.variation_id }}"
+          hx-get="{% url 'inventory:product_detail' pk=product.pk %}?variation={{ vs.variation_id }}"
+          hx-target="#product-price-section"
+          hx-swap="outerHTML"
+          class="chip{% if price_analytics.selected_variation_id == vs.variation_id %} active{% endif %}"
+        >{{ vs.label }}</a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if price_analytics.count > 0 %}
+    <div class="stat-grid stat-grid-5" aria-label="Price summary">
+      <div class="card stat-card stat-card-subtle">
+        <span class="stat-label">Latest</span>
+        <span class="stat-value stat-value-sm">{{ price_analytics.latest.base_unit_price|fmt_unit_price:currency_code }}</span>
+        <span class="muted">per {{ product.unit }}</span>
+      </div>
+      <div class="card stat-card stat-card-subtle">
+        <span class="stat-label">Average</span>
+        <span class="stat-value stat-value-sm">{{ price_analytics.avg_price|fmt_unit_price:currency_code }}</span>
+        <span class="muted">per {{ product.unit }} · {{ price_analytics.count }} record{{ price_analytics.count|pluralize }}</span>
+      </div>
+      <div class="card stat-card stat-card-subtle">
+        <span class="stat-label">Stock Value</span>
+        <span class="stat-value stat-value-sm">{% if price_analytics.stock_value is not None %}{% if price_analytics.stock_value_is_estimated %}~{% endif %}{{ price_analytics.stock_value|fmt_price:currency_code }}{% else %}—{% endif %}</span>
+        <span class="muted">{{ price_analytics.stock_qty|fmt_qty }} {{ product.unit }} on hand{% if price_analytics.stock_value_is_estimated %} (est.){% endif %}</span>
+      </div>
+      <div class="card stat-card stat-card-subtle">
+        <span class="stat-label">Range</span>
+        <span class="stat-value stat-value-sm">{{ price_analytics.min_price|fmt_unit_price:currency_code }}</span>
+        <span class="muted">High: {{ price_analytics.max_price|fmt_unit_price:currency_code }}</span>
+      </div>
+      <div class="card stat-card stat-card-subtle">
+        <span class="stat-label">Trend</span>
+        {% if price_analytics.change_pct is not None %}
+          <span class="stat-value stat-value-sm">{{ price_analytics.change_pct|fmt_pct }}</span>
+          {% if price_analytics.change_pct > 0 %}
+            <span class="badge badge-price-up">Price up</span>
+          {% elif price_analytics.change_pct < 0 %}
+            <span class="badge badge-price-down">Price down</span>
+          {% else %}
+            <span class="badge badge-neutral">Unchanged</span>
+          {% endif %}
+        {% else %}
+          <span class="stat-value stat-value-sm">—</span>
+          <span class="muted">Need 2+ entries</span>
+        {% endif %}
+      </div>
+    </div>
+
+    {% include "inventory/partials/price_chart.html" with chart=price_analytics.chart %}
+
+    {% if price_analytics.variation_summaries and price_analytics.selected_variation_id is None and price_analytics.has_multiple_variations %}
+      <div class="variation-summary-row" aria-label="Latest price by variation">
+        <span class="muted">By variation:</span>
+        {% for vs in price_analytics.variation_summaries %}
+          <span class="badge badge-variation">
+            {{ vs.label }} · {{ vs.latest_price|fmt_unit_price:currency_code }}/{{ product.unit }}
+          </span>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <ul class="activity-list">
+      {% for rec in price_analytics.records %}
+        <li class="activity-row">
+          <div class="activity-main">
+            <div class="meta-row">
+              <strong>{{ rec.base_unit_price|fmt_unit_price:currency_code }} / {{ product.unit }}</strong>
+              {% if rec.conversion_factor != 1 or rec.unit_label != product.unit %}
+                <span class="muted">({{ rec.price|fmt_price:currency_code }} / {{ rec.unit_label }})</span>
+              {% endif %}
+              {% if rec.total_spend is not None %}
+                <span class="badge badge-neutral">Batch: {{ rec.total_spend|fmt_price:currency_code }}</span>
+              {% endif %}
+              {% if rec.variation %}
+                <span class="badge badge-variation">{{ rec.variation.name }}</span>
+              {% endif %}
+              {% if rec.store %}
+                <span class="badge badge-neutral">{{ rec.store }}</span>
+              {% endif %}
+            </div>
+            <span class="activity-meta">
+              {{ rec.recorded_at|date:"Y-m-d" }}
+              {% if rec.quantity %} · {{ rec.quantity|fmt_qty }} {{ product.unit }} ({{ rec.total_spend|fmt_price:currency_code }}){% endif %}
+              {% if rec.notes %} · {{ rec.notes }}{% endif %}
+            </span>
+          </div>
+          <form
+            method="post"
+            action="{% url 'inventory:price_record_delete' pk=product.pk price_pk=rec.pk %}"
+            hx-post="{% url 'inventory:price_record_delete' pk=product.pk price_pk=rec.pk %}"
+            hx-target="#product-lots-section"
+            hx-swap="outerHTML"
+            onsubmit="return confirm('Remove this price entry?');"
+          >
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif price_analytics.all_count > 0 %}
+    <p class="muted">No price entries match the selected variation.</p>
+  {% else %}
+    <p class="muted">No prices recorded yet. Enter a price when placing stock, putting away groceries, or tap <strong>+ Record Price</strong> above.</p>
+  {% endif %}
+</section>

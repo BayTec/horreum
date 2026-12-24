@@ -23,19 +23,28 @@ from .barcode_services import (
     parse_openfoodfacts_payload,
     parse_pack_and_unit,
 )
-from .models import Category, Product, ProductUnit, ProductVariation, StockEvent, StockLot
+from .models import Category, PriceRecord, Product, ProductUnit, ProductVariation, StockEvent, StockLot
 from .services import (
     adjust_lot,
     create_product_unit,
+    delete_price_record,
     filter_products,
     format_quantity,
     get_dashboard_summary,
     get_spot_stock,
     move_lot,
     place_stock,
+    record_price,
     set_default_product_unit,
     take_stock,
     undo_event,
+)
+from .stats_services import (
+    build_monthly_bar_chart,
+    build_price_trend_chart,
+    get_household_stats,
+    get_product_price_analytics,
+    get_product_usage_analytics,
 )
 
 User = get_user_model()
@@ -1013,3 +1022,556 @@ class BarcodeAndOpenFoodFactsTests(TestCase):
             ProductVariation.objects.get(product=pasta, name="Whole Grain").barcode,
             "400888999000",
         )
+
+
+class PriceTrackingAndStatsTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="member", password="Member!Password#1")
+        self.client.force_login(self.user)
+        self.pantry = Location.objects.create(name="Pantry", kind=Location.Kind.ROOM, code="PANTRY")
+        self.shelf = Location.objects.create(
+            name="Top Shelf", parent=self.pantry, kind=Location.Kind.SHELF, code="SHF-TOP"
+        )
+        self.food = Category.objects.create(name="Food", sort_order=1)
+        self.dairy = Category.objects.create(name="Dairy", parent=self.food, sort_order=1)
+        self.drinks = Category.objects.create(name="Beverages", parent=self.food, sort_order=2)
+        self.household = Category.objects.create(name="Household", sort_order=2)
+        self.milk = Product.objects.create(
+            name="Oat Milk",
+            category=self.dairy,
+            unit=Product.Unit.L,
+            min_quantity=Decimal("2"),
+            default_location=self.pantry,
+        )
+        self.water = Product.objects.create(
+            name="Sparkling Water",
+            category=self.drinks,
+            unit=Product.Unit.BOTTLE,
+            default_location=self.pantry,
+        )
+        self.box = create_product_unit(
+            product=self.water, name="6-pack", conversion_factor=Decimal("6"), is_default_purchase=True
+        )
+        self.tp = Product.objects.create(
+            name="Toilet Paper",
+            category=self.household,
+            unit=Product.Unit.ROLL,
+        )
+
+    def test_record_price_conversion_and_validation(self):
+        rec = record_price(
+            product=self.water,
+            price="3.60",
+            purchase_unit=self.box,
+            variation_name="Store Brand",
+            store="Local Grocer",
+            user=self.user,
+        )
+        self.assertEqual(rec.unit_label, "6-pack")
+        self.assertEqual(rec.conversion_factor, Decimal("6.00"))
+        self.assertEqual(rec.price, Decimal("3.60"))
+        self.assertEqual(rec.base_unit_price, Decimal("0.6000"))
+        self.assertEqual(rec.variation.name, "Store Brand")
+        self.assertEqual(rec.store, "Local Grocer")
+
+        with self.assertRaises(ValueError):
+            record_price(product=self.milk, price="0")
+        with self.assertRaises(ValueError):
+            record_price(product=self.milk, price="-2.50")
+        with self.assertRaises(ValueError):
+            record_price(product=self.milk, price="abc")
+        with self.assertRaises(ValueError):
+            record_price(product=self.milk, price="2.00", purchase_unit=self.box)
+
+        delete_price_record(price_record=rec)
+        self.assertEqual(PriceRecord.objects.count(), 0)
+
+    def test_place_stock_weighted_average_price_and_undo(self):
+        today = timezone.localdate()
+        lot, ev1 = place_stock(
+            product=self.milk,
+            quantity=Decimal("2"),
+            location=self.pantry,
+            expires_at=today + timedelta(days=10),
+            price="2.00",
+            store="Corner Market",
+            user=self.user,
+        )
+        self.assertEqual(lot.unit_price, Decimal("2.0000"))
+        self.assertEqual(PriceRecord.objects.filter(product=self.milk).count(), 1)
+
+        # Merge 2 more at €4.00 => weighted avg = €3.00
+        lot2, ev2 = place_stock(
+            product=self.milk,
+            quantity=Decimal("2"),
+            location=self.pantry,
+            expires_at=today + timedelta(days=10),
+            price="4.00",
+            store="Supermarket",
+            user=self.user,
+        )
+        self.assertEqual(lot.pk, lot2.pk)
+        self.assertEqual(lot2.quantity, Decimal("4.00"))
+        self.assertEqual(lot2.unit_price, Decimal("3.0000"))
+        self.assertEqual(PriceRecord.objects.filter(product=self.milk).count(), 2)
+
+        # Undo second place removes second PriceRecord and restores lot unit_price to €2.00
+        undo_event(event=ev2, user=self.user)
+        lot.refresh_from_db()
+        self.assertEqual(lot.quantity, Decimal("2.00"))
+        self.assertEqual(lot.unit_price, Decimal("2.0000"))
+        self.assertEqual(PriceRecord.objects.filter(product=self.milk).count(), 1)
+
+        # Undo first place removes lot and remaining PriceRecord
+        undo_event(event=ev1, user=self.user)
+        self.assertEqual(StockLot.objects.count(), 0)
+        self.assertEqual(PriceRecord.objects.count(), 0)
+
+    def test_take_move_and_adjust_preserve_and_restore_unit_price(self):
+        lot, _ = place_stock(
+            product=self.milk,
+            quantity=Decimal("4"),
+            location=self.pantry,
+            price="2.50",
+            user=self.user,
+        )
+        # Split move copies unit_price to destination lot
+        dest, move_ev = move_lot(
+            lot=lot, target_location=self.shelf, quantity=Decimal("1"), user=self.user
+        )
+        self.assertEqual(dest.unit_price, Decimal("2.5000"))
+        undo_event(event=move_ev, user=self.user)
+        lot.refresh_from_db()
+        self.assertEqual(lot.quantity, Decimal("4.00"))
+
+        # Adjust unit_price and undo restores previous unit_price
+        _, adj_ev = adjust_lot(
+            lot=lot, new_quantity=Decimal("3"), unit_price="3.25", user=self.user
+        )
+        lot.refresh_from_db()
+        self.assertEqual(lot.unit_price, Decimal("3.2500"))
+        undo_event(event=adj_ev, user=self.user)
+        lot.refresh_from_db()
+        self.assertEqual(lot.unit_price, Decimal("2.5000"))
+
+        # Full take & undo restores lot with original unit_price
+        _, take_ev = take_stock(lot=lot, quantity=Decimal("4"), user=self.user)
+        self.assertEqual(StockLot.objects.count(), 0)
+        undo_event(event=take_ev, user=self.user)
+        restored = StockLot.objects.get(product=self.milk)
+        self.assertEqual(restored.unit_price, Decimal("2.5000"))
+
+    def test_price_analytics_and_chart_edge_cases(self):
+        today = timezone.localdate()
+        # 0 records
+        empty = get_product_price_analytics(self.milk)
+        self.assertEqual(empty["count"], 0)
+        self.assertFalse(empty["chart"]["has_data"])
+
+        # 1 record
+        record_price(
+            product=self.milk,
+            price="2.00",
+            variation_name="Store Brand",
+            recorded_at=today - timedelta(days=40),
+        )
+        single = get_product_price_analytics(self.milk)
+        self.assertEqual(single["count"], 1)
+        self.assertTrue(single["chart"]["has_data"])
+        self.assertTrue(single["chart"]["single_point"])
+
+        # Flat prices with 2 points
+        record_price(
+            product=self.milk,
+            price="2.00",
+            variation_name="Store Brand",
+            recorded_at=today - timedelta(days=10),
+        )
+        flat = get_product_price_analytics(self.milk)
+        self.assertEqual(flat["change_pct"], Decimal("0.0"))
+        self.assertTrue(flat["chart"]["has_data"])
+        self.assertEqual(len(flat["chart"]["series"]), 1)
+
+        # Add a higher price for Organic variation
+        record_price(
+            product=self.milk,
+            price="3.00",
+            variation_name="Organic",
+            recorded_at=today,
+        )
+        multi = get_product_price_analytics(self.milk)
+        self.assertTrue(multi["has_multiple_variations"])
+        self.assertEqual(len(multi["chart"]["series"]), 2)
+        self.assertEqual(multi["change_pct"], Decimal("50.0"))
+        self.assertEqual(multi["min_price"], Decimal("2.0000"))
+        self.assertEqual(multi["max_price"], Decimal("3.0000"))
+
+        org_var = ProductVariation.objects.get(product=self.milk, name="Organic")
+        filtered = get_product_price_analytics(self.milk, variation_id=org_var.pk)
+        self.assertEqual(filtered["count"], 1)
+        self.assertEqual(filtered["latest"].base_unit_price, Decimal("3.0000"))
+
+    def test_usage_analytics_timezone_and_undone_exclusion(self):
+        from datetime import datetime, timezone as dt_timezone
+        from core.services import update_household_timezone
+
+        lot, _ = place_stock(
+            product=self.milk, quantity=Decimal("10"), location=self.pantry, user=self.user
+        )
+        _, ev1 = take_stock(lot=lot, quantity=Decimal("2"), user=self.user)
+        _, ev2 = take_stock(lot=lot, quantity=Decimal("3"), user=self.user)
+        _, ev_undone = take_stock(lot=lot, quantity=Decimal("1"), user=self.user)
+        undo_event(event=ev_undone, user=self.user)
+
+        # Pin ev1 to end of previous month UTC and ev2 to current month
+        fixed_utc = datetime(2026, 12, 1, 0, 30, tzinfo=dt_timezone.utc)
+        StockEvent.objects.filter(pk=ev1.pk).update(created_at=fixed_utc)
+        StockEvent.objects.filter(pk=ev2.pk).update(created_at=fixed_utc)
+
+        update_household_timezone("UTC")
+        usage_utc = get_product_usage_analytics(self.milk, months=6)
+        self.assertEqual(usage_utc["total_consumed"], Decimal("5.00"))
+        self.assertEqual(usage_utc["total_take_events"], 2)
+        self.assertGreater(usage_utc["turnover_rate"], Decimal("0"))
+        self.assertIsNotNone(usage_utc["days_of_supply"])
+        self.assertTrue(usage_utc["chart"]["has_data"])
+
+        # In America/New_York, 2026-12-01 00:30 UTC is 2026-11-30 19:30 local -> falls into Nov bucket
+        with timezone.override("America/New_York"):
+            usage_ny = get_product_usage_analytics(self.milk, months=6)
+        nov_bucket = next(b for b in usage_ny["buckets"] if b["short_label"] == "Nov")
+        self.assertEqual(nov_bucket["consumed"], Decimal("5.00"))
+
+        # Zero usage edge case
+        empty_usage = get_product_usage_analytics(self.tp, months=3)
+        self.assertEqual(empty_usage["total_consumed"], Decimal("0.00"))
+        self.assertEqual(empty_usage["turnover_rate"], Decimal("0.00"))
+        self.assertIsNone(empty_usage["days_of_supply"])
+        self.assertFalse(empty_usage["chart"]["has_data"])
+
+    def test_household_stats_and_category_filtering(self):
+        today = timezone.localdate()
+        lot_m, _ = place_stock(
+            product=self.milk,
+            quantity=Decimal("4"),
+            location=self.pantry,
+            price="2.00",
+            store="Local Grocer",
+            user=self.user,
+        )
+        take_stock(lot=lot_m, quantity=Decimal("1"), user=self.user)
+        record_price(
+            product=self.milk,
+            price="2.50",
+            recorded_at=today,
+            store="Supermarket",
+        )
+        # Standalone price quote (quantity=None) should NOT inflate total_spend
+        # Spend should be 4 * 2.00 = 8.00
+        place_stock(
+            product=self.tp,
+            quantity=Decimal("2"),
+            location=self.pantry,
+            price="5.00",
+            user=self.user,
+        )
+        # Make milk have an earlier record so it appears in price_movers
+        PriceRecord.objects.filter(product=self.milk, price=Decimal("2.00")).update(
+            recorded_at=today - timedelta(days=20)
+        )
+
+        all_stats = get_household_stats(months=6)
+        self.assertEqual(all_stats["total_take_events"], 1)
+        self.assertEqual(all_stats["total_spend"], Decimal("18.00"))
+        self.assertEqual(len(all_stats["price_mover_rows"]), 1)
+        self.assertEqual(all_stats["price_mover_rows"][0]["change_pct"], Decimal("25.0"))
+
+        # Filtering by parent category "Food" includes Dairy (milk) and excludes Household (tp)
+        food_stats = get_household_stats(months=6, category_id=self.food.pk)
+        self.assertEqual(food_stats["total_spend"], Decimal("8.00"))
+        self.assertEqual(len(food_stats["product_usage_rows"]), 1)
+        self.assertEqual(food_stats["product_usage_rows"][0]["product"].pk, self.milk.pk)
+
+    def test_views_price_record_htmx_and_stats_page(self):
+        # Record standalone price via POST (HTMX)
+        add_res = self.client.post(
+            reverse("inventory:price_record_add", args=[self.water.pk]),
+            {
+                "price": "4.20",
+                "purchase_unit": self.box.pk,
+                "variation_name": "Organic",
+                "store": "Corner Market",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(add_res.status_code, 200)
+        self.assertContains(add_res, "Price History")
+        self.assertContains(add_res, "Corner Market")
+        pr = PriceRecord.objects.get(product=self.water)
+        self.assertEqual(pr.base_unit_price, Decimal("0.7000"))
+
+        # Product detail renders price & usage sections and variation filter
+        detail_res = self.client.get(reverse("inventory:product_detail", args=[self.water.pk]))
+        self.assertEqual(detail_res.status_code, 200)
+        self.assertContains(detail_res, "Usage &amp; Turnover")
+        self.assertContains(detail_res, "chart-svg")
+
+        # Delete price record via POST (HTMX)
+        del_res = self.client.post(
+            reverse("inventory:price_record_delete", args=[self.water.pk, pr.pk]),
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(del_res.status_code, 200)
+        self.assertEqual(PriceRecord.objects.filter(product=self.water).count(), 0)
+
+        # Stats view requires login and supports months & HTMX
+        self.client.logout()
+        anon = self.client.get(reverse("inventory:stats"))
+        self.assertEqual(anon.status_code, 302)
+
+        self.client.force_login(self.user)
+        stats_res = self.client.get(reverse("inventory:stats") + "?months=3")
+        self.assertEqual(stats_res.status_code, 200)
+        self.assertContains(stats_res, "Stats &amp; Prices")
+        self.assertContains(stats_res, "Last 3 mo")
+
+        htmx_stats = self.client.get(
+            reverse("inventory:stats") + f"?months=12&category={self.food.pk}",
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(htmx_stats.status_code, 200)
+        self.assertContains(htmx_stats, 'id="stats-board"')
+        self.assertContains(htmx_stats, "Last 12 mo")
+
+    def test_barcode_commit_records_price_with_or_without_stock(self):
+        from .barcode_services import commit_barcode_item
+
+        # Standalone price without stock placement
+        out1 = commit_barcode_item(
+            barcode="4001112223334",
+            action="link_existing",
+            user=self.user,
+            existing_product=self.water,
+            existing_purchase_unit=self.box,
+            place_in_purchase_unit=True,
+            price="3.00",
+            store="Local Grocer",
+        )
+        self.assertIsNone(out1["lot"])
+        self.assertIsNotNone(out1["price_record"])
+        self.assertEqual(out1["price_record"].base_unit_price, Decimal("0.5000"))
+
+        # With stock placement
+        out2 = commit_barcode_item(
+            barcode="4001112223335",
+            action="link_existing",
+            user=self.user,
+            existing_product=self.water,
+            existing_purchase_unit=self.box,
+            place_quantity="2",
+            place_location=self.pantry,
+            place_in_purchase_unit=True,
+            price="4.80",
+            store="Supermarket",
+        )
+        self.assertEqual(out2["lot"].quantity, Decimal("12.00"))
+        self.assertEqual(out2["lot"].unit_price, Decimal("0.8000"))
+        self.assertEqual(PriceRecord.objects.filter(product=self.water).count(), 2)
+
+    def test_chart_builders_handle_empty_and_populated_inputs(self):
+        empty_price = build_price_trend_chart([], currency_code="EUR", unit_label="L")
+        self.assertFalse(empty_price["has_data"])
+        empty_bar = build_monthly_bar_chart(
+            [{"key": "2026-12", "short_label": "Dec", "full_label": "Dec 2026", "val": 0}],
+            value_key="val",
+            value_formatter=str,
+        )
+        self.assertFalse(empty_bar["has_data"])
+
+    def test_place_stock_total_price_mode_and_rounding(self):
+        # Even division on base unit: 4 L for €7.56 -> €1.89/L
+        lot_even, _ = place_stock(
+            product=self.milk,
+            quantity=Decimal("4"),
+            location=self.pantry,
+            price="7.56",
+            price_mode="total",
+            store="Local Grocer",
+            user=self.user,
+        )
+        self.assertEqual(lot_even.unit_price, Decimal("1.8900"))
+        self.assertEqual(lot_even.total_value, Decimal("7.56"))
+        pr_even = PriceRecord.objects.get(lot=lot_even)
+        self.assertEqual(pr_even.price, Decimal("1.89"))
+        self.assertEqual(pr_even.base_unit_price, Decimal("1.8900"))
+        self.assertEqual(pr_even.total_spend, Decimal("7.56"))
+
+        # Repeating decimal on base unit: 3 L for €5.00 -> €1.6667/L, total €5.00
+        lot_rep, _ = place_stock(
+            product=self.milk,
+            quantity=Decimal("3"),
+            location=self.shelf,
+            price="5.00",
+            price_mode="total",
+            store="Corner Market",
+            user=self.user,
+        )
+        self.assertEqual(lot_rep.unit_price, Decimal("1.6667"))
+        self.assertEqual(lot_rep.total_value, Decimal("5.00"))
+        pr_rep = PriceRecord.objects.get(lot=lot_rep)
+        self.assertEqual(pr_rep.base_unit_price, Decimal("1.6667"))
+        self.assertEqual(pr_rep.total_spend, Decimal("5.00"))
+
+        # Purchase unit: 2 x 6-pack for €9.60 total -> €4.80/6-pack, €0.80/bottle, batch €9.60
+        lot_pack, _ = place_stock(
+            product=self.water,
+            quantity=Decimal("2"),
+            purchase_unit=self.box,
+            location=self.pantry,
+            price="9.60",
+            price_mode="total",
+            store="Supermarket",
+            user=self.user,
+        )
+        self.assertEqual(lot_pack.quantity, Decimal("12.00"))
+        self.assertEqual(lot_pack.unit_price, Decimal("0.8000"))
+        self.assertEqual(lot_pack.total_value, Decimal("9.60"))
+        pr_pack = PriceRecord.objects.get(lot=lot_pack)
+        self.assertEqual(pr_pack.price, Decimal("4.80"))
+        self.assertEqual(pr_pack.base_unit_price, Decimal("0.8000"))
+        self.assertEqual(pr_pack.total_spend, Decimal("9.60"))
+
+        with self.assertRaises(ValueError):
+            place_stock(
+                product=self.milk,
+                quantity=Decimal("2"),
+                location=self.pantry,
+                price="4.00",
+                price_mode="bogus",
+                user=self.user,
+            )
+
+    def test_stock_value_exact_estimated_variation_and_zero_stock(self):
+        # Two priced lots: 2 L @ €2.00 + 2 L @ €3.00 -> €10.00 exact
+        place_stock(
+            product=self.milk,
+            quantity=Decimal("2"),
+            location=self.pantry,
+            variation_name="Store Brand",
+            price="4.00",
+            price_mode="total",
+            user=self.user,
+        )
+        place_stock(
+            product=self.milk,
+            quantity=Decimal("2"),
+            location=self.shelf,
+            variation_name="Organic",
+            price="6.00",
+            price_mode="total",
+            user=self.user,
+        )
+        exact = get_product_price_analytics(self.milk)
+        self.assertEqual(exact["stock_qty"], Decimal("4.00"))
+        self.assertEqual(exact["stock_value"], Decimal("10.00"))
+        self.assertFalse(exact["stock_value_is_estimated"])
+
+        # Variation filter calculates value only for that variation
+        org_var = ProductVariation.objects.get(product=self.milk, name="Organic")
+        org_only = get_product_price_analytics(self.milk, variation_id=org_var.pk)
+        self.assertEqual(org_only["stock_qty"], Decimal("2.00"))
+        self.assertEqual(org_only["stock_value"], Decimal("6.00"))
+        self.assertFalse(org_only["stock_value_is_estimated"])
+
+        # Add unpriced lot -> estimated using avg_price (€2.50/L)
+        place_stock(
+            product=self.milk,
+            quantity=Decimal("2"),
+            location=self.pantry,
+            variation_name="Classic",
+            user=self.user,
+        )
+        est = get_product_price_analytics(self.milk)
+        self.assertEqual(est["stock_qty"], Decimal("6.00"))
+        self.assertEqual(est["stock_value"], Decimal("15.00"))
+        self.assertTrue(est["stock_value_is_estimated"])
+
+        # Zero stock with price history -> €0.00
+        record_price(product=self.tp, price="5.00", user=self.user)
+        zero = get_product_price_analytics(self.tp)
+        self.assertEqual(zero["stock_qty"], Decimal("0.00"))
+        self.assertEqual(zero["stock_value"], Decimal("0.00"))
+
+    def test_total_price_mode_views_and_batch_value_rendering(self):
+        # Product create with initial_price_mode=total
+        create_res = self.client.post(
+            reverse("inventory:product_create"),
+            {
+                "name": "Coffee",
+                "unit": Product.Unit.PACK,
+                "min_quantity": "0",
+                "initial_quantity": "4",
+                "initial_location": self.pantry.pk,
+                "initial_price": "18.00",
+                "initial_price_mode": "total",
+                "initial_store": "Local Grocer",
+            },
+        )
+        coffee = Product.objects.get(name="Coffee")
+        self.assertRedirects(create_res, reverse("inventory:product_detail", args=[coffee.pk]))
+        coffee_lot = StockLot.objects.get(product=coffee)
+        self.assertEqual(coffee_lot.unit_price, Decimal("4.5000"))
+        self.assertEqual(coffee_lot.total_value, Decimal("18.00"))
+
+        # Stock place HTMX with price_mode=total
+        place_res = self.client.post(
+            reverse("inventory:stock_place"),
+            {
+                "context": "product",
+                "mode": "existing",
+                "product": self.water.pk,
+                "location": self.pantry.pk,
+                "quantity": "2",
+                "purchase_unit": self.box.pk,
+                "price": "9.60",
+                "price_mode": "total",
+                "store": "Supermarket",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(place_res.status_code, 200)
+        self.assertContains(place_res, "Batch: €9.60")
+        self.assertContains(place_res, "Stock Value")
+        self.assertContains(place_res, "Total (whole batch)")
+
+        # QR spot page renders batch total and price_mode option
+        spot_res = self.client.get(reverse("qr_spot", args=[self.pantry.code]))
+        self.assertEqual(spot_res.status_code, 200)
+        self.assertContains(spot_res, "Batch: €9.60")
+        self.assertContains(spot_res, "Batch: €18.00")
+        self.assertContains(spot_res, "Total (whole batch)")
+
+        # Product detail page renders Stock Value card alongside Average
+        detail_res = self.client.get(reverse("inventory:product_detail", args=[coffee.pk]))
+        self.assertEqual(detail_res.status_code, 200)
+        self.assertContains(detail_res, "Stock Value")
+        self.assertContains(detail_res, "€18.00")
+        self.assertContains(detail_res, "Batch: €18.00")
+
+        # Barcode commit with price_mode=total
+        bc_res = self.client.post(
+            reverse("inventory:barcode_commit", args=["4009998887776"]),
+            {
+                "action": "link_existing",
+                "existing_product": self.milk.pk,
+                "place_location": self.pantry.pk,
+                "place_quantity": "3",
+                "price": "5.00",
+                "price_mode": "total",
+                "store": "Corner Market",
+            },
+        )
+        self.assertRedirects(bc_res, reverse("inventory:product_detail", args=[self.milk.pk]))
+        milk_lot = StockLot.objects.get(product=self.milk)
+        self.assertEqual(milk_lot.unit_price, Decimal("1.6667"))
+        self.assertEqual(milk_lot.total_value, Decimal("5.00"))

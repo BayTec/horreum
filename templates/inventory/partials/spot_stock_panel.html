@@ -10,6 +10,9 @@
     productsMeta: {},
     selectedProductId: '',
     placeQty: '1',
+    placePrice: '',
+    priceMode: 'unit',
+    newProductUnit: '{{ unit_choices.0.0|default:"pcs"|escapejs }}',
     selectedUnitId: '',
     newBarcode: '',
     barcodeInput: '',
@@ -45,6 +48,16 @@
       const meta = this.currentMeta();
       return meta ? meta.unit : '';
     },
+    selectedUnitName() {
+      if (this.mode === 'new') return this.newProductUnit || 'unit';
+      const meta = this.currentMeta();
+      if (!meta) return 'unit';
+      if (this.selectedUnitId) {
+        const u = this.availableUnits().find(x => String(x.id) === String(this.selectedUnitId));
+        if (u) return u.name;
+      }
+      return meta.unit || 'unit';
+    },
     conversionPreview() {
       const meta = this.currentMeta();
       if (!meta || !this.selectedUnitId) return '';
@@ -55,6 +68,39 @@
       if (!Number.isFinite(parsed) || parsed <= 0 || !Number.isFinite(factor)) return '';
       const total = Math.round(parsed * factor * 100) / 100;
       return `→ Adds ${total} ${meta.unit} to stock`;
+    },
+    pricePreview() {
+      const qty = parseFloat(String(this.placeQty).replace(',', '.'));
+      const price = parseFloat(String(this.placePrice).replace(',', '.'));
+      if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) return '';
+      const sym = '{{ currency_symbol|escapejs }}';
+      const fmtUnit = (v) => `${sym}${v.toFixed(v > 0 && v < 0.01 ? 4 : 2)}`;
+      const unitName = this.selectedUnitName();
+      if (this.mode === 'new') {
+        if (this.priceMode === 'total') {
+          return `→ ${fmtUnit(price / qty)} / ${unitName}`;
+        }
+        return qty !== 1 ? `→ Batch total: ${sym}${(price * qty).toFixed(2)}` : '';
+      }
+      const meta = this.currentMeta();
+      if (!meta) return '';
+      const unitObj = this.selectedUnitId
+        ? this.availableUnits().find(u => String(u.id) === String(this.selectedUnitId))
+        : null;
+      const factor = unitObj ? parseFloat(String(unitObj.factor)) : 1;
+      const baseQty = qty * factor;
+      if (this.priceMode === 'total') {
+        const perSelected = price / qty;
+        const perBase = price / baseQty;
+        if (unitObj) {
+          return `→ ${fmtUnit(perSelected)} / ${unitName} (${fmtUnit(perBase)} / ${meta.unit})`;
+        }
+        return `→ ${fmtUnit(perBase)} / ${meta.unit}`;
+      }
+      const parts = [];
+      if (unitObj) parts.push(`${fmtUnit(price / factor)} / ${meta.unit}`);
+      if (qty !== 1 || unitObj) parts.push(`Batch total: ${sym}${(price * qty).toFixed(2)}`);
+      return parts.length ? `→ ${parts.join(' · ')}` : '';
     },
     onProductChange(selectEl) {
       this.selectedProductId = selectEl.value || '';
@@ -287,7 +333,7 @@
           </div>
           <div class="field">
             <label for="spot-new-unit">Unit</label>
-            <select id="spot-new-unit" name="new_product_unit">
+            <select id="spot-new-unit" name="new_product_unit" x-model="newProductUnit">
               {% for val, label in unit_choices %}
                 <option value="{{ val }}">{{ label }}</option>
               {% endfor %}
@@ -356,6 +402,25 @@
         </div>
       </div>
 
+      <div class="form-row-2">
+        <div class="field">
+          <label for="spot-place-price" x-text="priceMode === 'total' ? 'Total price for batch ({{ currency_symbol }})' : 'Price per ' + selectedUnitName() + ' ({{ currency_symbol }})'">Price per unit ({{ currency_symbol }})</label>
+          <div class="price-input-group">
+            <input id="spot-place-price" type="number" name="price" x-model="placePrice" min="0.01" step="any" inputmode="decimal" placeholder="Optional">
+            <select name="price_mode" x-model="priceMode" aria-label="Price applies to">
+              <option value="unit" x-text="'Per ' + selectedUnitName()">Per unit</option>
+              <option value="total">Total (whole batch)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="spot-place-store">Store <span class="muted">(optional)</span></label>
+          <input id="spot-place-store" type="text" name="store" placeholder="e.g. Local Grocer">
+        </div>
+      </div>
+
+      <p class="unit-conversion-hint" x-show="pricePreview()" x-cloak x-text="pricePreview()"></p>
+
       <div class="inline-actions">
         <button type="submit" class="btn btn-primary btn-sm">Place in {{ location.name }}</button>
         <button type="button" class="btn btn-secondary btn-sm" @click="openPlace = false">Cancel</button>
@@ -389,6 +454,10 @@
                 {% endif %}
                 {% if lot.notes %}
                   <span class="muted">{{ lot.notes }}</span>
+                {% endif %}
+                {% if lot.unit_price is not None %}
+                  <span class="badge badge-neutral">{{ lot.unit_price|fmt_unit_price:currency_code }}/{{ lot.product.unit }}</span>
+                  <span class="badge badge-neutral">Batch: {{ lot.total_value|fmt_price:currency_code }}</span>
                 {% endif %}
               </div>
             </div>

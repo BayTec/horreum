@@ -16,8 +16,10 @@ from .models import Category, Product, ProductUnit, ProductVariation
 from .services import (
     create_product_unit,
     parse_non_negative_decimal,
+    parse_optional_price,
     parse_positive_decimal,
     place_stock,
+    record_price,
 )
 
 BARCODE_STRIP_RE = re.compile(r"[\s-]+")
@@ -524,6 +526,10 @@ def commit_barcode_item(
     place_in_purchase_unit: bool = False,
     expires_at: date | None = None,
     lot_notes: str = "",
+    # Optional price tracking
+    price=None,
+    price_mode: str = "unit",
+    store: str = "",
 ) -> dict:
     """Create a new product or link an existing product from a scanned barcode."""
     code = normalize_barcode(barcode)
@@ -593,9 +599,11 @@ def commit_barcode_item(
 
     lot = None
     event = None
+    price_record = None
+    parsed_price = parse_optional_price(price)
+    unit_for_price = selected_unit if (place_in_purchase_unit and selected_unit is not None) else None
     if place_quantity not in (None, ""):
         qty = parse_positive_decimal(place_quantity)
-        unit_for_place = selected_unit if (place_in_purchase_unit and selected_unit is not None) else None
         lot, event = place_stock(
             product=product,
             quantity=qty,
@@ -603,7 +611,20 @@ def commit_barcode_item(
             expires_at=expires_at,
             notes=(lot_notes or "").strip(),
             variation=resolved_variation,
-            purchase_unit=unit_for_place,
+            purchase_unit=unit_for_price,
+            price=parsed_price,
+            price_mode=price_mode,
+            store=store,
+            user=user,
+        )
+    elif parsed_price is not None:
+        price_record = record_price(
+            product=product,
+            price=parsed_price,
+            purchase_unit=unit_for_price,
+            variation=resolved_variation,
+            store=store,
+            notes=(lot_notes or "").strip(),
             user=user,
         )
 
@@ -614,4 +635,5 @@ def commit_barcode_item(
         "created_unit": created_unit,
         "lot": lot,
         "event": event,
+        "price_record": price_record,
     }

@@ -5,7 +5,7 @@ from django.contrib.auth.password_validation import validate_password
 
 from .models import HouseholdSettings
 from .notifications import parse_email_recipients, validate_http_url
-from .services import get_timezone_choices, is_valid_timezone
+from .services import CURRENCY_CHOICES, get_timezone_choices, is_valid_currency, is_valid_timezone
 
 User = get_user_model()
 
@@ -147,6 +147,16 @@ class TimezoneSettingsForm(forms.Form):
         if not is_valid_timezone(tz_name):
             raise forms.ValidationError("Select a valid timezone.")
         return tz_name
+
+
+class CurrencySettingsForm(forms.Form):
+    currency_code = forms.ChoiceField(label="Display currency", choices=CURRENCY_CHOICES)
+
+    def clean_currency_code(self):
+        code = (self.cleaned_data["currency_code"] or "").strip().upper()
+        if not is_valid_currency(code):
+            raise forms.ValidationError("Select a valid currency.")
+        return code
 
 
 class NotificationSettingsForm(forms.Form):

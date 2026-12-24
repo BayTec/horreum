@@ -275,6 +275,9 @@ def put_away_checked_items(*, entries: list[dict], user=None) -> dict:
                 notes=notes,
                 variation_name=(entry.get("variation_name") or "").strip(),
                 purchase_unit=entry.get("purchase_unit"),
+                price=entry.get("price"),
+                price_mode=(entry.get("price_mode") or "unit"),
+                store=(entry.get("store") or "").strip(),
                 user=user,
             )
             item.delete()

@@ -8,6 +8,7 @@ class HouseholdSettingsAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "timezone",
+        "currency_code",
         "openfoodfacts_enabled",
         "notifications_enabled",
         "ntfy_enabled",

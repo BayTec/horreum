@@ -1,0 +1,110 @@
+{% if chart.has_data %}
+  <div class="chart-wrap" x-data="{ activePoint: null }">
+    {% if chart.legend %}
+      <div class="chart-legend" aria-label="Variations">
+        {% for item in chart.legend %}
+          <span class="chart-legend-item">
+            <span class="chart-legend-swatch chart-swatch-{{ item.series_idx }}" aria-hidden="true"></span>
+            <span>{{ item.label }}</span>
+          </span>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="chart-svg-frame">
+      <svg
+        viewBox="{{ chart.viewbox }}"
+        class="chart-svg"
+        role="img"
+        aria-label="Price trend per {{ chart.unit_label }}"
+        preserveAspectRatio="xMidYMid meet"
+      >
+        {% for tick in chart.y_ticks %}
+          <line
+            x1="{{ chart.pad_left }}"
+            y1="{{ tick.y }}"
+            x2="{{ chart.pad_right }}"
+            y2="{{ tick.y }}"
+            class="chart-grid-line"
+          />
+          <text
+            x="{{ chart.pad_left|add:'-8' }}"
+            y="{{ tick.y|add:'4' }}"
+            text-anchor="end"
+            class="chart-axis-label"
+          >{{ tick.label }}</text>
+        {% endfor %}
+
+        {% for tick in chart.x_ticks %}
+          <text
+            x="{{ tick.x }}"
+            y="{{ chart.baseline_y|add:'20' }}"
+            text-anchor="{{ tick.anchor }}"
+            class="chart-axis-label"
+          >{{ tick.label }}</text>
+        {% endfor %}
+
+        {% if chart.single_point %}
+          {% with p=chart.points.0 %}
+            <line
+              x1="{{ chart.pad_left }}"
+              y1="{{ p.cy }}"
+              x2="{{ chart.pad_right }}"
+              y2="{{ p.cy }}"
+              class="chart-ref-line"
+            />
+          {% endwith %}
+        {% endif %}
+
+        {% for s in chart.series %}
+          {% if s.area_path %}
+            <path d="{{ s.area_path }}" class="chart-area-0" />
+          {% endif %}
+          {% if s.line_path %}
+            <path d="{{ s.line_path }}" class="chart-line chart-series-{{ s.series_idx }}" />
+          {% endif %}
+        {% endfor %}
+
+        {% for s in chart.series %}
+          {% for p in s.points %}
+            <circle
+              cx="{{ p.cx }}"
+              cy="{{ p.cy }}"
+              r="5"
+              tabindex="0"
+              class="chart-dot chart-dot-{{ p.series_idx }}"
+              @mouseenter="activePoint = { date: '{{ p.date_label|escapejs }}', unitPrice: '{{ p.unit_price_label|escapejs }}', recorded: '{{ p.recorded_label|escapejs }}', variation: '{{ p.variation|escapejs }}', store: '{{ p.store|escapejs }}' }"
+              @focus="activePoint = { date: '{{ p.date_label|escapejs }}', unitPrice: '{{ p.unit_price_label|escapejs }}', recorded: '{{ p.recorded_label|escapejs }}', variation: '{{ p.variation|escapejs }}', store: '{{ p.store|escapejs }}' }"
+              @click="activePoint = { date: '{{ p.date_label|escapejs }}', unitPrice: '{{ p.unit_price_label|escapejs }}', recorded: '{{ p.recorded_label|escapejs }}', variation: '{{ p.variation|escapejs }}', store: '{{ p.store|escapejs }}' }"
+              @mouseleave="activePoint = null"
+              @blur="activePoint = null"
+            >
+              <title>{{ p.date_label }} · {{ p.unit_price_label }}/{{ chart.unit_label }}{% if p.variation != "Unspecified" %} ({{ p.variation }}){% endif %}{% if p.store %} @ {{ p.store }}{% endif %}</title>
+            </circle>
+          {% endfor %}
+        {% endfor %}
+      </svg>
+    </div>
+
+    <div class="chart-readout" aria-live="polite">
+      <template x-if="activePoint">
+        <span>
+          <strong x-text="activePoint.date"></strong>
+          · <strong x-text="`${activePoint.unitPrice}/{{ chart.unit_label|escapejs }}`"></strong>
+          <span class="muted" x-text="`(${activePoint.recorded})`"></span>
+          <template x-if="activePoint.variation && activePoint.variation !== 'Unspecified'">
+            <span class="badge badge-variation" x-text="activePoint.variation"></span>
+          </template>
+          <template x-if="activePoint.store">
+            <span class="muted" x-text="`· ${activePoint.store}`"></span>
+          </template>
+        </span>
+      </template>
+      <template x-if="!activePoint">
+        <span class="muted">Tap or hover a point to inspect the price details.</span>
+      </template>
+    </div>
+  </div>
+{% else %}
+  <p class="muted">Record at least one price to see the trend chart.</p>
+{% endif %}

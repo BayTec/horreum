@@ -17,6 +17,7 @@ from horreum import __version__
 from inventory.services import get_dashboard_summary
 
 from .forms import (
+    CurrencySettingsForm,
     HouseholdUserCreateForm,
     LoginForm,
     NotificationSettingsForm,
@@ -31,9 +32,12 @@ from .notifications import (
     update_notification_settings,
 )
 from .services import (
+    get_currency_symbol,
+    get_effective_currency_code,
     get_effective_timezone_name,
     get_household_settings,
     get_timezone_offset_label,
+    update_household_currency,
     update_household_timezone,
 )
 
@@ -102,9 +106,12 @@ def dashboard_view(request):
 def settings_view(request):
     db_engine = connection.vendor
     effective_tz = get_effective_timezone_name()
+    effective_currency = get_effective_currency_code()
+    currency_symbol = get_currency_symbol(effective_currency)
     tz_offset = get_timezone_offset_label(effective_tz)
     local_now = timezone.localtime(timezone.now())
     tz_form = TimezoneSettingsForm(initial={"timezone": effective_tz}, current_tz=effective_tz)
+    currency_form = CurrencySettingsForm(initial={"currency_code": effective_currency})
     household_settings = get_household_settings()
     notif_form = NotificationSettingsForm(
         initial={
@@ -133,6 +140,9 @@ def settings_view(request):
     context = {
         "active_nav": "settings",
         "tz_form": tz_form,
+        "currency_form": currency_form,
+        "effective_currency": effective_currency,
+        "currency_symbol": currency_symbol,
         "notif_form": notif_form,
         "household_settings": household_settings,
         "effective_smtp": get_effective_smtp_config(household_settings),
@@ -146,6 +156,7 @@ def settings_view(request):
             "django_version": django.get_version(),
             "db_engine": "SQLite (WAL)" if db_engine == "sqlite" else db_engine.title(),
             "timezone": f"{effective_tz} ({tz_offset})",
+            "currency": f"{effective_currency} ({currency_symbol})",
             "base_url": settings.HORREUM_BASE_URL or "Auto (from request)",
         },
     }
@@ -165,6 +176,26 @@ def timezone_update_view(request):
             messages.error(request, str(exc))
         else:
             messages.success(request, f"Display timezone set to {tz_name}.")
+        return redirect("core:settings")
+
+    for field_errors in form.errors.values():
+        for error in field_errors:
+            messages.error(request, error)
+    return redirect("core:settings")
+
+
+@login_required
+@require_POST
+def currency_update_view(request):
+    form = CurrencySettingsForm(request.POST)
+    if form.is_valid():
+        currency_code = form.cleaned_data["currency_code"]
+        try:
+            update_household_currency(currency_code)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, f"Display currency set to {currency_code}.")
         return redirect("core:settings")
 
     for field_errors in form.errors.values():

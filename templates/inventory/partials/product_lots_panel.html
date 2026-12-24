@@ -15,6 +15,9 @@
       {% else %}
         <span class="badge badge-ok">Stocked</span>
       {% endif %}
+      {% if price_analytics.stock_value is not None and product.total_quantity > 0 %}
+        <span class="muted">Value: {% if price_analytics.stock_value_is_estimated %}~{% endif %}{{ price_analytics.stock_value|fmt_price:currency_code }}</span>
+      {% endif %}
     </div>
     <div class="card stat-card">
       <span class="stat-label">Minimum</span>
@@ -52,11 +55,17 @@
       x-transition
       x-data="{
         placeQty: '1',
+        placePrice: '',
+        priceMode: 'unit',
         placeUnitId: '{% if default_purchase_unit %}{{ default_purchase_unit.pk }}{% endif %}',
         unitFactors: {
           {% for pu in purchase_units %}
             '{{ pu.pk }}': { name: '{{ pu.name|escapejs }}', factor: {{ pu.conversion_factor }} }{% if not forloop.last %},{% endif %}
           {% endfor %}
+        },
+        selectedUnitName() {
+          const info = this.unitFactors[this.placeUnitId];
+          return info ? info.name : '{{ product.unit|escapejs }}';
         },
         basePreview() {
           const info = this.unitFactors[this.placeUnitId];
@@ -65,6 +74,35 @@
           if (!Number.isFinite(parsed) || parsed <= 0) return '';
           const total = Math.round(parsed * info.factor * 100) / 100;
           return `→ Adds ${total} {{ product.unit|escapejs }} to stock`;
+        },
+        pricePreview() {
+          const qty = parseFloat(String(this.placeQty).replace(',', '.'));
+          const price = parseFloat(String(this.placePrice).replace(',', '.'));
+          if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) return '';
+          const info = this.unitFactors[this.placeUnitId];
+          const factor = info ? info.factor : 1;
+          const baseQty = qty * factor;
+          const unitName = this.selectedUnitName();
+          const sym = '{{ currency_symbol|escapejs }}';
+          const fmtUnit = (v) => `${sym}${v.toFixed(v > 0 && v < 0.01 ? 4 : 2)}`;
+          if (this.priceMode === 'total') {
+            const perSelected = price / qty;
+            const perBase = price / baseQty;
+            if (info) {
+              return `→ ${fmtUnit(perSelected)} / ${unitName} (${fmtUnit(perBase)} / {{ product.unit|escapejs }})`;
+            }
+            return `→ ${fmtUnit(perBase)} / {{ product.unit|escapejs }}`;
+          }
+          const batchTotal = price * qty;
+          const perBase = price / factor;
+          const parts = [];
+          if (info) {
+            parts.push(`${fmtUnit(perBase)} / {{ product.unit|escapejs }}`);
+          }
+          if (qty !== 1 || info) {
+            parts.push(`Batch total: ${sym}${batchTotal.toFixed(2)}`);
+          }
+          return parts.length ? `→ ${parts.join(' · ')}` : '';
         }
       }"
     >
@@ -129,6 +167,25 @@
           </div>
         </div>
 
+        <div class="form-row-2">
+          <div class="field">
+            <label for="prod-place-price" x-text="priceMode === 'total' ? 'Total price for batch ({{ currency_symbol }})' : 'Price per ' + selectedUnitName() + ' ({{ currency_symbol }})'">Price per {{ product.unit }} ({{ currency_symbol }})</label>
+            <div class="price-input-group">
+              <input id="prod-place-price" type="number" name="price" x-model="placePrice" min="0.01" step="any" inputmode="decimal" placeholder="Optional">
+              <select name="price_mode" x-model="priceMode" aria-label="Price applies to">
+                <option value="unit" x-text="'Per ' + selectedUnitName()">Per {{ product.unit }}</option>
+                <option value="total">Total (whole batch)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="prod-place-store">Store <span class="muted">(optional)</span></label>
+            <input id="prod-place-store" type="text" name="store" placeholder="e.g. Local Grocer">
+          </div>
+        </div>
+
+        <p class="unit-conversion-hint" x-show="pricePreview()" x-cloak x-text="pricePreview()"></p>
+
         <div class="field">
           <label for="prod-place-notes">Batch note <span class="muted">(optional)</span></label>
           <input id="prod-place-notes" type="text" name="notes" placeholder="e.g. Opened, batch note">
@@ -181,6 +238,10 @@
                   </span>
                   {% if lot.notes %}
                     <span class="muted">{{ lot.notes }}</span>
+                  {% endif %}
+                  {% if lot.unit_price is not None %}
+                    <span class="badge badge-neutral">{{ lot.unit_price|fmt_unit_price:currency_code }}/{{ product.unit }}</span>
+                    <span class="badge badge-neutral">Batch: {{ lot.total_value|fmt_price:currency_code }}</span>
                   {% endif %}
                 </div>
               </div>
@@ -280,9 +341,13 @@
                     <input type="text" name="variation_name" list="product-variations-list" value="{% if lot.variation %}{{ lot.variation.name }}{% endif %}" placeholder="Optional">
                   </div>
                   <div class="field">
-                    <label>Batch note <span class="muted">(optional)</span></label>
-                    <input type="text" name="notes" value="{{ lot.notes }}">
+                    <label>Unit price ({{ currency_symbol }}/{{ product.unit }}) <span class="muted">(optional)</span></label>
+                    <input type="number" name="unit_price" value="{% if lot.unit_price is not None %}{{ lot.unit_price|fmt_qty }}{% endif %}" min="0" step="any" inputmode="decimal" placeholder="Optional">
                   </div>
+                </div>
+                <div class="field">
+                  <label>Batch note <span class="muted">(optional)</span></label>
+                  <input type="text" name="notes" value="{{ lot.notes }}">
                 </div>
                 <div class="inline-actions">
                   <button type="submit" class="btn btn-primary btn-sm">Save Adjustment</button>
@@ -414,6 +479,12 @@
       </form>
     </div>
   </section>
+
+  <!-- Price History & Trends -->
+  {% include "inventory/partials/product_price_panel.html" %}
+
+  <!-- Usage & Turnover -->
+  {% include "inventory/partials/product_usage_panel.html" %}
 
   <!-- Recent Activity -->
   <section class="card stack-sm">

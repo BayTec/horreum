@@ -17,6 +17,12 @@ class HouseholdSettings(models.Model):
         default="",
         help_text="IANA timezone name for displaying dates and times.",
     )
+    currency_code = models.CharField(
+        max_length=8,
+        blank=True,
+        default="EUR",
+        help_text="ISO currency code for displaying recorded prices.",
+    )
     openfoodfacts_enabled = models.BooleanField(default=True)
 
     # Expiration notification schedule & rules

@@ -10,6 +10,7 @@ Track what you have, where it sits down to the exact shelf spot (with printable 
 - **Shared household access:** First-run `/setup/` wizard creates the initial admin account, with household member management in **Settings**.
 - **Flexible location hierarchy:** Organize `Room / Area → Storage Unit → Shelf → Spot / Container`, bulk-generate shelf grids (e.g. `3 × 4`), and assign short uppercase QR codes.
 - **QR & barcode scanning with printable labels:** Direct `/q/<code>/` URLs for native phone cameras, unified built-in scanner (`html5-qrcode`) for both QR labels and EAN/UPC barcodes with optional OpenFoodFacts auto-fill (supporting variations and detected multi-pack units), and print-ready SVG QR label sheets (`segno`).
+- **Price tracking & usage statistics:** Record purchase prices (per base unit or pack unit, variation, and store) across place, barcode, and shopping put-away flows with configurable household display currency. Inspect price history, monthly consumption, turnover rates, and estimated supply with zero-build inline SVG trend and bar charts on product pages and the `/inventory/stats/` dashboard.
 - **Expiration notifications:** Proactive alerts for expiring and expired stock lots via **ntfy**, signed **webhooks**, or **email (SMTP)** with configurable lead time, daily check hour, cooldown deduplication, test buttons, and a recent dispatch log in **Settings**.
 - **Inventory, hierarchy & stock lots:** Hierarchical categories (`Tools → Hand Tools, Power Tools`), generic `Product` catalog with optional per-batch variations/brands (e.g. `Coffee` → `Dark Roast`, `Decaf`), optional purchase/pack unit conversions (e.g. `1 box = 24 bottle`), and `StockLot` batches across multiple locations and expiry dates. `default_shelf_life_days` is completely optional.
 - **Instant mobile actions with Undo:** One-tap `−1` take, `+1` add, custom take, move (relocate, split, or merge), adjust, and reliable **Undo** directly on QR spot pages and product pages.
@@ -57,7 +58,7 @@ For home networks, run Horreum behind a reverse proxy with TLS (such as Caddy, T
 - **Apps:**
   - `core` — First-run setup, auth, household members, dashboard, PWA manifest/service worker, `/health/`
   - `locations` — Location hierarchy, bulk grid creator, `/q/<code>/`, QR scanner, SVG label sheets
-  - `inventory` — `Category`, `Product`, `StockLot`, `StockEvent` with domain logic isolated in `inventory/services.py`
+  - `inventory` — `Category`, `Product`, `StockLot`, `StockEvent`, `PriceRecord` with domain logic in `inventory/services.py` and analytics/SVG chart builders in `inventory/stats_services.py`
   - `shopping` — `ShoppingListItem`, low-stock/expiring suggestions, put-away flow in `shopping/services.py`
 
 Domain logic is intentionally isolated in per-app `services.py` modules so future REST API (e.g. Django Ninja) and AI agent integrations can reuse it directly.

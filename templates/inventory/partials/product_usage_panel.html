@@ -1,0 +1,37 @@
+{% load inventory_tags %}
+<section id="product-usage-section" class="card stack-md">
+  <div class="card-header-row">
+    <div>
+      <h2>Usage &amp; Turnover</h2>
+      <p class="muted">Monthly consumption based on recorded take events over the last {{ usage_analytics.months }} months.</p>
+    </div>
+    <a href="{% url 'inventory:stats' %}" class="btn btn-secondary btn-sm">All Stats</a>
+  </div>
+
+  <div class="stat-grid" aria-label="Usage summary">
+    <div class="card stat-card stat-card-subtle">
+      <span class="stat-label">Monthly Avg</span>
+      <span class="stat-value stat-value-sm">{{ usage_analytics.monthly_avg|fmt_qty }} <span class="stat-unit">{{ product.unit }}</span></span>
+      <span class="muted">over {{ usage_analytics.active_months }} mo</span>
+    </div>
+    <div class="card stat-card stat-card-subtle">
+      <span class="stat-label">Turnover Rate</span>
+      <span class="stat-value stat-value-sm">{{ usage_analytics.turnover_rate|fmt_qty }}×</span>
+      <span class="muted">cycles / month</span>
+    </div>
+    <div class="card stat-card stat-card-subtle">
+      <span class="stat-label">Est. Supply</span>
+      <span class="stat-value stat-value-sm">
+        {% if usage_analytics.days_of_supply is not None %}{{ usage_analytics.days_of_supply }}d{% else %}—{% endif %}
+      </span>
+      <span class="muted">{% if usage_analytics.days_of_supply == 0 %}Out of stock{% elif usage_analytics.days_of_supply is not None %}At current rate{% else %}No takes yet{% endif %}</span>
+    </div>
+    <div class="card stat-card stat-card-subtle">
+      <span class="stat-label">Consumed ({{ usage_analytics.months }}m)</span>
+      <span class="stat-value stat-value-sm">{{ usage_analytics.total_consumed|fmt_qty }} <span class="stat-unit">{{ product.unit }}</span></span>
+      <span class="muted">{{ usage_analytics.total_take_events }} take{{ usage_analytics.total_take_events|pluralize }}</span>
+    </div>
+  </div>
+
+  {% include "inventory/partials/usage_chart.html" with chart=usage_analytics.chart aria_label="Monthly consumption chart" %}
+</section>
