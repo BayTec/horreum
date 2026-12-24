@@ -9,7 +9,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
 from inventory.forms import build_location_choices
-from inventory.models import Product
+from inventory.models import Product, ProductUnit
 from inventory.services import format_quantity, parse_positive_decimal
 from locations.models import Location
 
@@ -38,15 +38,40 @@ def _first_form_error(form) -> str:
 
 
 def _board_context(*, toast: str | None = None, error: str | None = None) -> dict:
-    all_items = list(ShoppingListItem.objects.select_related("product", "product__category", "added_by"))
+    all_items = list(
+        ShoppingListItem.objects.select_related(
+            "product", "product__category", "purchase_unit", "added_by"
+        )
+    )
     unchecked_items = [item for item in all_items if not item.checked]
     checked_items = [item for item in all_items if item.checked]
     suggestions = get_shopping_suggestions()
+    products = list(
+        Product.objects.select_related("category")
+        .prefetch_related("purchase_units")
+        .order_by("name")
+    )
+    shop_products_meta = {
+        str(prod.pk): {
+            "unit": prod.unit,
+            "purchase_units": [
+                {
+                    "id": str(u.pk),
+                    "name": u.name,
+                    "factor": format_quantity(u.conversion_factor),
+                    "is_default": u.is_default_purchase,
+                }
+                for u in prod.purchase_units.all()
+            ],
+        }
+        for prod in products
+    }
     return {
         "unchecked_items": unchecked_items,
         "checked_items": checked_items,
         "suggestions": suggestions,
-        "products": list(Product.objects.select_related("category").order_by("name")),
+        "products": products,
+        "shop_products_meta": shop_products_meta,
         "unit_choices": [val for val, _ in Product.Unit.choices],
         "toast": toast,
         "error": error,
@@ -104,6 +129,7 @@ def item_add(request):
         item, created = add_shopping_item(
             name=cleaned.get("name") or "",
             product=cleaned.get("product") if cleaned["mode"] == "product" else None,
+            purchase_unit=cleaned.get("purchase_unit") if cleaned["mode"] == "product" else None,
             quantity=cleaned["quantity"],
             unit=cleaned.get("unit") or "",
             source=ShoppingListItem.Source.MANUAL,
@@ -216,6 +242,8 @@ def _build_put_away_rows(items: list[ShoppingListItem]) -> list[dict]:
     for item in items:
         suggested_expiry_iso = ""
         default_location_id = ""
+        purchase_units = []
+        variations = []
         if item.product_id:
             if item.product.default_shelf_life_days:
                 suggested_expiry_iso = (
@@ -223,6 +251,15 @@ def _build_put_away_rows(items: list[ShoppingListItem]) -> list[dict]:
                 ).isoformat()
             if item.product.default_location_id:
                 default_location_id = str(item.product.default_location_id)
+            purchase_units = [
+                {
+                    "id": str(u.pk),
+                    "name": u.name,
+                    "factor": format_quantity(u.conversion_factor),
+                }
+                for u in item.product.purchase_units.all()
+            ]
+            variations = [v.name for v in item.product.variations.all()]
         rows.append(
             {
                 "item": item,
@@ -232,6 +269,10 @@ def _build_put_away_rows(items: list[ShoppingListItem]) -> list[dict]:
                 "expires_at": suggested_expiry_iso,
                 "notes": item.notes,
                 "unit": item.display_unit or Product.Unit.PCS,
+                "purchase_units": purchase_units,
+                "selected_purchase_unit_id": str(item.purchase_unit_id) if item.purchase_unit_id else "",
+                "variations": variations,
+                "variation_name": "",
             }
         )
     return rows
@@ -241,7 +282,8 @@ def _build_put_away_rows(items: list[ShoppingListItem]) -> list[dict]:
 def put_away(request):
     checked_items = list(
         ShoppingListItem.objects.filter(checked=True)
-        .select_related("product", "product__default_location", "product__category")
+        .select_related("product", "product__default_location", "product__category", "purchase_unit")
+        .prefetch_related("product__purchase_units", "product__variations")
     )
     location_choices = build_location_choices("— Unassigned —")
 
@@ -281,6 +323,15 @@ def put_away(request):
                 location = Location.objects.filter(pk=int(loc_raw)).first() if loc_raw.isdigit() else None
                 notes = request.POST.get(f"notes_{item.pk}", "").strip()
                 unit = request.POST.get(f"unit_{item.pk}", "").strip()
+                variation_name = request.POST.get(f"variation_{item.pk}", "").strip()
+
+                purchase_unit = None
+                if item.product_id:
+                    pu_raw = request.POST.get(f"purchase_unit_{item.pk}", "").strip()
+                    if pu_raw.isdigit():
+                        purchase_unit = ProductUnit.objects.filter(
+                            pk=int(pu_raw), product_id=item.product_id
+                        ).first()
 
                 entries.append(
                     {
@@ -291,6 +342,8 @@ def put_away(request):
                         "expires_at": expires_at,
                         "notes": notes,
                         "unit": unit,
+                        "variation_name": variation_name,
+                        "purchase_unit": purchase_unit,
                     }
                 )
             else:

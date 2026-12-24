@@ -18,21 +18,60 @@ from .forms import (
     PlaceStockForm,
     ProductCreateForm,
     ProductForm,
+    ProductUnitForm,
+    build_category_choices,
     build_location_choices,
 )
-from .models import Category, Product, StockEvent, StockLot
+from .models import Category, Product, ProductUnit, ProductVariation, StockEvent, StockLot
 from .services import (
     adjust_lot,
     annotate_products,
+    build_category_tree,
+    create_product_unit,
     filter_products,
+    flatten_category_tree,
     format_quantity,
     get_spot_stock,
     move_lot,
     parse_positive_decimal,
     place_stock,
+    set_default_product_unit,
     take_stock,
     undo_event,
 )
+
+COMMON_PACK_UNITS = [
+    "box",
+    "crate",
+    "pack",
+    "6-pack",
+    "12-pack",
+    "case",
+    "tray",
+    "carton",
+    "bag",
+    "bundle",
+]
+
+
+def _build_products_meta(products: list[Product]) -> dict[str, dict]:
+    meta: dict[str, dict] = {}
+    for prod in products:
+        meta[str(prod.pk)] = {
+            "unit": prod.unit,
+            "shelf_life": prod.default_shelf_life_days,
+            "purchase_units": [
+                {
+                    "id": str(u.pk),
+                    "name": u.name,
+                    "factor": format_quantity(u.conversion_factor),
+                    "is_default": u.is_default_purchase,
+                }
+                for u in prod.purchase_units.all()
+            ],
+            "variations": [v.name for v in prod.variations.all()],
+        }
+    return meta
 
 STATUS_FILTERS = [
     ("", "All"),
@@ -76,13 +115,20 @@ def get_spot_panel_context(
 ) -> dict:
     """Build template context for the spot stock panel on /q/<code>/."""
     spot_stock = get_spot_stock(location)
+    products = list(
+        Product.objects.select_related("category", "category__parent")
+        .prefetch_related("purchase_units", "variations")
+        .order_by("name")
+    )
     return {
         "location": location,
         "direct_lots": spot_stock["direct_lots"],
         "nested_lots": spot_stock["nested_lots"],
         "child_lot_counts": spot_stock["child_lot_counts"],
-        "products": list(Product.objects.select_related("category").order_by("name")),
+        "products": products,
+        "spot_products_meta": _build_products_meta(products),
         "categories": list(Category.objects.all()),
+        "category_choices": build_category_choices("— Uncategorized —"),
         "unit_choices": Product.Unit.choices,
         "location_choices": build_location_choices("— Unassigned —"),
         "toast": toast,
@@ -103,11 +149,38 @@ def get_product_panel_context(
 ) -> dict:
     """Build template context for the stock lots panel on a product detail page."""
     annotated = (
-        annotate_products(Product.objects.select_related("category", "default_location"))
+        annotate_products(
+            Product.objects.select_related("category", "category__parent", "default_location")
+            .prefetch_related("purchase_units", "variations")
+        )
         .get(pk=product.pk)
     )
-    lots = list(annotated.lots.select_related("location"))
-    events = list(annotated.events.select_related("location", "from_location", "user")[:15])
+    lots = list(annotated.lots.select_related("location", "variation"))
+    events = list(annotated.events.select_related("location", "from_location", "variation", "user")[:15])
+    purchase_units = list(annotated.purchase_units.all())
+    variations = list(annotated.variations.all())
+    default_purchase_unit = next((u for u in purchase_units if u.is_default_purchase), None)
+
+    variation_totals: dict[str, Decimal] = {}
+    has_any_variation = False
+    for lot in lots:
+        if lot.variation_id:
+            has_any_variation = True
+            label = lot.variation.name
+        else:
+            label = "Unspecified"
+        variation_totals[label] = variation_totals.get(label, Decimal("0")) + lot.quantity
+
+    variation_summary = []
+    if has_any_variation:
+        variation_summary = [
+            {"label": label, "quantity": qty}
+            for label, qty in sorted(
+                variation_totals.items(),
+                key=lambda pair: (pair[0] == "Unspecified", pair[0].lower()),
+            )
+        ]
+
     suggested_expiry_iso = ""
     if annotated.default_shelf_life_days:
         suggested_expiry_iso = (
@@ -117,6 +190,12 @@ def get_product_panel_context(
         "product": annotated,
         "lots": lots,
         "events": events,
+        "purchase_units": purchase_units,
+        "variations": variations,
+        "default_purchase_unit": default_purchase_unit,
+        "variation_summary": variation_summary,
+        "unit_form": ProductUnitForm(),
+        "common_pack_units": COMMON_PACK_UNITS,
         "location_choices": build_location_choices("— Unassigned —"),
         "suggested_expiry_iso": suggested_expiry_iso,
         "toast": toast,
@@ -197,6 +276,7 @@ def inventory_list(request):
     product_ids = [p.pk for p in products]
     expired_ids: set[int] = set()
     expiring_ids: set[int] = set()
+    active_variations_map: dict[int, list[str]] = {}
     if product_ids:
         expired_ids = set(
             StockLot.objects.filter(product_id__in=product_ids, expires_at__lt=today)
@@ -212,10 +292,18 @@ def inventory_list(request):
             .values_list("product_id", flat=True)
             .distinct()
         )
+        for pid, var_name in (
+            StockLot.objects.filter(product_id__in=product_ids, variation_id__isnull=False)
+            .values_list("product_id", "variation__name")
+            .distinct()
+            .order_by("variation__name")
+        ):
+            active_variations_map.setdefault(pid, []).append(var_name)
 
     for product in products:
         product.has_expired_lot = product.pk in expired_ids
         product.has_expiring_lot = product.pk in expiring_ids
+        product.active_variations = active_variations_map.get(product.pk, [])
         product.is_low_stock = (
             product.min_quantity > 0 and product.total_quantity < product.min_quantity
         )
@@ -226,6 +314,7 @@ def inventory_list(request):
         "products": products,
         "total_product_count": Product.objects.count(),
         "categories": list(Category.objects.all()),
+        "category_choices": build_category_choices("All categories"),
         "location_choices": build_location_choices("All locations"),
         "status_filters": STATUS_FILTERS,
         "query": query,
@@ -256,6 +345,7 @@ def product_create(request):
                     location=init_loc,
                     expires_at=init_exp,
                     notes=init_notes,
+                    variation_name=form.cleaned_data.get("initial_variation") or "",
                     user=request.user,
                 )
             messages.success(request, f"Created product '{product.name}'.")
@@ -362,8 +452,21 @@ def stock_place(request):
             default_location=target_location,
             default_shelf_life_days=cleaned.get("new_product_shelf_life_days"),
         )
+        purchase_unit = None
     else:
         product = cleaned["product"]
+        purchase_unit = cleaned.get("purchase_unit")
+        if purchase_unit is not None and purchase_unit.product_id != product.pk:
+            return _mutation_response(
+                request,
+                context_mode=context_mode,
+                location=spot_location,
+                product=product,
+                error="Selected purchase unit does not belong to this product.",
+                open_place=True,
+            )
+
+    variation_name = (cleaned.get("variation_name") or "").strip()
 
     try:
         lot, event = place_stock(
@@ -372,6 +475,8 @@ def stock_place(request):
             location=target_location,
             expires_at=cleaned.get("expires_at"),
             notes=cleaned.get("notes") or "",
+            variation_name=variation_name,
+            purchase_unit=purchase_unit,
             user=request.user,
         )
     except ValueError as exc:
@@ -385,7 +490,15 @@ def stock_place(request):
         )
 
     loc_label = lot.location.name if lot.location_id else "Unassigned"
-    toast = f"Placed {format_quantity(cleaned['quantity'])} {product.unit} of {product.name} in {loc_label}."
+    prod_label = f"{product.name} ({lot.variation.name})" if lot.variation_id else product.name
+    if purchase_unit is not None:
+        qty_label = (
+            f"{format_quantity(cleaned['quantity'])} {purchase_unit.name} "
+            f"({format_quantity(event.delta)} {product.unit})"
+        )
+    else:
+        qty_label = f"{format_quantity(cleaned['quantity'])} {product.unit}"
+    toast = f"Placed {qty_label} of {prod_label} in {loc_label}."
     return _mutation_response(
         request,
         context_mode=context_mode,
@@ -431,7 +544,7 @@ def lot_take(request, pk: int):
 @login_required
 @require_POST
 def lot_quick_add(request, pk: int):
-    lot = get_object_or_404(StockLot.objects.select_related("product", "location"), pk=pk)
+    lot = get_object_or_404(StockLot.objects.select_related("product", "location", "variation"), pk=pk)
     context_mode = request.POST.get("context", "product").strip().lower()
     spot_location = _get_location_from_code(request.POST.get("location_code", "")) or lot.location
     product = lot.product
@@ -442,6 +555,7 @@ def lot_quick_add(request, pk: int):
             product=product,
             quantity=qty,
             location=lot.location,
+            variation=lot.variation,
             expires_at=lot.expires_at,
             notes=lot.notes,
             user=request.user,
@@ -540,6 +654,7 @@ def lot_adjust(request, pk: int):
             new_quantity=form.cleaned_data["quantity"],
             expires_at=form.cleaned_data.get("expires_at"),
             notes=form.cleaned_data.get("notes") or "",
+            variation_name=form.cleaned_data.get("variation_name") or "",
             user=request.user,
         )
     except ValueError as exc:
@@ -597,11 +712,104 @@ def event_undo(request, pk: int):
     )
 
 
+@login_required
+@require_POST
+def product_unit_add(request, pk: int):
+    product = get_object_or_404(Product, pk=pk)
+    form = ProductUnitForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, _first_form_error(form))
+        return redirect("inventory:product_detail", pk=product.pk)
+
+    try:
+        unit = create_product_unit(
+            product=product,
+            name=form.cleaned_data["name"],
+            conversion_factor=form.cleaned_data["conversion_factor"],
+            is_default_purchase=form.cleaned_data["is_default_purchase"],
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(
+            request,
+            f"Added purchase unit: 1 {unit.name} = {format_quantity(unit.conversion_factor)} {product.unit}.",
+        )
+    return redirect("inventory:product_detail", pk=product.pk)
+
+
+@login_required
+@require_POST
+def product_unit_set_default(request, pk: int, unit_pk: int):
+    product = get_object_or_404(Product, pk=pk)
+    unit = get_object_or_404(ProductUnit, pk=unit_pk, product=product)
+    set_default_product_unit(product_unit=unit)
+    messages.success(request, f"Set '{unit.name}' as the default purchase unit.")
+    return redirect("inventory:product_detail", pk=product.pk)
+
+
+@login_required
+@require_POST
+def product_unit_delete(request, pk: int, unit_pk: int):
+    product = get_object_or_404(Product, pk=pk)
+    unit = get_object_or_404(ProductUnit, pk=unit_pk, product=product)
+    unit_name = unit.name
+    unit.delete()
+    messages.success(request, f"Removed purchase unit '{unit_name}'.")
+    return redirect("inventory:product_detail", pk=product.pk)
+
+
+@login_required
+@require_POST
+def product_variation_delete(request, pk: int, variation_pk: int):
+    product = get_object_or_404(Product, pk=pk)
+    variation = get_object_or_404(ProductVariation, pk=variation_pk, product=product)
+    var_name = variation.name
+    variation.delete()
+    messages.success(request, f"Removed variation '{var_name}'. Existing lots were kept as unspecified.")
+    return redirect("inventory:product_detail", pk=product.pk)
+
+
 def _category_list_context(form=None, error=None) -> dict:
-    categories = Category.objects.annotate(product_count=Count("products")).order_by("sort_order", "name")
+    annotated = list(
+        Category.objects.select_related("parent")
+        .annotate(product_count=Count("products"))
+        .order_by("sort_order", "name")
+    )
+    tree = build_category_tree(annotated)
+    category_rows = flatten_category_tree(tree)
+
+    # Compute rolled-up total product counts (direct + descendants)
+    children_map: dict[int | None, list[int]] = {}
+    direct_counts: dict[int, int] = {}
+    for cat in annotated:
+        direct_counts[cat.pk] = cat.product_count
+        children_map.setdefault(cat.parent_id, []).append(cat.pk)
+
+    total_cache: dict[int, int] = {}
+
+    def calc_total(cat_id: int, seen: set[int]) -> int:
+        if cat_id in total_cache:
+            return total_cache[cat_id]
+        if cat_id in seen:
+            return 0
+        seen.add(cat_id)
+        total = direct_counts.get(cat_id, 0)
+        for child_id in children_map.get(cat_id, []):
+            total += calc_total(child_id, seen)
+        seen.discard(cat_id)
+        total_cache[cat_id] = total
+        return total
+
+    for row in category_rows:
+        cat = row["category"]
+        row["product_count"] = direct_counts.get(cat.pk, 0)
+        row["total_product_count"] = calc_total(cat.pk, set())
+
     return {
         "active_nav": "inventory",
-        "categories": categories,
+        "categories": annotated,
+        "category_rows": category_rows,
         "form": form if form is not None else CategoryForm(),
         "cat_error": error,
     }

@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.urls import reverse
@@ -10,7 +11,14 @@ EXPIRING_SOON_DAYS = 7
 
 
 class Category(models.Model):
-    name = models.CharField(max_length=80, unique=True)
+    name = models.CharField(max_length=80, db_index=True)
+    parent = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="children",
+    )
     sort_order = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -20,6 +28,48 @@ class Category(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def full_path(self) -> str:
+        parts = [self.name]
+        seen: set[int] = set()
+        if self.pk is not None:
+            seen.add(self.pk)
+        curr = self.parent
+        while curr is not None:
+            if curr.pk is not None:
+                if curr.pk in seen:
+                    break
+                seen.add(curr.pk)
+            parts.append(curr.name)
+            curr = curr.parent
+        return " → ".join(reversed(parts))
+
+    def clean(self):
+        super().clean()
+        clean_name = (self.name or "").strip()
+        if not clean_name:
+            raise ValidationError({"name": "Category name is required."})
+        self.name = clean_name
+
+        # Prevent self-parenting and multi-hop cycles
+        if self.pk is not None and self.parent_id is not None:
+            if self.parent_id == self.pk:
+                raise ValidationError({"parent": "A category cannot be its own parent."})
+            seen: set[int] = {self.pk}
+            curr = self.parent
+            while curr is not None:
+                if curr.pk in seen:
+                    raise ValidationError({"parent": "This would create a circular category hierarchy."})
+                seen.add(curr.pk)
+                curr = curr.parent
+
+        # Enforce case-insensitive sibling uniqueness under the same parent
+        siblings = Category.objects.filter(parent_id=self.parent_id, name__iexact=clean_name)
+        if self.pk is not None:
+            siblings = siblings.exclude(pk=self.pk)
+        if siblings.exists():
+            raise ValidationError({"name": "A category with this name already exists at this level."})
 
 
 class Product(models.Model):
@@ -84,10 +134,99 @@ class Product(models.Model):
         return reverse("inventory:product_detail", kwargs={"pk": self.pk})
 
 
+class ProductVariation(models.Model):
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="variations",
+    )
+    name = models.CharField(max_length=120, db_index=True)
+    barcode = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    notes = models.CharField(max_length=240, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "name"],
+                name="unique_product_variation_name",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def clean(self):
+        super().clean()
+        clean_name = (self.name or "").strip()
+        if not clean_name:
+            raise ValidationError({"name": "Variation name is required."})
+        self.name = clean_name
+        if self.product_id is not None:
+            qs = ProductVariation.objects.filter(product_id=self.product_id, name__iexact=clean_name)
+            if self.pk is not None:
+                qs = qs.exclude(pk=self.pk)
+            if qs.exists():
+                raise ValidationError({"name": "This variation already exists for this product."})
+
+
+class ProductUnit(models.Model):
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="purchase_units",
+    )
+    name = models.CharField(max_length=40)
+    conversion_factor = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    is_default_purchase = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-is_default_purchase", "name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "name"],
+                name="unique_product_unit_name",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.conversion_factor} {self.product.unit})"
+
+    def clean(self):
+        super().clean()
+        clean_name = (self.name or "").strip()
+        if not clean_name:
+            raise ValidationError({"name": "Unit name is required."})
+        self.name = clean_name
+        if self.product_id is not None:
+            if clean_name.lower() == self.product.unit.lower():
+                raise ValidationError(
+                    {"name": f"'{clean_name}' is already this product's base unit."}
+                )
+            qs = ProductUnit.objects.filter(product_id=self.product_id, name__iexact=clean_name)
+            if self.pk is not None:
+                qs = qs.exclude(pk=self.pk)
+            if qs.exists():
+                raise ValidationError({"name": "A purchase unit with this name already exists."})
+
+
 class StockLot(models.Model):
     product = models.ForeignKey(
         Product,
         on_delete=models.CASCADE,
+        related_name="lots",
+    )
+    variation = models.ForeignKey(
+        ProductVariation,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
         related_name="lots",
     )
     location = models.ForeignKey(
@@ -112,7 +251,8 @@ class StockLot(models.Model):
 
     def __str__(self) -> str:
         loc = self.location.name if self.location_id else "Unassigned"
-        return f"{self.product.name} ({self.quantity} {self.product.unit}) @ {loc}"
+        label = f"{self.product.name} ({self.variation.name})" if self.variation_id else self.product.name
+        return f"{label} ({self.quantity} {self.product.unit}) @ {loc}"
 
     @property
     def days_until_expiry(self) -> int | None:
@@ -151,6 +291,13 @@ class StockEvent(models.Model):
         Product,
         on_delete=models.CASCADE,
         related_name="events",
+    )
+    variation = models.ForeignKey(
+        ProductVariation,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="stock_events",
     )
     location = models.ForeignKey(
         "locations.Location",

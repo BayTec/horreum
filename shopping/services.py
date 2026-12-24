@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
-from inventory.models import EXPIRING_SOON_DAYS, Product, StockLot
+from inventory.models import EXPIRING_SOON_DAYS, Product, ProductUnit, StockLot
 from inventory.services import (
     annotate_products,
     format_quantity,
@@ -22,6 +22,7 @@ def add_shopping_item(
     *,
     name: str = "",
     product: Product | None = None,
+    purchase_unit: ProductUnit | None = None,
     quantity: Decimal = Decimal("1"),
     unit: str = "",
     source: str = ShoppingListItem.Source.MANUAL,
@@ -33,11 +34,15 @@ def add_shopping_item(
     qty = parse_positive_decimal(quantity)
     clean_notes = (notes or "").strip()
 
+    if purchase_unit is not None:
+        if product is None or purchase_unit.product_id != product.pk:
+            raise ValueError("Selected purchase unit does not belong to this product.")
+
     if product is not None:
         if merge_unchecked:
             existing = (
                 ShoppingListItem.objects.select_for_update()
-                .filter(product=product, checked=False)
+                .filter(product=product, purchase_unit=purchase_unit, checked=False)
                 .first()
             )
             if existing is not None:
@@ -49,9 +54,10 @@ def add_shopping_item(
 
         item = ShoppingListItem.objects.create(
             product=product,
+            purchase_unit=purchase_unit,
             name=product.name[:160],
             quantity=qty,
-            unit=product.unit,
+            unit=purchase_unit.name if purchase_unit is not None else product.unit,
             source=source,
             notes=clean_notes,
             added_by=user,
@@ -267,6 +273,8 @@ def put_away_checked_items(*, entries: list[dict], user=None) -> dict:
                 location=location,
                 expires_at=expires_at,
                 notes=notes,
+                variation_name=(entry.get("variation_name") or "").strip(),
+                purchase_unit=entry.get("purchase_unit"),
                 user=user,
             )
             item.delete()

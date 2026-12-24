@@ -10,8 +10,11 @@
                 <div class="item-title-row">
                   <span class="item-name">{{ product.name }}</span>
                   {% if product.category %}
-                    <span class="badge badge-neutral">{{ product.category.name }}</span>
+                    <span class="badge badge-neutral">{{ product.category.full_path }}</span>
                   {% endif %}
+                  {% for var_name in product.active_variations %}
+                    <span class="badge badge-variation">{{ var_name }}</span>
+                  {% endfor %}
                 </div>
                 <div class="item-meta">
                   <span class="muted">

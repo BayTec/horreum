@@ -2,21 +2,24 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from locations.models import Location
 
-from .models import Category, Product, StockEvent, StockLot
+from .models import Category, Product, ProductUnit, ProductVariation, StockEvent, StockLot
 from .services import (
     adjust_lot,
+    create_product_unit,
     filter_products,
     format_quantity,
     get_dashboard_summary,
     get_spot_stock,
     move_lot,
     place_stock,
+    set_default_product_unit,
     take_stock,
     undo_event,
 )
@@ -550,3 +553,222 @@ class InventoryViewTests(TestCase):
         self.assertContains(prod_take, 'hx-swap-oob="true"')
         self.assertContains(prod_take, "toast-undo-btn")
         self.assertContains(prod_take, 'hx-target="#product-lots-section"')
+
+
+class RichInventoryModelTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_superuser(
+            username="owner",
+            email="owner@example.com",
+            password="Owner!Password#1",
+        )
+        self.garage = Location.objects.create(name="Garage", kind=Location.Kind.ROOM, code="GARAGE")
+        self.rack = Location.objects.create(
+            name="Rack 1", parent=self.garage, kind=Location.Kind.SHELF, code="RACK1"
+        )
+        self.tools = Category.objects.create(name="Tools", sort_order=1)
+        self.hand_tools = Category.objects.create(name="Hand Tools", parent=self.tools, sort_order=1)
+        self.power_tools = Category.objects.create(name="Power Tools", parent=self.tools, sort_order=2)
+        self.garden = Category.objects.create(name="Garden", sort_order=2)
+        self.juice = Product.objects.create(
+            name="Juice",
+            unit=Product.Unit.BOTTLE,
+            default_location=self.garage,
+        )
+
+    def test_category_hierarchy_validation_and_filtering(self):
+        self.assertEqual(self.hand_tools.full_path, "Tools → Hand Tools")
+
+        # Self-parent cycle rejected
+        self.tools.parent = self.tools
+        with self.assertRaises(ValidationError):
+            self.tools.clean()
+        self.tools.parent = None
+
+        # Multi-hop cycle rejected
+        self.tools.parent = self.hand_tools
+        with self.assertRaises(ValidationError):
+            self.tools.clean()
+        self.tools.parent = None
+
+        # Case-insensitive duplicate sibling rejected
+        dup = Category(name="hand tools", parent=self.tools)
+        with self.assertRaises(ValidationError):
+            dup.clean()
+
+        # Same subcategory name under a DIFFERENT parent is allowed
+        garden_hand_tools = Category(name="Hand Tools", parent=self.garden)
+        garden_hand_tools.clean()
+        garden_hand_tools.save()
+        self.assertEqual(garden_hand_tools.full_path, "Garden → Hand Tools")
+
+        # Filtering by parent includes products from parent + subcategories with exact totals
+        wrench = Product.objects.create(name="Wrench", category=self.hand_tools, unit=Product.Unit.PCS)
+        drill = Product.objects.create(name="Drill", category=self.power_tools, unit=Product.Unit.PCS)
+        place_stock(product=wrench, quantity=Decimal("3"), location=self.garage)
+        place_stock(product=wrench, quantity=Decimal("2"), location=self.rack)
+        place_stock(product=drill, quantity=Decimal("1"), location=self.garage)
+
+        by_parent = list(filter_products(category_id=self.tools.pk))
+        self.assertEqual([p.name for p in by_parent], ["Drill", "Wrench"])
+        wrench_row = next(p for p in by_parent if p.pk == wrench.pk)
+        self.assertEqual(wrench_row.total_quantity, Decimal("5.00"))
+
+        # Deleting parent promotes children to top-level (SET_NULL)
+        self.tools.delete()
+        self.hand_tools.refresh_from_db()
+        self.assertIsNone(self.hand_tools.parent_id)
+
+    def test_variations_separate_lots_search_move_adjust_and_undo(self):
+        lot_a, _ = place_stock(
+            product=self.juice,
+            quantity=Decimal("12"),
+            location=self.garage,
+            variation_name="Brand A",
+            user=self.user,
+        )
+        lot_b, _ = place_stock(
+            product=self.juice,
+            quantity=Decimal("6"),
+            location=self.garage,
+            variation_name="Brand B",
+            user=self.user,
+        )
+        self.assertNotEqual(lot_a.pk, lot_b.pk)
+        self.assertEqual(ProductVariation.objects.filter(product=self.juice).count(), 2)
+
+        # Search by variation name finds Juice with exact total (18, not doubled)
+        found = list(filter_products(search="Brand A"))
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].pk, self.juice.pk)
+        self.assertEqual(found[0].total_quantity, Decimal("18.00"))
+
+        # Case-insensitive merge stays on same variation
+        lot_a2, _ = place_stock(
+            product=self.juice,
+            quantity=Decimal("4"),
+            location=self.garage,
+            variation_name="brand a",
+            user=self.user,
+        )
+        self.assertEqual(lot_a2.pk, lot_a.pk)
+        self.assertEqual(lot_a2.quantity, Decimal("16.00"))
+
+        # Partial move preserves variation
+        moved, ev_move = move_lot(
+            lot=lot_a2,
+            target_location=self.rack,
+            quantity=Decimal("6"),
+            user=self.user,
+        )
+        self.assertEqual(moved.variation.name, "Brand A")
+        undo_event(event=ev_move, user=self.user)
+        lot_a2.refresh_from_db()
+        self.assertEqual(lot_a2.quantity, Decimal("16.00"))
+
+        # Adjust variation and undo restores previous variation
+        updated, ev_adj = adjust_lot(
+            lot=lot_b,
+            new_quantity=Decimal("6"),
+            variation_name="Brand C",
+            user=self.user,
+        )
+        self.assertEqual(updated.variation.name, "Brand C")
+        undo_event(event=ev_adj, user=self.user)
+        updated.refresh_from_db()
+        self.assertEqual(updated.variation.name, "Brand B")
+
+        # Deplete + delete variation before undo still restores lot cleanly without crashing
+        rem, ev_take = take_stock(lot=updated, quantity=Decimal("6"), user=self.user)
+        self.assertIsNone(rem)
+        ProductVariation.objects.filter(name="Brand B").delete()
+        undo_event(event=ev_take, user=self.user)
+        restored = StockLot.objects.get(product=self.juice, location=self.garage, quantity=Decimal("6.00"))
+        self.assertIsNone(restored.variation_id)
+
+    def test_purchase_units_conversion_undo_and_views(self):
+        self.client.force_login(self.user)
+
+        # Create box = 24 bottles (default)
+        box = create_product_unit(
+            product=self.juice,
+            name="box",
+            conversion_factor=Decimal("24"),
+            is_default_purchase=True,
+        )
+        self.assertTrue(box.is_default_purchase)
+
+        # Reject duplicate name and base unit name
+        with self.assertRaises(ValueError):
+            create_product_unit(product=self.juice, name="BOX", conversion_factor=Decimal("12"))
+        with self.assertRaises(ValueError):
+            create_product_unit(product=self.juice, name="bottle", conversion_factor=Decimal("1"))
+
+        # Setting another unit as default clears previous default
+        six_pack = create_product_unit(
+            product=self.juice,
+            name="6-pack",
+            conversion_factor=Decimal("6"),
+            is_default_purchase=False,
+        )
+        set_default_product_unit(product_unit=six_pack)
+        box.refresh_from_db()
+        six_pack.refresh_from_db()
+        self.assertFalse(box.is_default_purchase)
+        self.assertTrue(six_pack.is_default_purchase)
+
+        # Placing 1 box adds 24 bottles; undo removes all 24
+        lot, ev_add = place_stock(
+            product=self.juice,
+            quantity=Decimal("1"),
+            location=self.garage,
+            variation_name="Brand A",
+            purchase_unit=box,
+            user=self.user,
+        )
+        self.assertEqual(lot.quantity, Decimal("24.00"))
+        self.assertEqual(ev_add.delta, Decimal("24.00"))
+        undo_event(event=ev_add, user=self.user)
+        self.assertEqual(StockLot.objects.count(), 0)
+
+        # Fractional 0.5 box adds 12 bottles
+        lot_half, _ = place_stock(
+            product=self.juice,
+            quantity=Decimal("0.5"),
+            location=self.garage,
+            variation_name="Brand A",
+            purchase_unit=box,
+            user=self.user,
+        )
+        self.assertEqual(lot_half.quantity, Decimal("12.00"))
+
+        # Quick +1 keeps the same variation
+        self.client.post(
+            reverse("inventory:lot_quick_add", args=[lot_half.pk]),
+            {"context": "product", "quantity": "1"},
+            HTTP_HX_REQUEST="true",
+        )
+        lot_half.refresh_from_db()
+        self.assertEqual(lot_half.quantity, Decimal("13.00"))
+        self.assertEqual(lot_half.variation.name, "Brand A")
+
+        # Views expose purchase_units and variations metadata
+        detail = self.client.get(reverse("inventory:product_detail", args=[self.juice.pk]))
+        self.assertContains(detail, "1 box = 24 bottle")
+        self.assertContains(detail, "Brand A")
+        spot = self.client.get(reverse("qr_spot", args=[self.garage.code]))
+        self.assertContains(spot, "spot-products-meta")
+        self.assertContains(spot, "Brand A")
+
+        # View endpoints for adding/setting default/deleting unit & variation
+        add_res = self.client.post(
+            reverse("inventory:product_unit_add", args=[self.juice.pk]),
+            {"name": "tray", "conversion_factor": "12", "is_default_purchase": ""},
+        )
+        self.assertRedirects(add_res, reverse("inventory:product_detail", args=[self.juice.pk]))
+        tray = ProductUnit.objects.get(product=self.juice, name="tray")
+        del_res = self.client.post(
+            reverse("inventory:product_unit_delete", args=[self.juice.pk, tray.pk])
+        )
+        self.assertRedirects(del_res, reverse("inventory:product_detail", args=[self.juice.pk]))
+        self.assertFalse(ProductUnit.objects.filter(pk=tray.pk).exists())

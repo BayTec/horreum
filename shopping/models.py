@@ -18,6 +18,13 @@ class ShoppingListItem(models.Model):
         on_delete=models.SET_NULL,
         related_name="shopping_items",
     )
+    purchase_unit = models.ForeignKey(
+        "inventory.ProductUnit",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="shopping_items",
+    )
     name = models.CharField(max_length=160)
     quantity = models.DecimalField(
         max_digits=10,
@@ -56,4 +63,6 @@ class ShoppingListItem(models.Model):
 
     @property
     def display_unit(self) -> str:
+        if self.purchase_unit_id:
+            return self.purchase_unit.name
         return self.product.unit if self.product_id else self.unit

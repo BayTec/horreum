@@ -1935,3 +1935,88 @@ h3 {
 .field-action {
   min-width: 190px;
 }
+
+/* Rich Inventory: Variations, Hierarchy & Purchase Units */
+.badge-variation {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid rgba(31, 95, 74, 0.25);
+  gap: 0.25rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .badge-variation {
+    border-color: rgba(59, 156, 123, 0.35);
+  }
+}
+
+.variation-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.variation-pill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.variation-pill-form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.pill-remove-btn {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0 0 0 0.15rem;
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+.pill-remove-btn:hover {
+  opacity: 1;
+  color: var(--danger);
+}
+
+.unit-conversion-hint {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius-sm);
+}
+
+.shop-unit-select {
+  min-height: 36px;
+  max-width: 155px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.shop-unit-select:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+  border-color: var(--primary);
+}
+
+.unit-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.25rem;
+}

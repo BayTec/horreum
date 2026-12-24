@@ -90,15 +90,20 @@
         </div>
         <div class="form-row-2">
           <div class="field">
+            <label for="{{ form.initial_variation.id_for_label }}">{{ form.initial_variation.label }} <span class="muted">(optional)</span></label>
+            {{ form.initial_variation }}
+            {% if form.initial_variation.errors %}<ul class="field-errors">{% for e in form.initial_variation.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+          <div class="field">
             <label for="{{ form.initial_expires_at.id_for_label }}">{{ form.initial_expires_at.label }} <span class="muted">(optional)</span></label>
             {{ form.initial_expires_at }}
             {% if form.initial_expires_at.errors %}<ul class="field-errors">{% for e in form.initial_expires_at.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
           </div>
-          <div class="field">
-            <label for="{{ form.initial_notes.id_for_label }}">{{ form.initial_notes.label }} <span class="muted">(optional)</span></label>
-            {{ form.initial_notes }}
-            {% if form.initial_notes.errors %}<ul class="field-errors">{% for e in form.initial_notes.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-          </div>
+        </div>
+        <div class="field">
+          <label for="{{ form.initial_notes.id_for_label }}">{{ form.initial_notes.label }} <span class="muted">(optional)</span></label>
+          {{ form.initial_notes }}
+          {% if form.initial_notes.errors %}<ul class="field-errors">{% for e in form.initial_notes.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
         </div>
       </div>
     {% endif %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load inventory_tags %}
 {% block title %}{{ product.name }} · Horreum{% endblock %}
 
 {% block content %}
@@ -13,7 +14,7 @@
     <h1>{{ product.name }}</h1>
     <div class="meta-row">
       {% if product.category %}
-        <span class="badge badge-ok">{{ product.category.name }}</span>
+        <span class="badge badge-ok">{{ product.category.full_path }}</span>
       {% else %}
         <span class="badge badge-neutral">Uncategorized</span>
       {% endif %}
@@ -61,6 +62,14 @@
         >
         <button type="button" class="qty-stepper-btn" @click="step(1)" aria-label="Increase quantity">+</button>
       </div>
+      {% if purchase_units %}
+        <select name="purchase_unit" class="shop-unit-select" aria-label="Unit to add to shopping list">
+          <option value="">{{ product.unit }}</option>
+          {% for pu in purchase_units %}
+            <option value="{{ pu.pk }}"{% if default_purchase_unit and pu.pk == default_purchase_unit.pk %} selected{% endif %}>{{ pu.name }} ({{ pu.conversion_factor|fmt_qty }} {{ product.unit }})</option>
+          {% endfor %}
+        </select>
+      {% endif %}
       <button type="submit" class="btn btn-secondary btn-sm">+ Shop</button>
     </form>
     <a href="{% url 'inventory:product_edit' pk=product.pk %}" class="btn btn-secondary btn-sm">Edit</a>

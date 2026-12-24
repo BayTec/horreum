@@ -27,10 +27,15 @@
         {% if form.name.errors %}<ul class="field-errors">{% for e in form.name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
       </div>
       <div class="field">
-        <label for="{{ form.sort_order.id_for_label }}">Sort order</label>
-        {{ form.sort_order }}
-        {% if form.sort_order.errors %}<ul class="field-errors">{% for e in form.sort_order.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <label for="{{ form.parent.id_for_label }}">Parent category <span class="muted">(optional)</span></label>
+        {{ form.parent }}
+        {% if form.parent.errors %}<ul class="field-errors">{% for e in form.parent.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
       </div>
+    </div>
+    <div class="field field-short">
+      <label for="{{ form.sort_order.id_for_label }}">Sort order</label>
+      {{ form.sort_order }}
+      {% if form.sort_order.errors %}<ul class="field-errors">{% for e in form.sort_order.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
     </div>
     <div class="inline-actions">
       <button type="submit" class="btn btn-primary">Save Changes</button>

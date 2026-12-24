@@ -5,7 +5,43 @@
   {% endif %}
 
   <!-- Quick Add Card -->
-  <section class="card stack-sm" x-data="{ mode: 'adhoc' }">
+  {{ shop_products_meta|json_script:"shop-products-meta" }}
+  <section
+    class="card stack-sm"
+    x-data="{
+      mode: 'adhoc',
+      meta: {},
+      selectedProductId: '',
+      selectedUnitId: '',
+      init() {
+        const el = document.getElementById('shop-products-meta');
+        if (el) {
+          try {
+            this.meta = JSON.parse(el.textContent || '{}');
+          } catch (e) {
+            this.meta = {};
+          }
+        }
+      },
+      currentMeta() {
+        return this.meta[this.selectedProductId] || null;
+      },
+      availableUnits() {
+        const m = this.currentMeta();
+        return m && Array.isArray(m.purchase_units) ? m.purchase_units : [];
+      },
+      baseUnit() {
+        const m = this.currentMeta();
+        return m ? m.unit : '';
+      },
+      onProductChange(selectEl) {
+        this.selectedProductId = selectEl.value || '';
+        const units = this.availableUnits();
+        const def = units.find(u => u.is_default);
+        this.selectedUnitId = def ? String(def.id) : '';
+      }
+    }"
+  >
     <div class="card-header-row">
       <h2>Add Item</h2>
       {% if products %}
@@ -55,16 +91,27 @@
         <div class="form-row-2" x-show="mode === 'product'" x-cloak>
           <div class="field">
             <label for="shop-product">Product</label>
-            <select id="shop-product" name="product">
+            <select id="shop-product" name="product" @change="onProductChange($event.target)">
               <option value="">— Select a product —</option>
               {% for prod in products %}
                 <option value="{{ prod.pk }}">{{ prod.name }} ({{ prod.unit }}){% if prod.category %} · {{ prod.category.name }}{% endif %}</option>
               {% endfor %}
             </select>
           </div>
-          <div class="field">
-            <label for="shop-qty-prod">Quantity</label>
-            <input id="shop-qty-prod" type="number" name="quantity" value="1" min="0.01" step="any" inputmode="decimal" :disabled="mode !== 'product'">
+          <div class="inline-form-row">
+            <div class="field field-short">
+              <label for="shop-qty-prod">Quantity</label>
+              <input id="shop-qty-prod" type="number" name="quantity" value="1" min="0.01" step="any" inputmode="decimal" :disabled="mode !== 'product'">
+            </div>
+            <div class="field field-grow" x-show="availableUnits().length > 0" x-cloak>
+              <label for="shop-prod-unit">Unit</label>
+              <select id="shop-prod-unit" name="purchase_unit" x-model="selectedUnitId" :disabled="mode !== 'product'">
+                <option value="" x-text="baseUnit()">base</option>
+                <template x-for="u in availableUnits()" :key="u.id">
+                  <option :value="u.id" x-text="`${u.name} (${u.factor} ${baseUnit()})`"></option>
+                </template>
+              </select>
+            </div>
           </div>
         </div>
       {% endif %}

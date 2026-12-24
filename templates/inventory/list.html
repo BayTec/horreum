@@ -46,9 +46,8 @@
       <div class="field">
         <label for="filter-category" class="sr-only">Category</label>
         <select id="filter-category" name="category" aria-label="Filter by category">
-          <option value="">All categories</option>
-          {% for cat in categories %}
-            <option value="{{ cat.pk }}"{% if selected_category == cat.pk|stringformat:"s" %} selected{% endif %}>{{ cat.name }}</option>
+          {% for value, label in category_choices %}
+            <option value="{{ value }}"{% if selected_category == value %} selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
       </div>

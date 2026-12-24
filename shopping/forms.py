@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django import forms
 
-from inventory.models import Product
+from inventory.models import Product, ProductUnit
 
 
 class AddShoppingItemForm(forms.Form):
@@ -13,6 +13,7 @@ class AddShoppingItemForm(forms.Form):
 
     mode = forms.ChoiceField(choices=MODE_CHOICES, initial="adhoc", required=False)
     product = forms.ModelChoiceField(queryset=Product.objects.all(), required=False)
+    purchase_unit = forms.ModelChoiceField(queryset=ProductUnit.objects.all(), required=False)
     name = forms.CharField(max_length=160, required=False)
     quantity = forms.DecimalField(
         max_digits=10,

@@ -6,8 +6,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from inventory.models import Product, StockEvent, StockLot
-from inventory.services import place_stock
+from inventory.models import Product, ProductUnit, StockEvent, StockLot
+from inventory.services import create_product_unit, place_stock
 from locations.models import Location
 
 from .models import ShoppingListItem
@@ -376,3 +376,88 @@ class ShoppingViewTests(TestCase):
         self.assertEqual(dash.status_code, 200)
         self.assertEqual(dash.context["summary"]["shopping_open"], 1)
         self.assertContains(dash, "Shopping List (1)")
+
+    def test_shopping_purchase_units_and_put_away_conversion_with_variation(self):
+        self.client.force_login(self.user)
+        juice = Product.objects.create(
+            name="Juice",
+            unit=Product.Unit.BOTTLE,
+            default_location=self.pantry,
+        )
+        box = create_product_unit(
+            product=juice,
+            name="box",
+            conversion_factor=Decimal("24"),
+            is_default_purchase=True,
+        )
+
+        # Adding 1 box and 12 bottles stays as two separate shopping lines
+        detail_url = reverse("inventory:product_detail", args=[juice.pk])
+        res_box = self.client.post(
+            reverse("shopping:item_add"),
+            {
+                "mode": "product",
+                "product": juice.pk,
+                "purchase_unit": box.pk,
+                "quantity": "1",
+                "next": detail_url,
+            },
+            follow=True,
+        )
+        self.assertRedirects(res_box, detail_url)
+        self.assertContains(res_box, "Added 1 box of Juice to your shopping list.")
+
+        res_base = self.client.post(
+            reverse("shopping:item_add"),
+            {
+                "mode": "product",
+                "product": juice.pk,
+                "purchase_unit": "",
+                "quantity": "12",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(res_base.status_code, 200)
+        self.assertEqual(ShoppingListItem.objects.filter(product=juice).count(), 2)
+
+        box_item = ShoppingListItem.objects.get(product=juice, purchase_unit=box)
+        base_item = ShoppingListItem.objects.get(product=juice, purchase_unit__isnull=True)
+        self.assertEqual(box_item.display_unit, "box")
+        self.assertEqual(base_item.display_unit, "bottle")
+
+        toggle_item_checked(item=box_item)
+        toggle_item_checked(item=base_item)
+
+        # Put-away GET must pre-select box for box_item and base ("") for base_item
+        get_res = self.client.get(reverse("shopping:put_away"))
+        rows_by_id = {row["item"].pk: row for row in get_res.context["rows"]}
+        self.assertEqual(rows_by_id[box_item.pk]["selected_purchase_unit_id"], str(box.pk))
+        self.assertEqual(rows_by_id[base_item.pk]["selected_purchase_unit_id"], "")
+
+        # Put-away POST converts 1 box -> 24 bottles with variation, and keeps 12 bottles as 12
+        post_res = self.client.post(
+            reverse("shopping:put_away"),
+            {
+                "item_ids": [str(box_item.pk), str(base_item.pk)],
+                f"action_{box_item.pk}": "place",
+                f"quantity_{box_item.pk}": "1",
+                f"purchase_unit_{box_item.pk}": str(box.pk),
+                f"variation_{box_item.pk}": "Brand A",
+                f"location_{box_item.pk}": str(self.pantry.pk),
+                f"expires_at_{box_item.pk}": "",
+                f"notes_{box_item.pk}": "",
+                f"action_{base_item.pk}": "place",
+                f"quantity_{base_item.pk}": "12",
+                f"purchase_unit_{base_item.pk}": "",
+                f"variation_{base_item.pk}": "Brand B",
+                f"location_{base_item.pk}": str(self.pantry.pk),
+                f"expires_at_{base_item.pk}": "",
+                f"notes_{base_item.pk}": "",
+            },
+        )
+        self.assertRedirects(post_res, reverse("shopping:list"))
+        self.assertEqual(ShoppingListItem.objects.count(), 0)
+        lot_a = StockLot.objects.get(product=juice, variation__name="Brand A")
+        lot_b = StockLot.objects.get(product=juice, variation__name="Brand B")
+        self.assertEqual(lot_a.quantity, Decimal("24.00"))
+        self.assertEqual(lot_b.quantity, Decimal("12.00"))

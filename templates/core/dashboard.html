@@ -77,6 +77,9 @@
           <div class="activity-main">
             <div class="meta-row">
               <a href="{% url 'inventory:product_detail' pk=lot.product.pk %}" class="lot-name-link">{{ lot.product.name }}</a>
+              {% if lot.variation %}
+                <span class="badge badge-variation">{{ lot.variation.name }}</span>
+              {% endif %}
               <span class="qty-pill">{{ lot.quantity|fmt_qty }} <span class="qty-unit">{{ lot.product.unit }}</span></span>
               <span class="badge {{ lot|expiry_badge_class }}">{{ lot|expiry_label }}</span>
             </div>
@@ -148,6 +151,9 @@
                 <span class="badge badge-neutral">Adjusted</span>
               {% endif %}
               <a href="{% url 'inventory:product_detail' pk=ev.product.pk %}" class="lot-name-link">{{ ev.product.name }}</a>
+              {% if ev.variation %}
+                <span class="badge badge-variation">{{ ev.variation.name }}</span>
+              {% endif %}
               <span class="muted">
                 {% if ev.action == "move" %}{{ ev.delta|fmt_qty }}{% else %}{% if ev.delta > 0 %}+{% endif %}{{ ev.delta|fmt_qty }}{% endif %} {{ ev.product.unit }}
               </span>

@@ -7,6 +7,53 @@
     mode: '{% if products %}existing{% else %}new{% endif %}',
     expiryTouched: false,
     expiresAt: '',
+    productsMeta: {},
+    selectedProductId: '',
+    placeQty: '1',
+    selectedUnitId: '',
+    init() {
+      const el = document.getElementById('spot-products-meta');
+      if (el) {
+        try {
+          this.productsMeta = JSON.parse(el.textContent || '{}');
+        } catch (e) {
+          this.productsMeta = {};
+        }
+      }
+    },
+    currentMeta() {
+      return this.productsMeta[this.selectedProductId] || null;
+    },
+    availableUnits() {
+      const meta = this.currentMeta();
+      return meta && Array.isArray(meta.purchase_units) ? meta.purchase_units : [];
+    },
+    availableVariations() {
+      const meta = this.currentMeta();
+      return meta && Array.isArray(meta.variations) ? meta.variations : [];
+    },
+    baseUnitLabel() {
+      const meta = this.currentMeta();
+      return meta ? meta.unit : '';
+    },
+    conversionPreview() {
+      const meta = this.currentMeta();
+      if (!meta || !this.selectedUnitId) return '';
+      const unitObj = this.availableUnits().find(u => String(u.id) === String(this.selectedUnitId));
+      if (!unitObj) return '';
+      const parsed = parseFloat(String(this.placeQty).replace(',', '.'));
+      const factor = parseFloat(String(unitObj.factor));
+      if (!Number.isFinite(parsed) || parsed <= 0 || !Number.isFinite(factor)) return '';
+      const total = Math.round(parsed * factor * 100) / 100;
+      return `→ Adds ${total} ${meta.unit} to stock`;
+    },
+    onProductChange(selectEl) {
+      this.selectedProductId = selectEl.value || '';
+      const units = this.availableUnits();
+      const def = units.find(u => u.is_default);
+      this.selectedUnitId = def ? String(def.id) : '';
+      this.suggestExpiry(selectEl);
+    },
     suggestExpiry(selectEl) {
       if (this.expiryTouched) return;
       const opt = selectEl.options[selectEl.selectedIndex];
@@ -24,6 +71,7 @@
     }
   }"
 >
+  {{ spot_products_meta|json_script:"spot-products-meta" }}
   <div class="card-header-row">
     <div>
       <h2>Items in this spot <span class="muted">({{ direct_lots|length }})</span></h2>
@@ -67,7 +115,7 @@
       {% if products %}
         <div class="field" x-show="mode === 'existing'">
           <label for="spot-place-product">Product</label>
-          <select id="spot-place-product" name="product" @change="suggestExpiry($event.target)">
+          <select id="spot-place-product" name="product" @change="onProductChange($event.target)">
             <option value="">— Select a product —</option>
             {% for prod in products %}
               <option
@@ -98,9 +146,8 @@
           <div class="field">
             <label for="spot-new-cat">Category <span class="muted">(optional)</span></label>
             <select id="spot-new-cat" name="new_product_category">
-              <option value="">— Uncategorized —</option>
-              {% for cat in categories %}
-                <option value="{{ cat.pk }}">{{ cat.name }}</option>
+              {% for value, label in category_choices %}
+                <option value="{{ value }}">{{ label }}</option>
               {% endfor %}
             </select>
           </div>
@@ -112,9 +159,20 @@
       </div>
 
       <div class="form-row-2">
-        <div class="field">
-          <label for="spot-place-qty">Quantity</label>
-          <input id="spot-place-qty" type="number" name="quantity" value="1" min="0.01" step="any" inputmode="decimal" required>
+        <div class="inline-form-row">
+          <div class="field field-short">
+            <label for="spot-place-qty">Quantity</label>
+            <input id="spot-place-qty" type="number" name="quantity" x-model="placeQty" value="1" min="0.01" step="any" inputmode="decimal" required>
+          </div>
+          <div class="field field-grow" x-show="mode === 'existing' && availableUnits().length > 0" x-cloak>
+            <label for="spot-place-unit">Unit</label>
+            <select id="spot-place-unit" name="purchase_unit" x-model="selectedUnitId">
+              <option value="" x-text="`${baseUnitLabel()} (base)`">base</option>
+              <template x-for="u in availableUnits()" :key="u.id">
+                <option :value="u.id" x-text="`${u.name} (${u.factor} ${baseUnitLabel()})`"></option>
+              </template>
+            </select>
+          </div>
         </div>
         <div class="field">
           <label for="spot-place-exp">Expiry date <span class="muted">(optional)</span></label>
@@ -128,9 +186,22 @@
         </div>
       </div>
 
-      <div class="field">
-        <label for="spot-place-notes">Batch note <span class="muted">(optional)</span></label>
-        <input id="spot-place-notes" type="text" name="notes" placeholder="e.g. Opened, brand, pack size">
+      <p class="unit-conversion-hint" x-show="mode === 'existing' && conversionPreview()" x-cloak x-text="conversionPreview()"></p>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="spot-place-variation">Brand / variation <span class="muted">(optional)</span></label>
+          <input id="spot-place-variation" type="text" name="variation_name" list="spot-variation-options" placeholder="e.g. Store Brand, Organic, Dark Roast">
+          <datalist id="spot-variation-options">
+            <template x-for="vName in availableVariations()" :key="vName">
+              <option :value="vName"></option>
+            </template>
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="spot-place-notes">Batch note <span class="muted">(optional)</span></label>
+          <input id="spot-place-notes" type="text" name="notes" placeholder="e.g. Opened, batch note">
+        </div>
       </div>
 
       <div class="inline-actions">
@@ -149,8 +220,11 @@
             <div class="lot-info">
               <div class="lot-title-row">
                 <a href="{% url 'inventory:product_detail' pk=lot.product.pk %}" class="lot-name-link">{{ lot.product.name }}</a>
+                {% if lot.variation %}
+                  <span class="badge badge-variation">{{ lot.variation.name }}</span>
+                {% endif %}
                 {% if lot.product.category %}
-                  <span class="badge badge-neutral">{{ lot.product.category.name }}</span>
+                  <span class="badge badge-neutral">{{ lot.product.category.full_path }}</span>
                 {% endif %}
               </div>
               <div class="item-meta">
@@ -260,9 +334,15 @@
                   <input type="date" name="expires_at" value="{% if lot.expires_at %}{{ lot.expires_at|date:'Y-m-d' }}{% endif %}">
                 </div>
               </div>
-              <div class="field">
-                <label>Batch note <span class="muted">(optional)</span></label>
-                <input type="text" name="notes" value="{{ lot.notes }}">
+              <div class="form-row-2">
+                <div class="field">
+                  <label>Brand / variation <span class="muted">(optional)</span></label>
+                  <input type="text" name="variation_name" value="{% if lot.variation %}{{ lot.variation.name }}{% endif %}" placeholder="Optional">
+                </div>
+                <div class="field">
+                  <label>Batch note <span class="muted">(optional)</span></label>
+                  <input type="text" name="notes" value="{{ lot.notes }}">
+                </div>
               </div>
               <div class="inline-actions">
                 <button type="submit" class="btn btn-primary btn-sm">Save Adjustment</button>
@@ -307,6 +387,9 @@
             <div class="activity-main">
               <div class="meta-row">
                 <a href="{% url 'inventory:product_detail' pk=lot.product.pk %}" class="lot-name-link">{{ lot.product.name }}</a>
+                {% if lot.variation %}
+                  <span class="badge badge-variation">{{ lot.variation.name }}</span>
+                {% endif %}
                 <span class="qty-pill">{{ lot.quantity|fmt_qty }} <span class="qty-unit">{{ lot.product.unit }}</span></span>
                 {% if lot.expires_at %}
                   <span class="badge {{ lot|expiry_badge_class }}">{{ lot|expiry_label }}</span>

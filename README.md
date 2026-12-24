@@ -10,7 +10,7 @@ Track what you have, where it sits down to the exact shelf spot (with printable 
 - **Shared household access:** First-run `/setup/` wizard creates the initial admin account, with household member management in **Settings**.
 - **Flexible location hierarchy:** Organize `Room / Area → Storage Unit → Shelf → Spot / Container`, bulk-generate shelf grids (e.g. `3 × 4`), and assign short uppercase QR codes.
 - **QR scanning & printable labels:** Direct `/q/<code>/` URLs for native phone cameras, built-in camera scanner (`html5-qrcode`), and print-ready SVG QR label sheets (`segno`).
-- **Inventory & stock lots:** Separate `Product` catalog and `StockLot` batches across multiple locations and expiry dates. `default_shelf_life_days` is completely optional.
+- **Inventory, hierarchy & stock lots:** Hierarchical categories (`Tools → Hand Tools, Power Tools`), generic `Product` catalog with optional per-batch variations/brands (e.g. `Coffee` → `Dark Roast`, `Decaf`), optional purchase/pack unit conversions (e.g. `1 box = 24 bottle`), and `StockLot` batches across multiple locations and expiry dates. `default_shelf_life_days` is completely optional.
 - **Instant mobile actions with Undo:** One-tap `−1` take, `+1` add, custom take, move (relocate, split, or merge), adjust, and reliable **Undo** directly on QR spot pages and product pages.
 - **Live dashboard & filtering:** Home screen highlights expired, expiring soon, low-stock items, and recent activity. Live HTMX search and filters on `/inventory/`.
 - **Smart shopping list:** Add ad-hoc items or catalog products, pull live suggestions from low-stock and expiring batches, check off items while shopping, and put purchased items straight back into inventory.

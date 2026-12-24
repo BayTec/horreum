@@ -42,9 +42,9 @@
 - **Quantity selector for "+ Shop" on product detail:** Allow choosing a quantity (multiple pieces at once, not just 1) when adding a product to the shopping list from its product detail page.
 - **Configurable display timezone:** Let the household (or individual users) select a timezone in Settings; keep stored timestamps unchanged (UTC) and convert all displayed dates/times in the UI to the selected timezone.
 
-### Milestone 6 — Rich Inventory Model (Hierarchy, Variations & Units)
+### Milestone 6 — Rich Inventory Model (Hierarchy, Variations & Units) (Done)
 - **Top-level / hierarchical categories:** Group categories under top-level parent categories (e.g. `Tools` → `Hand Tools`, `Power Tools`), supporting parent/child category organization and filtering by either top-level or subcategory.
-- **Product variations (per stock batch):** Attach specific brands or variations to individual `StockLot` batches under a generic `Product` (e.g. generic product `Beer` with batches for `Krombacher Pils` or `Früh Kölsch`), so you can track overall stock for the base item while seeing exactly which variations are on hand.
+- **Product variations (per stock batch):** Attach specific brands or variations to individual `StockLot` batches under a generic `Product` (e.g. generic product `Coffee` with batches for `Dark Roast` or `Decaf`), so you can track overall stock for the base item while seeing exactly which variations are on hand.
 - **Purchase units & base unit conversion:** Define one base tracking unit per `Product` alongside optional purchase/pack units with conversion factors (e.g. base unit `bottle`, purchase unit `box` = `24` bottles), so adding 1 box automatically adds 24 bottles to stock (integrated into Place and Shopping "Put away").
 
 ### Milestone 7 — Capture & Proactive Alerts
