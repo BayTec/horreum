@@ -2,11 +2,18 @@ import os
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone as dt_timezone
+from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
+
+from inventory.models import Product, StockEvent
+from .models import HouseholdSettings
+from .services import get_effective_timezone_name, update_household_timezone
 
 User = get_user_model()
 
@@ -216,3 +223,85 @@ class SecretKeyPersistenceTests(TestCase):
             self.assertTrue(len(first_key) >= 40)
             self.assertEqual(first_key, second_key)
             self.assertEqual(first_key, key_file.read_text(encoding="utf-8").strip())
+
+
+class TimezoneAndToastOverlayTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_superuser(
+            username="owner",
+            email="owner@example.com",
+            password="Owner!Password#1",
+        )
+        self.client.force_login(self.user)
+
+    def test_timezone_defaults_updates_and_rejects_invalid(self):
+        self.assertEqual(get_effective_timezone_name(), "UTC")
+
+        settings_page = self.client.get(reverse("core:settings"))
+        self.assertEqual(settings_page.status_code, 200)
+        self.assertContains(settings_page, "Display &amp; Timezone")
+        self.assertContains(settings_page, "UTC (UTC+00:00)")
+        self.assertContains(settings_page, 'id="toast-region"')
+
+        # Valid timezone update renders overlay toast
+        res = self.client.post(
+            reverse("core:timezone_update"),
+            {"timezone": "Asia/Tokyo"},
+            follow=True,
+        )
+        self.assertRedirects(res, reverse("core:settings"))
+        self.assertEqual(get_effective_timezone_name(), "Asia/Tokyo")
+        self.assertEqual(HouseholdSettings.objects.get(pk=1).timezone, "Asia/Tokyo")
+        self.assertContains(res, "Display timezone set to Asia/Tokyo.")
+        self.assertContains(res, "Asia/Tokyo (UTC+09:00)")
+        self.assertContains(res, 'id="toast-region"')
+
+        # Invalid timezone is rejected without altering saved value
+        bad_res = self.client.post(
+            reverse("core:timezone_update"),
+            {"timezone": "Mars/Olympus_Mons"},
+            follow=True,
+        )
+        self.assertRedirects(bad_res, reverse("core:settings"))
+        self.assertEqual(get_effective_timezone_name(), "Asia/Tokyo")
+        self.assertContains(bad_res, "toast-error")
+
+    def test_utc_storage_and_localized_display_across_timezones(self):
+        product = Product.objects.create(name="Coffee", unit=Product.Unit.PACK)
+        fixed_utc = datetime(2026, 6, 15, 22, 30, tzinfo=dt_timezone.utc)
+        event = StockEvent.objects.create(
+            product=product,
+            action=StockEvent.Action.ADD,
+            delta=Decimal("2.00"),
+            user=self.user,
+        )
+        StockEvent.objects.filter(pk=event.pk).update(created_at=fixed_utc)
+
+        detail_url = reverse("inventory:product_detail", args=[product.pk])
+        dashboard_url = reverse("core:dashboard")
+
+        cases = [
+            ("UTC", "Jun 15, 22:30"),
+            ("Asia/Tokyo", "Jun 16, 07:30"),
+            ("America/New_York", "Jun 15, 18:30"),
+        ]
+        for tz_name, expected in cases:
+            with self.subTest(timezone=tz_name):
+                update_household_timezone(tz_name)
+                dash = self.client.get(dashboard_url)
+                detail = self.client.get(detail_url)
+                self.assertContains(dash, expected)
+                self.assertContains(detail, expected)
+
+                # Middleware must deactivate request timezone afterwards
+                self.assertIsNone(timezone._active.value if hasattr(timezone._active, "value") else None)
+
+                # Stored UTC timestamp remains unchanged
+                event.refresh_from_db()
+                self.assertEqual(event.created_at, fixed_utc)
+
+    def test_timezone_update_requires_login(self):
+        self.client.logout()
+        url = reverse("core:timezone_update")
+        res = self.client.post(url, {"timezone": "Europe/Berlin"})
+        self.assertRedirects(res, f"{reverse('core:login')}?next={url}")

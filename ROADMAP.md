@@ -37,7 +37,7 @@
 
 ## Post-v1 Milestones
 
-### Milestone 5 — Daily UX Polish & Timezone (v1.1)
+### Milestone 5 — Daily UX Polish & Timezone (v1.1) (Done)
 - **Bottom overlay toasts:** Anchor toast notifications (such as Undo) as a floating overlay at the bottom of the viewport so they are easier to reach with a thumb on mobile and never cause the page layout to jump when appearing or disappearing.
 - **Quantity selector for "+ Shop" on product detail:** Allow choosing a quantity (multiple pieces at once, not just 1) when adding a product to the shopping list from its product detail page.
 - **Configurable display timezone:** Let the household (or individual users) select a timezone in Settings; keep stored timestamps unchanged (UTC) and convert all displayed dates/times in the UI to the selected timezone.

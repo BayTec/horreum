@@ -9,6 +9,55 @@
   </div>
 </div>
 
+<section class="card stack-md" x-data="{
+  detectedHint: '',
+  useBrowserTimezone() {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const select = this.$refs.tzSelect;
+    if (!tz || !select) {
+      this.detectedHint = 'Could not detect browser timezone.';
+      return;
+    }
+    const hasOption = Array.from(select.options).some(opt => opt.value === tz);
+    if (hasOption) {
+      select.value = tz;
+      this.detectedHint = `Selected ${tz}. Tap Save Timezone to apply.`;
+    } else {
+      this.detectedHint = `Browser reported '${tz}', which is not in the list.`;
+    }
+  }
+}">
+  <div class="card-header">
+    <h2>Display &amp; Timezone</h2>
+    <p class="muted">Timestamps remain stored in UTC and convert to the selected timezone across the UI.</p>
+  </div>
+  <p class="muted">Current local time: <strong>{{ local_now|date:"Y-m-d H:i" }}</strong> ({{ effective_tz }}, {{ tz_offset }})</p>
+  <form method="post" action="{% url 'core:timezone_update' %}" class="stack-sm">
+    {% csrf_token %}
+    <div class="field">
+      <label for="{{ tz_form.timezone.id_for_label }}">{{ tz_form.timezone.label }}</label>
+      <select
+        id="{{ tz_form.timezone.id_for_label }}"
+        name="{{ tz_form.timezone.html_name }}"
+        x-ref="tzSelect"
+      >
+        {% for group_label, group_options in tz_form.timezone.field.choices %}
+          <optgroup label="{{ group_label }}">
+            {% for value, label in group_options %}
+              <option value="{{ value }}"{% if value == effective_tz %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </optgroup>
+        {% endfor %}
+      </select>
+    </div>
+    <p class="field-help" x-show="detectedHint" x-cloak x-text="detectedHint"></p>
+    <div class="inline-actions">
+      <button type="submit" class="btn btn-primary">Save Timezone</button>
+      <button type="button" class="btn btn-secondary" @click="useBrowserTimezone()">Use browser timezone</button>
+    </div>
+  </form>
+</section>
+
 <section class="card stack-md">
   <div class="card-header">
     <h2>Household Members</h2>
@@ -37,6 +86,10 @@
     <div>
       <dt>Database</dt>
       <dd>{{ instance_info.db_engine }}</dd>
+    </div>
+    <div>
+      <dt>Timezone</dt>
+      <dd>{{ instance_info.timezone }}</dd>
     </div>
     <div>
       <dt>Base URL (QR links)</dt>

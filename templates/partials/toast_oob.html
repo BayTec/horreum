@@ -1,0 +1,33 @@
+<div id="toast-region" class="toast-region no-print" hx-swap-oob="true" aria-live="polite" aria-atomic="false">
+  {% if toast %}
+    <div
+      class="toast toast-success{% if undo_event %} toast-undo{% endif %}"
+      role="status"
+      x-data="{ open: true }"
+      x-show="open"
+      x-init="setTimeout(() => open = false, {% if undo_event %}8000{% else %}5000{% endif %})"
+      x-transition
+    >
+      <span class="toast-message">{{ toast }}</span>
+      <div class="toast-actions">
+        {% if undo_event %}
+          <form
+            method="post"
+            action="{% url 'inventory:event_undo' pk=undo_event.pk %}"
+            hx-post="{% url 'inventory:event_undo' pk=undo_event.pk %}"
+            hx-target="{{ undo_target }}"
+            hx-swap="outerHTML"
+          >
+            {% csrf_token %}
+            <input type="hidden" name="context" value="{{ undo_context }}">
+            {% if undo_location_code %}
+              <input type="hidden" name="location_code" value="{{ undo_location_code }}">
+            {% endif %}
+            <button type="submit" class="btn btn-secondary btn-sm toast-undo-btn">Undo</button>
+          </form>
+        {% endif %}
+        <button type="button" class="toast-close" @click="open = false" aria-label="Dismiss">&times;</button>
+      </div>
+    </div>
+  {% endif %}
+</div>

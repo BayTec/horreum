@@ -504,3 +504,49 @@ class InventoryViewTests(TestCase):
         self.assertContains(dash, "Low Stock")
         self.assertContains(dash, "Recent Activity")
         self.assertContains(dash, "Pasta")
+
+    def test_htmx_stock_actions_render_oob_toast_and_get_does_not(self):
+        self.client.force_login(self.user)
+
+        # Full-page GETs render static #toast-region without hx-swap-oob
+        spot_get = self.client.get(reverse("qr_spot", args=[self.spot1.code]))
+        self.assertContains(spot_get, 'id="toast-region"')
+        self.assertNotContains(spot_get, 'hx-swap-oob="true"')
+
+        prod_get = self.client.get(reverse("inventory:product_detail", args=[self.pasta.pk]))
+        self.assertContains(prod_get, 'id="toast-region"')
+        self.assertNotContains(prod_get, 'hx-swap-oob="true"')
+
+        # HTMX place on spot emits OOB bottom overlay toast with Undo
+        spot_place = self.client.post(
+            reverse("inventory:stock_place"),
+            {
+                "context": "spot",
+                "location_code": self.spot1.code,
+                "location": self.spot1.pk,
+                "mode": "existing",
+                "product": self.pasta.pk,
+                "quantity": "2",
+                "expires_at": "",
+                "notes": "",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(spot_place.status_code, 200)
+        self.assertContains(spot_place, 'id="toast-region"')
+        self.assertContains(spot_place, 'hx-swap-oob="true"')
+        self.assertContains(spot_place, "toast-undo-btn")
+        self.assertContains(spot_place, 'hx-target="#spot-items-section"')
+
+        # HTMX take on product detail emits OOB bottom overlay toast targeting product panel
+        lot = StockLot.objects.get(product=self.pasta, location=self.spot1)
+        prod_take = self.client.post(
+            reverse("inventory:lot_take", args=[lot.pk]),
+            {"context": "product", "quantity": "1"},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(prod_take.status_code, 200)
+        self.assertContains(prod_take, 'id="toast-region"')
+        self.assertContains(prod_take, 'hx-swap-oob="true"')
+        self.assertContains(prod_take, "toast-undo-btn")
+        self.assertContains(prod_take, 'hx-target="#product-lots-section"')

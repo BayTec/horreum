@@ -87,6 +87,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.FirstRunSetupMiddleware",
+    "core.middleware.HouseholdTimezoneMiddleware",
 ]
 
 ROOT_URLCONF = "horreum.urls"

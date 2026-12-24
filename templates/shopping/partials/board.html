@@ -4,12 +4,6 @@
     <div class="alert alert-error" role="alert">{{ error }}</div>
   {% endif %}
 
-  {% if toast %}
-    <div class="undo-toast" role="status" aria-live="polite">
-      <span>{{ toast }}</span>
-    </div>
-  {% endif %}
-
   <!-- Quick Add Card -->
   <section class="card stack-sm" x-data="{ mode: 'adhoc' }">
     <div class="card-header-row">
@@ -278,3 +272,6 @@
     </section>
   {% endif %}
 </div>
+{% if is_htmx %}
+  {% include "partials/toast_oob.html" %}
+{% endif %}

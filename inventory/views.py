@@ -146,6 +146,7 @@ def _mutation_response(
                 error=error,
                 open_place=open_place,
             )
+            ctx["is_htmx"] = True
             return render(request, "inventory/partials/spot_stock_panel.html", ctx)
         if product is not None:
             ctx = get_product_panel_context(
@@ -155,6 +156,7 @@ def _mutation_response(
                 error=error,
                 open_place=open_place,
             )
+            ctx["is_htmx"] = True
             return render(request, "inventory/partials/product_lots_panel.html", ctx)
 
     if error:

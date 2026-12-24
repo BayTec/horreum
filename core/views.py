@@ -10,12 +10,18 @@ from django.db import connection
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from horreum import __version__
 from inventory.services import get_dashboard_summary
 
-from .forms import HouseholdUserCreateForm, LoginForm, SetupForm
+from .forms import HouseholdUserCreateForm, LoginForm, SetupForm, TimezoneSettingsForm
+from .services import (
+    get_effective_timezone_name,
+    get_timezone_offset_label,
+    update_household_timezone,
+)
 
 User = get_user_model()
 
@@ -81,18 +87,48 @@ def dashboard_view(request):
 @login_required
 def settings_view(request):
     db_engine = connection.vendor
+    effective_tz = get_effective_timezone_name()
+    tz_offset = get_timezone_offset_label(effective_tz)
+    local_now = timezone.localtime(timezone.now())
+    tz_form = TimezoneSettingsForm(initial={"timezone": effective_tz}, current_tz=effective_tz)
+
     context = {
         "active_nav": "settings",
+        "tz_form": tz_form,
+        "effective_tz": effective_tz,
+        "tz_offset": tz_offset,
+        "local_now": local_now,
         "instance_info": {
             "version": __version__,
             "python_version": platform.python_version(),
             "django_version": django.get_version(),
             "db_engine": "SQLite (WAL)" if db_engine == "sqlite" else db_engine.title(),
+            "timezone": f"{effective_tz} ({tz_offset})",
             "base_url": settings.HORREUM_BASE_URL or "Auto (from request)",
         },
     }
     context.update(_household_context(request))
     return render(request, "core/settings.html", context)
+
+
+@login_required
+@require_POST
+def timezone_update_view(request):
+    form = TimezoneSettingsForm(request.POST, current_tz=get_effective_timezone_name())
+    if form.is_valid():
+        tz_name = form.cleaned_data["timezone"]
+        try:
+            update_household_timezone(tz_name)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, f"Display timezone set to {tz_name}.")
+        return redirect("core:settings")
+
+    for field_errors in form.errors.values():
+        for error in field_errors:
+            messages.error(request, error)
+    return redirect("core:settings")
 
 
 @login_required

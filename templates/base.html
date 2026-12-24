@@ -84,19 +84,26 @@
       </header>
 
       <main class="content">
-        {% if messages %}
-          <div class="toast-stack" role="status" aria-live="polite">
-            {% for message in messages %}
-              <div class="toast toast-{{ message.tags|default:'info' }}" x-data="{ open: true }" x-show="open" x-init="setTimeout(() => open = false, 5000)" x-transition>
-                <span>{{ message }}</span>
-                <button type="button" class="toast-close" @click="open = false" aria-label="Dismiss">&times;</button>
-              </div>
-            {% endfor %}
-          </div>
-        {% endif %}
-
         {% block content %}{% endblock %}
       </main>
+    </div>
+
+    <div id="toast-region" class="toast-region no-print" aria-live="polite" aria-atomic="false">
+      {% for message in messages %}
+        <div
+          class="toast toast-{{ message.tags|default:'info' }}"
+          role="status"
+          x-data="{ open: true }"
+          x-show="open"
+          x-init="setTimeout(() => open = false, 5000)"
+          x-transition
+        >
+          <span class="toast-message">{{ message }}</span>
+          <div class="toast-actions">
+            <button type="button" class="toast-close" @click="open = false" aria-label="Dismiss">&times;</button>
+          </div>
+        </div>
+      {% endfor %}
     </div>
 
     <!-- Mobile Bottom Tab Bar -->

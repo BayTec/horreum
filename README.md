@@ -38,7 +38,7 @@ Copy `.env.example` to `.env` if you want to customize defaults:
 | `CSRF_TRUSTED_ORIGINS` | *(empty)* | Comma-separated HTTPS origins for reverse-proxy deployments. |
 | `SECRET_KEY` | *(auto-generated in `/data/.secret_key`)* | Optional fixed Django secret key. |
 | `DATABASE_URL` | *(empty — SQLite in `/data/db.sqlite3`)* | Optional PostgreSQL connection URL via `dj-database-url`. |
-| `TZ` | `UTC` | Timezone for dates and expiry calculations. |
+| `TZ` | `UTC` | Default timezone for dates and expiry calculations (can also be changed anytime in **Settings**). |
 | `DEBUG` | `false` | Set `true` only for local development. |
 
 ## HTTPS Note for PWA & Camera QR Scanning

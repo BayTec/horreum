@@ -313,17 +313,61 @@ class ShoppingViewTests(TestCase):
     def test_quick_add_from_product_detail_redirects_back(self):
         self.client.force_login(self.user)
         detail_url = reverse("inventory:product_detail", args=[self.milk.pk])
+
+        # Product detail exposes editable quantity selector in + Shop form
+        page = self.client.get(detail_url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'name="quantity"')
+        self.assertContains(page, 'shop-quick-add')
+        self.assertContains(page, '+ Shop')
+
+        # Adding multiple pieces (4) creates item with exact quantity and shows it in toast
         res = self.client.post(
             reverse("shopping:item_add"),
             {
                 "mode": "product",
                 "product": self.milk.pk,
-                "quantity": "1",
+                "quantity": "4",
                 "next": detail_url,
             },
+            follow=True,
         )
         self.assertRedirects(res, detail_url)
-        self.assertTrue(ShoppingListItem.objects.filter(product=self.milk, checked=False).exists())
+        item = ShoppingListItem.objects.get(product=self.milk, checked=False)
+        self.assertEqual(item.quantity, Decimal("4.00"))
+        self.assertContains(res, "Added 4 l of Oat Milk to your shopping list.")
+
+        # Adding decimal quantity (2.5) merges cleanly to 6.5 L
+        res2 = self.client.post(
+            reverse("shopping:item_add"),
+            {
+                "mode": "product",
+                "product": self.milk.pk,
+                "quantity": "2.5",
+                "next": detail_url,
+            },
+            follow=True,
+        )
+        self.assertRedirects(res2, detail_url)
+        item.refresh_from_db()
+        self.assertEqual(item.quantity, Decimal("6.50"))
+        self.assertContains(res2, "Updated Oat Milk to 6.5 l.")
+
+    def test_htmx_shopping_action_emits_oob_toast(self):
+        self.client.force_login(self.user)
+        page = self.client.get(reverse("shopping:list"))
+        self.assertContains(page, 'id="toast-region"')
+        self.assertNotContains(page, 'hx-swap-oob="true"')
+
+        res = self.client.post(
+            reverse("shopping:item_add"),
+            {"mode": "adhoc", "name": "Apples", "quantity": "3", "unit": "pcs"},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'id="toast-region"')
+        self.assertContains(res, 'hx-swap-oob="true"')
+        self.assertContains(res, "Added 3 pcs of Apples to your shopping list.")
 
     def test_dashboard_includes_shopping_open_count(self):
         self.client.force_login(self.user)

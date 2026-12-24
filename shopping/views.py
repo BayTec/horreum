@@ -61,10 +61,12 @@ def _board_response(
     redirect_to: str | None = None,
 ):
     if _is_htmx(request):
+        ctx = _board_context(toast=toast, error=error)
+        ctx["is_htmx"] = True
         return render(
             request,
             "shopping/partials/board.html",
-            _board_context(toast=toast, error=error),
+            ctx,
         )
 
     if error:
@@ -112,7 +114,11 @@ def item_add(request):
         return _board_response(request, error=str(exc), redirect_to=next_url)
 
     if created:
-        toast = f"Added {item.display_name} to your shopping list."
+        qty_str = format_quantity(item.quantity)
+        if item.display_unit:
+            toast = f"Added {qty_str} {item.display_unit} of {item.display_name} to your shopping list."
+        else:
+            toast = f"Added {qty_str} × {item.display_name} to your shopping list."
     else:
         toast = f"Updated {item.display_name} to {format_quantity(item.quantity)} {item.display_unit}".strip() + "."
     return _board_response(request, toast=toast, redirect_to=next_url)

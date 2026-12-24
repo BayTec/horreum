@@ -3,6 +3,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 
+from .services import get_timezone_choices, is_valid_timezone
+
 User = get_user_model()
 
 
@@ -129,3 +131,17 @@ class HouseholdUserCreateForm(forms.Form):
         temp_user = User(username=self.cleaned_data.get("username", ""))
         validate_password(password, user=temp_user)
         return password
+
+
+class TimezoneSettingsForm(forms.Form):
+    timezone = forms.ChoiceField(label="Display timezone", choices=())
+
+    def __init__(self, *args, current_tz: str | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["timezone"].choices = get_timezone_choices(current_tz=current_tz)
+
+    def clean_timezone(self):
+        tz_name = (self.cleaned_data["timezone"] or "").strip()
+        if not is_valid_timezone(tz_name):
+            raise forms.ValidationError("Select a valid timezone.")
+        return tz_name

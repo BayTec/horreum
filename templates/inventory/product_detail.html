@@ -27,12 +27,40 @@
     {% endif %}
   </div>
   <div class="inline-actions">
-    <form method="post" action="{% url 'shopping:item_add' %}">
+    <form
+      method="post"
+      action="{% url 'shopping:item_add' %}"
+      class="shop-quick-add"
+      x-data="{
+        qty: '1',
+        step(delta) {
+          const parsed = parseFloat(String(this.qty).replace(',', '.'));
+          const base = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+          const next = delta < 0 ? Math.max(1, Math.round((base + delta) * 100) / 100) : Math.round((base + delta) * 100) / 100;
+          this.qty = String(next);
+        }
+      }"
+    >
       {% csrf_token %}
       <input type="hidden" name="mode" value="product">
       <input type="hidden" name="product" value="{{ product.pk }}">
-      <input type="hidden" name="quantity" value="1">
       <input type="hidden" name="next" value="{{ request.path }}">
+      <div class="qty-stepper qty-stepper-compact" aria-label="Quantity to add to shopping list">
+        <button type="button" class="qty-stepper-btn" @click="step(-1)" :disabled="(parseFloat(String(qty).replace(',', '.')) || 1) <= 1" aria-label="Decrease quantity">−</button>
+        <input
+          type="number"
+          name="quantity"
+          x-model="qty"
+          value="1"
+          min="0.01"
+          step="any"
+          inputmode="decimal"
+          class="qty-stepper-input"
+          aria-label="Quantity to add to shopping list"
+          required
+        >
+        <button type="button" class="qty-stepper-btn" @click="step(1)" aria-label="Increase quantity">+</button>
+      </div>
       <button type="submit" class="btn btn-secondary btn-sm">+ Shop</button>
     </form>
     <a href="{% url 'inventory:product_edit' pk=product.pk %}" class="btn btn-secondary btn-sm">Edit</a>

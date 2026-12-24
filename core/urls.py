@@ -10,6 +10,7 @@ urlpatterns = [
     path("login/", views.HorreumLoginView.as_view(), name="login"),
     path("logout/", views.HorreumLogoutView.as_view(), name="logout"),
     path("settings/", views.settings_view, name="settings"),
+    path("settings/timezone/", views.timezone_update_view, name="timezone_update"),
     path("settings/users/add/", views.user_add_view, name="user_add"),
     path("settings/users/<int:user_id>/delete/", views.user_delete_view, name="user_delete"),
     path("health/", views.health_view, name="health"),
