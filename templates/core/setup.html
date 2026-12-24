@@ -1,11 +1,12 @@
 {% extends "base_auth.html" %}
-{% block title %}First-Run Setup · Horreum{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "First-Run Setup" %} · Horreum{% endblock %}
 
 {% block content %}
 <section class="card auth-card">
   <div class="card-header">
-    <h1>Welcome to Horreum</h1>
-    <p class="muted">Create your household admin account to get started. You can invite more members later from Settings.</p>
+    <h1>{% trans "Welcome to Horreum" %}</h1>
+    <p class="muted">{% trans "Create your household admin account to get started. You can invite more members later from Settings." %}</p>
   </div>
 
   <form method="post" class="stack-md" novalidate>
@@ -26,7 +27,7 @@
       </div>
     {% endfor %}
 
-    <button type="submit" class="btn btn-primary btn-block">Create Admin Account</button>
+    <button type="submit" class="btn btn-primary btn-block">{% trans "Create Admin Account" %}</button>
   </form>
 </section>
 {% endblock %}

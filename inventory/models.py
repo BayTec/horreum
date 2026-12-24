@@ -6,6 +6,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _, gettext_lazy as _lazy
 
 EXPIRING_SOON_DAYS = 7
 
@@ -24,7 +25,7 @@ class Category(models.Model):
 
     class Meta:
         ordering = ["sort_order", "name"]
-        verbose_name_plural = "categories"
+        verbose_name_plural = _lazy("categories")
 
     def __str__(self) -> str:
         return self.name
@@ -49,18 +50,18 @@ class Category(models.Model):
         super().clean()
         clean_name = (self.name or "").strip()
         if not clean_name:
-            raise ValidationError({"name": "Category name is required."})
+            raise ValidationError({"name": _("Category name is required.")})
         self.name = clean_name
 
         # Prevent self-parenting and multi-hop cycles
         if self.pk is not None and self.parent_id is not None:
             if self.parent_id == self.pk:
-                raise ValidationError({"parent": "A category cannot be its own parent."})
+                raise ValidationError({"parent": _("A category cannot be its own parent.")})
             seen: set[int] = {self.pk}
             curr = self.parent
             while curr is not None:
                 if curr.pk in seen:
-                    raise ValidationError({"parent": "This would create a circular category hierarchy."})
+                    raise ValidationError({"parent": _("This would create a circular category hierarchy.")})
                 seen.add(curr.pk)
                 curr = curr.parent
 
@@ -69,23 +70,23 @@ class Category(models.Model):
         if self.pk is not None:
             siblings = siblings.exclude(pk=self.pk)
         if siblings.exists():
-            raise ValidationError({"name": "A category with this name already exists at this level."})
+            raise ValidationError({"name": _("A category with this name already exists at this level.")})
 
 
 class Product(models.Model):
     class Unit(models.TextChoices):
-        PCS = "pcs", "pcs"
-        G = "g", "g"
-        KG = "kg", "kg"
-        ML = "ml", "ml"
-        L = "l", "L"
-        PACK = "pack", "pack"
-        BOTTLE = "bottle", "bottle"
-        CAN = "can", "can"
-        BOX = "box", "box"
-        ROLL = "roll", "roll"
-        BAG = "bag", "bag"
-        JAR = "jar", "jar"
+        PCS = "pcs", _lazy("pcs")
+        G = "g", _lazy("g")
+        KG = "kg", _lazy("kg")
+        ML = "ml", _lazy("ml")
+        L = "l", _lazy("L")
+        PACK = "pack", _lazy("pack")
+        BOTTLE = "bottle", _lazy("bottle")
+        CAN = "can", _lazy("can")
+        BOX = "box", _lazy("box")
+        ROLL = "roll", _lazy("roll")
+        BAG = "bag", _lazy("bag")
+        JAR = "jar", _lazy("jar")
 
     name = models.CharField(max_length=160, db_index=True)
     category = models.ForeignKey(
@@ -117,7 +118,7 @@ class Product(models.Model):
         null=True,
         blank=True,
         validators=[MinValueValidator(1)],
-        help_text="Optional. If set, suggests an expiry date when placing new batches.",
+        help_text=_lazy("Optional. If set, suggests an expiry date when placing new batches."),
     )
     barcode = models.CharField(max_length=64, blank=True, default="", db_index=True)
     notes = models.TextField(blank=True, default="")
@@ -161,14 +162,14 @@ class ProductVariation(models.Model):
         super().clean()
         clean_name = (self.name or "").strip()
         if not clean_name:
-            raise ValidationError({"name": "Variation name is required."})
+            raise ValidationError({"name": _("Variation name is required.")})
         self.name = clean_name
         if self.product_id is not None:
             qs = ProductVariation.objects.filter(product_id=self.product_id, name__iexact=clean_name)
             if self.pk is not None:
                 qs = qs.exclude(pk=self.pk)
             if qs.exists():
-                raise ValidationError({"name": "This variation already exists for this product."})
+                raise ValidationError({"name": _("This variation already exists for this product.")})
 
 
 class ProductUnit(models.Model):
@@ -202,18 +203,18 @@ class ProductUnit(models.Model):
         super().clean()
         clean_name = (self.name or "").strip()
         if not clean_name:
-            raise ValidationError({"name": "Unit name is required."})
+            raise ValidationError({"name": _("Unit name is required.")})
         self.name = clean_name
         if self.product_id is not None:
             if clean_name.lower() == self.product.unit.lower():
                 raise ValidationError(
-                    {"name": f"'{clean_name}' is already this product's base unit."}
+                    {"name": _("'%(name)s' is already this product's base unit.") % {"name": clean_name}}
                 )
             qs = ProductUnit.objects.filter(product_id=self.product_id, name__iexact=clean_name)
             if self.pk is not None:
                 qs = qs.exclude(pk=self.pk)
             if qs.exists():
-                raise ValidationError({"name": "A purchase unit with this name already exists."})
+                raise ValidationError({"name": _("A purchase unit with this name already exists.")})
 
 
 class StockLot(models.Model):
@@ -247,7 +248,7 @@ class StockLot(models.Model):
         null=True,
         blank=True,
         validators=[MinValueValidator(Decimal("0"))],
-        help_text="Optional purchase price per 1 base unit of the product.",
+        help_text=_lazy("Optional purchase price per 1 base unit of the product."),
     )
     expires_at = models.DateField(null=True, blank=True, db_index=True)
     notes = models.CharField(max_length=240, blank=True, default="")
@@ -296,10 +297,10 @@ class StockLot(models.Model):
 
 class StockEvent(models.Model):
     class Action(models.TextChoices):
-        ADD = "add", "Placed"
-        TAKE = "take", "Taken"
-        MOVE = "move", "Moved"
-        ADJUST = "adjust", "Adjusted"
+        ADD = "add", _lazy("Placed")
+        TAKE = "take", _lazy("Taken")
+        MOVE = "move", _lazy("Moved")
+        ADJUST = "adjust", _lazy("Adjusted")
 
     product = models.ForeignKey(
         Product,

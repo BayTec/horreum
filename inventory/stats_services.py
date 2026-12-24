@@ -3,28 +3,20 @@ from decimal import Decimal
 
 from django.db.models import Sum
 from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.translation import gettext as _
 
-from core.services import format_price, format_unit_price, get_effective_currency_code
+from core.services import (
+    format_localized_quantity,
+    format_price,
+    format_unit_price,
+    get_effective_currency_code,
+)
 
 from .models import Category, PriceRecord, Product, StockEvent, StockLot
-from .services import format_quantity, get_category_descendant_ids
+from .services import get_category_descendant_ids
 
 VALID_STATS_MONTHS = (3, 6, 12)
-MONTH_NAMES = (
-    "",
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-)
 
 
 def normalize_stats_months(raw, default: int = 6) -> int:
@@ -45,14 +37,15 @@ def _build_month_buckets(months: int, today: date | None = None) -> list[dict]:
     buckets: list[dict] = []
     for offset in range(-(months - 1), 1):
         year, month = _shift_month(ref.year, ref.month, offset)
+        first_day = date(year, month, 1)
         buckets.append(
             {
                 "year": year,
                 "month": month,
                 "key": f"{year:04d}-{month:02d}",
-                "short_label": MONTH_NAMES[month],
-                "full_label": f"{MONTH_NAMES[month]} {year}",
-                "start_date": date(year, month, 1),
+                "short_label": date_format(first_day, "M", use_l10n=True),
+                "full_label": date_format(first_day, "M Y", use_l10n=True),
+                "start_date": first_day,
             }
         )
     return buckets
@@ -161,7 +154,7 @@ def build_price_trend_chart(
         x_ticks.append(
             {
                 "x": round(pad_left + plot_w / 2, 1),
-                "label": min_date.strftime("%b %d"),
+                "label": date_format(min_date, "MONTH_DAY_FORMAT", use_l10n=True),
                 "anchor": "middle",
             }
         )
@@ -171,7 +164,7 @@ def build_price_trend_chart(
         for idx in range(tick_count):
             day_offset = round(date_span * (idx / (tick_count - 1)))
             tick_date = min_date + timedelta(days=day_offset)
-            label = tick_date.strftime("%b %d" if date_span < 180 else "%b '%y")
+            label = date_format(tick_date, "MONTH_DAY_FORMAT" if date_span < 180 else "M 'y", use_l10n=True)
             if label in seen_labels and idx not in (0, tick_count - 1):
                 continue
             seen_labels.add(label)
@@ -184,6 +177,8 @@ def build_price_trend_chart(
                 }
             )
 
+    unspecified_label = _("Unspecified")
+
     def make_point(rec: PriceRecord, series_idx: int) -> dict:
         cx = x_for_date(rec.recorded_at)
         cy = y_for_price(rec.base_unit_price)
@@ -194,10 +189,10 @@ def build_price_trend_chart(
             "cx": cx,
             "cy": cy,
             "series_idx": series_idx,
-            "date_label": rec.recorded_at.strftime("%Y-%m-%d"),
+            "date_label": date_format(rec.recorded_at, "SHORT_DATE_FORMAT", use_l10n=True),
             "unit_price_label": format_unit_price(rec.base_unit_price, code),
             "recorded_label": recorded_label,
-            "variation": rec.variation.name if rec.variation_id else "Unspecified",
+            "variation": rec.variation.name if rec.variation_id else unspecified_label,
             "store": rec.store or "",
         }
 
@@ -208,7 +203,7 @@ def build_price_trend_chart(
         vid = rec.variation_id
         if vid not in seen_keys:
             seen_keys.add(vid)
-            vlabel = rec.variation.name if vid else "Unspecified"
+            vlabel = rec.variation.name if vid else unspecified_label
             distinct_keys.append((vid, vlabel))
 
     use_multi = group_by_variation and len(distinct_keys) > 1
@@ -384,7 +379,7 @@ def get_product_price_analytics(
     for vid, recs in grouped.items():
         # recs are newest-first
         unit_prices = [r.base_unit_price for r in recs]
-        label = recs[0].variation.name if vid is not None and recs[0].variation_id else "Unspecified"
+        label = recs[0].variation.name if vid is not None and recs[0].variation_id else _("Unspecified")
         variation_summaries.append(
             {
                 "variation_id": vid if vid is not None else 0,
@@ -595,8 +590,8 @@ def get_product_usage_analytics(product: Product, *, months: int = 6) -> dict:
     chart = build_monthly_bar_chart(
         buckets,
         value_key="consumed",
-        value_formatter=format_quantity,
-        empty_message="No consumption recorded in this period.",
+        value_formatter=format_localized_quantity,
+        empty_message=_("No consumption recorded in this period."),
     )
 
     return {
@@ -848,7 +843,7 @@ def get_household_stats(*, months: int = 6, category_id: int | None = None) -> d
         buckets,
         value_key="take_count",
         value_formatter=lambda v: str(int(v)),
-        empty_message="No take events recorded in this period.",
+        empty_message=_("No take events recorded in this period."),
     )
     spend_chart = build_monthly_bar_chart(
         buckets,
@@ -856,7 +851,7 @@ def get_household_stats(*, months: int = 6, category_id: int | None = None) -> d
         value_formatter=lambda v: format_price(v, currency_code=currency_code, decimals=0)
         if v == v.to_integral_value()
         else format_price(v, currency_code=currency_code),
-        empty_message="No purchase spend recorded in this period.",
+        empty_message=_("No purchase spend recorded in this period."),
     )
 
     return {

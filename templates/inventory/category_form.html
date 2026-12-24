@@ -1,17 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Edit {{ category.name }} · Horreum{% endblock %}
+{% load i18n %}
+{% block title %}{% blocktrans with name=category.name %}Edit {{ name }}{% endblocktrans %} · Horreum{% endblock %}
 
 {% block content %}
-<nav class="breadcrumb" aria-label="Breadcrumb">
-  <a href="{% url 'inventory:list' %}">Inventory</a>
+<nav class="breadcrumb" aria-label="{% trans 'Breadcrumb' %}">
+  <a href="{% url 'inventory:list' %}">{% trans "Inventory" %}</a>
   <span class="breadcrumb-sep" aria-hidden="true">/</span>
-  <a href="{% url 'inventory:category_list' %}">Categories</a>
+  <a href="{% url 'inventory:category_list' %}">{% trans "Categories" %}</a>
   <span class="breadcrumb-sep" aria-hidden="true">/</span>
   <span class="breadcrumb-current">{{ category.name }}</span>
 </nav>
 
 <div class="page-header">
-  <h1>Edit Category</h1>
+  <h1>{% trans "Edit Category" %}</h1>
 </div>
 
 <section class="card">
@@ -27,19 +28,19 @@
         {% if form.name.errors %}<ul class="field-errors">{% for e in form.name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
       </div>
       <div class="field">
-        <label for="{{ form.parent.id_for_label }}">Parent category <span class="muted">(optional)</span></label>
+        <label for="{{ form.parent.id_for_label }}">{% trans "Parent category" %} <span class="muted">({% trans "optional" %})</span></label>
         {{ form.parent }}
         {% if form.parent.errors %}<ul class="field-errors">{% for e in form.parent.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
       </div>
     </div>
     <div class="field field-short">
-      <label for="{{ form.sort_order.id_for_label }}">Sort order</label>
+      <label for="{{ form.sort_order.id_for_label }}">{% trans "Sort order" %}</label>
       {{ form.sort_order }}
       {% if form.sort_order.errors %}<ul class="field-errors">{% for e in form.sort_order.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
     </div>
     <div class="inline-actions">
-      <button type="submit" class="btn btn-primary">Save Changes</button>
-      <a href="{% url 'inventory:category_list' %}" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary">{% trans "Save Changes" %}</button>
+      <a href="{% url 'inventory:category_list' %}" class="btn btn-secondary">{% trans "Cancel" %}</a>
     </div>
   </form>
 </section>

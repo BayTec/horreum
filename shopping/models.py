@@ -3,13 +3,14 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class ShoppingListItem(models.Model):
     class Source(models.TextChoices):
-        MANUAL = "manual", "Manual"
-        LOW_STOCK = "low_stock", "Low stock"
-        EXPIRING = "expiring", "Expiring"
+        MANUAL = "manual", _("Manual")
+        LOW_STOCK = "low_stock", _("Low stock")
+        EXPIRING = "expiring", _("Expiring")
 
     product = models.ForeignKey(
         "inventory.Product",
@@ -65,4 +66,4 @@ class ShoppingListItem(models.Model):
     def display_unit(self) -> str:
         if self.purchase_unit_id:
             return self.purchase_unit.name
-        return self.product.unit if self.product_id else self.unit
+        return self.product.get_unit_display() if self.product_id else self.unit

@@ -1,11 +1,18 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from django import template
 from django.utils import timezone
+from django.utils.formats import date_format, get_format
+from django.utils.translation import gettext as _, ngettext
 
-from core.services import format_price, format_unit_price, get_currency_symbol
-from inventory.models import EXPIRING_SOON_DAYS
+from core.services import (
+    format_localized_quantity,
+    format_price,
+    format_unit_price,
+    get_currency_symbol,
+)
+from inventory.models import EXPIRING_SOON_DAYS, Product
 from inventory.services import format_quantity
 
 register = template.Library()
@@ -23,7 +30,52 @@ def _extract_date(value) -> date | None:
 
 @register.filter(name="fmt_qty")
 def fmt_qty(value) -> str:
+    return format_localized_quantity(value)
+
+
+@register.filter(name="fmt_input_qty")
+def fmt_input_qty(value) -> str:
+    """Canonical dot-decimal quantity for HTML number/hidden inputs and JS."""
     return format_quantity(value)
+
+
+@register.filter(name="fmt_date")
+def fmt_date(value) -> str:
+    if not value:
+        return ""
+    if isinstance(value, datetime) and timezone.is_aware(value):
+        value = timezone.localtime(value)
+    return date_format(value, "SHORT_DATE_FORMAT", use_l10n=True)
+
+
+@register.filter(name="fmt_datetime")
+def fmt_datetime(value) -> str:
+    if not value:
+        return ""
+    if isinstance(value, datetime) and timezone.is_aware(value):
+        value = timezone.localtime(value)
+    return date_format(value, "SHORT_DATETIME_FORMAT", use_l10n=True)
+
+
+@register.filter(name="fmt_event_time")
+def fmt_event_time(value) -> str:
+    if not value:
+        return ""
+    if isinstance(value, datetime) and timezone.is_aware(value):
+        value = timezone.localtime(value)
+    md_fmt = get_format("MONTH_DAY_FORMAT", use_l10n=True)
+    return date_format(value, f"{md_fmt}, H:i", use_l10n=True)
+
+
+@register.filter(name="unit_display")
+def unit_display(unit_code) -> str:
+    if not unit_code:
+        return ""
+    code = str(unit_code)
+    try:
+        return str(Product.Unit(code).label)
+    except ValueError:
+        return code
 
 
 @register.filter(name="expiry_badge_class")
@@ -43,19 +95,28 @@ def expiry_badge_class(lot_or_date) -> str:
 def expiry_label(lot_or_date) -> str:
     exp = _extract_date(lot_or_date)
     if exp is None:
-        return "No expiry"
+        return _("No expiry")
     days = (exp - timezone.localdate()).days
     if days < -1:
-        return f"Expired {abs(days)}d ago"
+        abs_d = abs(days)
+        return ngettext(
+            "Expired %(days)dd ago",
+            "Expired %(days)dd ago",
+            abs_d,
+        ) % {"days": abs_d}
     if days == -1:
-        return "Expired yesterday"
+        return _("Expired yesterday")
     if days == 0:
-        return "Expires today"
+        return _("Expires today")
     if days == 1:
-        return "Expires tomorrow"
+        return _("Expires tomorrow")
     if days <= EXPIRING_SOON_DAYS:
-        return f"In {days} days"
-    return exp.strftime("%b %d, %Y")
+        return ngettext(
+            "In %(days)d day",
+            "In %(days)d days",
+            days,
+        ) % {"days": days}
+    return date_format(exp, "DATE_FORMAT", use_l10n=True)
 
 
 @register.filter(name="get_item")
@@ -85,9 +146,9 @@ def fmt_pct(value) -> str:
         return str(value)
     dec = dec.quantize(Decimal("0.1"))
     if dec > 0:
-        return f"+{format_quantity(dec)}%"
+        return f"+{format_localized_quantity(dec)}%"
     if dec < 0:
-        return f"{format_quantity(dec)}%"
+        return f"{format_localized_quantity(dec)}%"
     return "0%"
 
 

@@ -8,9 +8,15 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _, gettext_lazy as _lazy
 from django.views.decorators.http import require_GET, require_POST
 
-from core.services import get_currency_symbol, get_effective_currency_code
+from core.services import (
+    format_localized_quantity,
+    format_price,
+    get_currency_symbol,
+    get_effective_currency_code,
+)
 from locations.models import Location
 
 from .barcode_services import (
@@ -93,11 +99,11 @@ def _build_products_meta(products: list[Product]) -> dict[str, dict]:
     return meta
 
 STATUS_FILTERS = [
-    ("", "All"),
-    ("low", "Low Stock"),
-    ("expiring", "Expiring Soon"),
-    ("expired", "Expired"),
-    ("out", "Out of Stock"),
+    ("", _lazy("All")),
+    ("low", _lazy("Low Stock")),
+    ("expiring", _lazy("Expiring Soon")),
+    ("expired", _lazy("Expired")),
+    ("out", _lazy("Out of Stock")),
 ]
 
 
@@ -360,7 +366,7 @@ def inventory_list(request):
         "products": products,
         "total_product_count": Product.objects.count(),
         "categories": list(Category.objects.all()),
-        "category_choices": build_category_choices("All categories"),
+        "category_choices": build_category_choices(_("All categories")),
         "location_choices": build_location_choices("All locations"),
         "status_filters": STATUS_FILTERS,
         "query": query,
@@ -397,7 +403,7 @@ def product_create(request):
                     store=form.cleaned_data.get("initial_store") or "",
                     user=request.user,
                 )
-            messages.success(request, f"Created product '{product.name}'.")
+            messages.success(request, _("Created product '%(name)s'.") % {"name": product.name})
             return redirect("inventory:product_detail", pk=product.pk)
     else:
         initial = {}
@@ -450,7 +456,7 @@ def product_edit(request, pk: int):
         form = ProductForm(request.POST, instance=product)
         if form.is_valid():
             product = form.save()
-            messages.success(request, f"Updated '{product.name}'.")
+            messages.success(request, _("Updated '%(name)s'.") % {"name": product.name})
             return redirect("inventory:product_detail", pk=product.pk)
     else:
         form = ProductForm(instance=product)
@@ -477,7 +483,7 @@ def product_delete(request, pk: int):
     product = get_object_or_404(Product, pk=pk)
     name = product.name
     product.delete()
-    messages.success(request, f"Deleted '{name}'.")
+    messages.success(request, _("Deleted '%(name)s'.") % {"name": name})
     return redirect("inventory:list")
 
 
@@ -537,7 +543,7 @@ def stock_place(request):
                 context_mode=context_mode,
                 location=spot_location,
                 product=product,
-                error="Selected purchase unit does not belong to this product.",
+                error=_("Selected purchase unit does not belong to this product."),
                 open_place=True,
             )
 
@@ -565,16 +571,21 @@ def stock_place(request):
             open_place=True,
         )
 
-    loc_label = lot.location.name if lot.location_id else "Unassigned"
+    loc_label = lot.location.name if lot.location_id else _("Unassigned")
     prod_label = f"{product.name} ({lot.variation.name})" if lot.variation_id else product.name
+    unit_label = product.get_unit_display()
     if purchase_unit is not None:
         qty_label = (
-            f"{format_quantity(cleaned['quantity'])} {purchase_unit.name} "
-            f"({format_quantity(event.delta)} {product.unit})"
+            f"{format_localized_quantity(cleaned['quantity'])} {purchase_unit.name} "
+            f"({format_localized_quantity(event.delta)} {unit_label})"
         )
     else:
-        qty_label = f"{format_quantity(cleaned['quantity'])} {product.unit}"
-    toast = f"Placed {qty_label} of {prod_label} in {loc_label}."
+        qty_label = f"{format_localized_quantity(cleaned['quantity'])} {unit_label}"
+    toast = _("Placed %(qty)s of %(product)s in %(location)s.") % {
+        "qty": qty_label,
+        "product": prod_label,
+        "location": loc_label,
+    }
     return _mutation_response(
         request,
         context_mode=context_mode,
@@ -595,7 +606,7 @@ def lot_take(request, pk: int):
 
     try:
         qty = parse_positive_decimal(request.POST.get("quantity"), default=Decimal("1"))
-        _, event = take_stock(lot=lot, quantity=qty, user=request.user)
+        _lot, event = take_stock(lot=lot, quantity=qty, user=request.user)
     except ValueError as exc:
         return _mutation_response(
             request,
@@ -606,7 +617,11 @@ def lot_take(request, pk: int):
         )
 
     taken = abs(event.delta)
-    toast = f"Took {format_quantity(taken)} {product.unit} of {product.name}."
+    toast = _("Took %(qty)s %(unit)s of %(product)s.") % {
+        "qty": format_localized_quantity(taken),
+        "unit": product.get_unit_display(),
+        "product": product.name,
+    }
     return _mutation_response(
         request,
         context_mode=context_mode,
@@ -627,7 +642,7 @@ def lot_quick_add(request, pk: int):
 
     try:
         qty = parse_positive_decimal(request.POST.get("quantity"), default=Decimal("1"))
-        _, event = place_stock(
+        _lot, event = place_stock(
             product=product,
             quantity=qty,
             location=lot.location,
@@ -646,7 +661,11 @@ def lot_quick_add(request, pk: int):
             error=str(exc),
         )
 
-    toast = f"Added {format_quantity(qty)} {product.unit} of {product.name}."
+    toast = _("Added %(qty)s %(unit)s of %(product)s.") % {
+        "qty": format_localized_quantity(qty),
+        "unit": product.get_unit_display(),
+        "product": product.name,
+    }
     return _mutation_response(
         request,
         context_mode=context_mode,
@@ -679,7 +698,7 @@ def lot_move(request, pk: int):
     move_qty = form.cleaned_data.get("quantity")
 
     try:
-        _, event = move_lot(
+        _lot, event = move_lot(
             lot=lot,
             target_location=target_location,
             quantity=move_qty,
@@ -694,8 +713,13 @@ def lot_move(request, pk: int):
             error=str(exc),
         )
 
-    dest_name = target_location.name if target_location else "Unassigned"
-    toast = f"Moved {format_quantity(event.delta)} {product.unit} of {product.name} to {dest_name}."
+    dest_name = target_location.name if target_location else _("Unassigned")
+    toast = _("Moved %(qty)s %(unit)s of %(product)s to %(destination)s.") % {
+        "qty": format_localized_quantity(event.delta),
+        "unit": product.get_unit_display(),
+        "product": product.name,
+        "destination": dest_name,
+    }
     return _mutation_response(
         request,
         context_mode=context_mode,
@@ -746,9 +770,13 @@ def lot_adjust(request, pk: int):
         )
 
     if remaining is None:
-        toast = f"Cleared batch of {product.name}."
+        toast = _("Cleared batch of %(product)s.") % {"product": product.name}
     else:
-        toast = f"Updated {product.name} to {format_quantity(remaining.quantity)} {product.unit}."
+        toast = _("Updated %(product)s to %(qty)s %(unit)s.") % {
+            "product": product.name,
+            "qty": format_localized_quantity(remaining.quantity),
+            "unit": product.get_unit_display(),
+        }
 
     return _mutation_response(
         request,
@@ -812,7 +840,12 @@ def product_unit_add(request, pk: int):
     else:
         messages.success(
             request,
-            f"Added purchase unit: 1 {unit.name} = {format_quantity(unit.conversion_factor)} {product.unit}.",
+            _("Added purchase unit: 1 %(unit)s = %(factor)s %(base_unit)s.")
+            % {
+                "unit": unit.name,
+                "factor": format_localized_quantity(unit.conversion_factor),
+                "base_unit": product.get_unit_display(),
+            },
         )
     return redirect("inventory:product_detail", pk=product.pk)
 
@@ -823,7 +856,10 @@ def product_unit_set_default(request, pk: int, unit_pk: int):
     product = get_object_or_404(Product, pk=pk)
     unit = get_object_or_404(ProductUnit, pk=unit_pk, product=product)
     set_default_product_unit(product_unit=unit)
-    messages.success(request, f"Set '{unit.name}' as the default purchase unit.")
+    messages.success(
+        request,
+        _("Set '%(unit)s' as the default purchase unit.") % {"unit": unit.name},
+    )
     return redirect("inventory:product_detail", pk=product.pk)
 
 
@@ -834,7 +870,7 @@ def product_unit_delete(request, pk: int, unit_pk: int):
     unit = get_object_or_404(ProductUnit, pk=unit_pk, product=product)
     unit_name = unit.name
     unit.delete()
-    messages.success(request, f"Removed purchase unit '{unit_name}'.")
+    messages.success(request, _("Removed purchase unit '%(unit)s'.") % {"unit": unit_name})
     return redirect("inventory:product_detail", pk=product.pk)
 
 
@@ -850,9 +886,16 @@ def product_variation_add(request, pk: int):
         messages.error(request, str(exc))
     else:
         if variation.barcode:
-            messages.success(request, f"Saved variation '{variation.name}' ({variation.barcode}).")
+            messages.success(
+                request,
+                _("Saved variation '%(name)s' (%(barcode)s).")
+                % {"name": variation.name, "barcode": variation.barcode},
+            )
         else:
-            messages.success(request, f"Saved variation '{variation.name}'.")
+            messages.success(
+                request,
+                _("Saved variation '%(name)s'.") % {"name": variation.name},
+            )
     return redirect("inventory:product_detail", pk=product.pk)
 
 
@@ -863,7 +906,10 @@ def product_variation_delete(request, pk: int, variation_pk: int):
     variation = get_object_or_404(ProductVariation, pk=variation_pk, product=product)
     var_name = variation.name
     variation.delete()
-    messages.success(request, f"Removed variation '{var_name}'. Existing lots were kept as unspecified.")
+    messages.success(
+        request,
+        _("Removed variation '%(name)s'. Existing lots were kept as unspecified.") % {"name": var_name},
+    )
     return redirect("inventory:product_detail", pk=product.pk)
 
 
@@ -926,7 +972,7 @@ def category_create(request):
         category = form.save()
         if _is_htmx(request):
             return render(request, "inventory/partials/category_list.html", _category_list_context())
-        messages.success(request, f"Created category '{category.name}'.")
+        messages.success(request, _("Created category '%(name)s'.") % {"name": category.name})
         return redirect("inventory:category_list")
 
     if _is_htmx(request):
@@ -946,7 +992,7 @@ def category_edit(request, pk: int):
         form = CategoryForm(request.POST, instance=category)
         if form.is_valid():
             form.save()
-            messages.success(request, f"Updated category '{category.name}'.")
+            messages.success(request, _("Updated category '%(name)s'.") % {"name": category.name})
             return redirect("inventory:category_list")
     else:
         form = CategoryForm(instance=category)
@@ -970,7 +1016,7 @@ def category_delete(request, pk: int):
     category.delete()
     if _is_htmx(request):
         return render(request, "inventory/partials/category_list.html", _category_list_context())
-    messages.success(request, f"Deleted category '{name}'.")
+    messages.success(request, _("Deleted category '%(name)s'.") % {"name": name})
     return redirect("inventory:category_list")
 
 
@@ -981,7 +1027,7 @@ def _parse_optional_date(raw: str | None) -> date | None:
     try:
         return date.fromisoformat(text)
     except ValueError as exc:
-        raise ValueError("Enter a valid expiry date (YYYY-MM-DD).") from exc
+        raise ValueError(_("Enter a valid expiry date (YYYY-MM-DD).")) from exc
 
 
 @login_required
@@ -1034,7 +1080,7 @@ def barcode_lookup_api(request):
 def barcode_detail(request, code: str):
     normalized = normalize_barcode(code)
     if not normalized:
-        messages.error(request, "Please scan or enter a valid barcode.")
+        messages.error(request, _("Please scan or enter a valid barcode."))
         return redirect("locations:scan")
     if code != normalized:
         return redirect("inventory:barcode_detail", code=normalized)
@@ -1059,8 +1105,8 @@ def barcode_detail(request, code: str):
         "external_message": result["external_message"],
         "products": products,
         "barcode_products_meta": _build_products_meta(products),
-        "category_choices": build_category_choices("— Uncategorized —"),
-        "location_choices": build_location_choices("— Unassigned —"),
+        "category_choices": build_category_choices(_("— Uncategorized —")),
+        "location_choices": build_location_choices(_("— Unassigned —")),
         "unit_choices": Product.Unit.choices,
         "common_pack_units": COMMON_PACK_UNITS,
         "currency_code": get_effective_currency_code(),
@@ -1168,13 +1214,23 @@ def barcode_commit(request, code: str):
     event = outcome["event"]
     prod_label = f"{product.name} ({variation.name})" if variation is not None else product.name
     if lot is not None and event is not None:
-        loc_label = lot.location.name if lot.location_id else "Unassigned"
+        loc_label = lot.location.name if lot.location_id else _("Unassigned")
         messages.success(
             request,
-            f"Saved {prod_label} and placed {format_quantity(event.delta)} {product.unit} in {loc_label}.",
+            _("Saved %(product)s and placed %(qty)s %(unit)s in %(location)s.")
+            % {
+                "product": prod_label,
+                "qty": format_localized_quantity(event.delta),
+                "unit": product.get_unit_display(),
+                "location": loc_label,
+            },
         )
     else:
-        messages.success(request, f"Saved barcode {normalized} to {prod_label}.")
+        messages.success(
+            request,
+            _("Saved barcode %(barcode)s to %(product)s.")
+            % {"barcode": normalized, "product": prod_label},
+        )
 
     if location_code:
         spot = _get_location_from_code(location_code)
@@ -1217,7 +1273,11 @@ def price_record_add(request, pk: int):
             error=str(exc),
         )
 
-    toast = f"Recorded price {pr.price} / {pr.unit_label} for {product.name}."
+    toast = _("Recorded price %(price)s / %(unit)s for %(product)s.") % {
+        "price": format_price(pr.price),
+        "unit": pr.unit_label,
+        "product": product.name,
+    }
     return _mutation_response(
         request,
         context_mode="product",
@@ -1236,7 +1296,7 @@ def price_record_delete(request, pk: int, price_pk: int):
         request,
         context_mode="product",
         product=product,
-        toast="Removed price entry.",
+        toast=_("Removed price entry."),
     )
 
 
@@ -1252,7 +1312,7 @@ def inventory_stats(request):
         "valid_months": VALID_STATS_MONTHS,
         "selected_months": months,
         "selected_category": str(category_id) if category_id else "",
-        "category_choices": build_category_choices("All categories"),
+        "category_choices": build_category_choices(_("All categories")),
         "currency_code": stats["currency_code"],
         "currency_symbol": get_currency_symbol(stats["currency_code"]),
     }

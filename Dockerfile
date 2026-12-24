@@ -20,10 +20,12 @@ COPY inventory ./inventory
 COPY shopping ./shopping
 COPY templates ./templates
 COPY static ./static
+COPY locale ./locale
 COPY docker/entrypoint.sh ./docker/entrypoint.sh
 
 RUN pip install --no-cache-dir . \
     && chmod +x /app/docker/entrypoint.sh \
+    && SECRET_KEY=build-only-placeholder HORREUM_DATA_DIR=/tmp/horreum-build python manage.py compile_translations \
     && SECRET_KEY=build-only-placeholder HORREUM_DATA_DIR=/tmp/horreum-build python manage.py collectstatic --noinput \
     && rm -rf /tmp/horreum-build \
     && chown -R horreum:horreum /app /data

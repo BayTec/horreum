@@ -1,69 +1,69 @@
 {% extends "base.html" %}
-{% load inventory_tags %}
-{% block title %}Dashboard · Horreum{% endblock %}
+{% load i18n inventory_tags %}
+{% block title %}{% trans "Dashboard" %} · Horreum{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Home</h1>
-    <p class="muted">Signed in as <strong>{{ request.user.username }}</strong></p>
+    <h1>{% trans "Home" %}</h1>
+    <p class="muted">{% blocktrans with username=request.user.username %}Signed in as <strong>{{ username }}</strong>{% endblocktrans %}</p>
   </div>
   <div class="inline-actions">
-    <a href="{% url 'inventory:stats' %}" class="btn btn-secondary btn-sm">Stats</a>
+    <a href="{% url 'inventory:stats' %}" class="btn btn-secondary btn-sm">{% trans "Stats" %}</a>
   </div>
 </div>
 
-<section class="stat-grid" aria-label="Inventory summary">
+<section class="stat-grid" aria-label="{% trans 'Inventory summary' %}">
   <a href="{% url 'inventory:list' %}?status={% if summary.expired_count > 0 %}expired{% else %}expiring{% endif %}" class="card stat-card">
-    <span class="stat-label">Expiring Soon</span>
+    <span class="stat-label">{% trans "Expiring Soon" %}</span>
     <span class="stat-value">{{ summary.expiring_soon }}</span>
     {% if summary.expired_count > 0 %}
-      <span class="badge badge-danger">{{ summary.expired_count }} expired</span>
+      <span class="badge badge-danger">{% blocktrans count counter=summary.expired_count %}{{ counter }} expired{% plural %}{{ counter }} expired{% endblocktrans %}</span>
     {% elif summary.expiring_soon_count > 0 %}
-      <span class="badge badge-warning">Next 7 days</span>
+      <span class="badge badge-warning">{% trans "Next 7 days" %}</span>
     {% else %}
-      <span class="badge badge-ok">All fresh</span>
+      <span class="badge badge-ok">{% trans "All fresh" %}</span>
     {% endif %}
   </a>
   <a href="{% url 'inventory:list' %}?status=low" class="card stat-card">
-    <span class="stat-label">Low Stock</span>
+    <span class="stat-label">{% trans "Low Stock" %}</span>
     <span class="stat-value">{{ summary.low_stock }}</span>
     {% if summary.low_stock > 0 %}
-      <span class="badge badge-warning">Below minimum</span>
+      <span class="badge badge-warning">{% trans "Below minimum" %}</span>
     {% else %}
-      <span class="badge badge-ok">Stocked up</span>
+      <span class="badge badge-ok">{% trans "Stocked up" %}</span>
     {% endif %}
   </a>
   <a href="{% url 'inventory:list' %}" class="card stat-card">
-    <span class="stat-label">Total Items</span>
+    <span class="stat-label">{% trans "Total Items" %}</span>
     <span class="stat-value">{{ summary.total_items }}</span>
-    <span class="badge badge-neutral">{{ summary.total_products }} product{{ summary.total_products|pluralize }}</span>
+    <span class="badge badge-neutral">{% blocktrans count counter=summary.total_products %}{{ counter }} product{% plural %}{{ counter }} products{% endblocktrans %}</span>
   </a>
   <a href="{% url 'locations:list' %}" class="card stat-card">
-    <span class="stat-label">Locations</span>
+    <span class="stat-label">{% trans "Locations" %}</span>
     <span class="stat-value">{{ summary.locations }}</span>
-    <span class="badge badge-neutral">Rooms &amp; spots</span>
+    <span class="badge badge-neutral">{% trans "Rooms & spots" %}</span>
   </a>
 </section>
 
 <section class="section">
-  <h2 class="section-title">Quick Actions</h2>
+  <h2 class="section-title">{% trans "Quick Actions" %}</h2>
   <div class="action-grid">
     <a href="{% url 'locations:scan' %}" class="card action-card action-card-primary">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/></svg>
-      <span>Scan QR</span>
+      <span>{% trans "Scan QR" %}</span>
     </a>
     <a href="{% url 'inventory:product_create' %}" class="card action-card">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
-      <span>New Product</span>
+      <span>{% trans "New Product" %}</span>
     </a>
     <a href="{% url 'inventory:list' %}" class="card action-card">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 8L12 13l8.7-5M12 13v8"/></svg>
-      <span>Inventory</span>
+      <span>{% trans "Inventory" %}</span>
     </a>
     <a href="{% url 'locations:list' %}" class="card action-card">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/></svg>
-      <span>Locations</span>
+      <span>{% trans "Locations" %}</span>
     </a>
   </div>
 </section>
@@ -71,11 +71,11 @@
 {% if summary.consumed_30d_events > 0 or summary.spend_30d > 0 %}
   <section class="card stats-value-banner">
     <div>
-      <h2>Usage &amp; Spend (30d)</h2>
+      <h2>{% trans "Usage & Spend (30d)" %}</h2>
       <p class="muted">
-        {{ summary.consumed_30d_events }} take event{{ summary.consumed_30d_events|pluralize }}
+        {% blocktrans count counter=summary.consumed_30d_events %}{{ counter }} take event{% plural %}{{ counter }} take events{% endblocktrans %}
         {% if summary.priced_products_count > 0 %}
-          · {{ summary.priced_products_count }} product{{ summary.priced_products_count|pluralize }} with price history
+          · {% blocktrans count counter=summary.priced_products_count %}{{ counter }} product with price history{% plural %}{{ counter }} products with price history{% endblocktrans %}
         {% endif %}
       </p>
     </div>
@@ -83,7 +83,7 @@
       {% if summary.spend_30d > 0 %}
         <span class="qty-pill">{{ summary.spend_30d|fmt_price }}</span>
       {% endif %}
-      <a href="{% url 'inventory:stats' %}" class="btn btn-secondary btn-sm">View Stats</a>
+      <a href="{% url 'inventory:stats' %}" class="btn btn-secondary btn-sm">{% trans "View Stats" %}</a>
     </div>
   </section>
 {% endif %}
@@ -91,8 +91,9 @@
 {% if summary.expiring_attention_lots %}
   <section class="card stack-sm">
     <div class="card-header-row">
-      <h2>Expiring &amp; Expired</h2>
-      <a href="{% url 'inventory:list' %}?status={% if summary.expired_count > 0 %}expired{% else %}expiring{% endif %}" class="btn btn-secondary btn-sm">View all</a>
+      {% trans "Expiring & Expired" as expiring_heading %}
+      <h2>{{ expiring_heading|force_escape }}</h2>
+      <a href="{% url 'inventory:list' %}?status={% if summary.expired_count > 0 %}expired{% else %}expiring{% endif %}" class="btn btn-secondary btn-sm">{% trans "View all" %}</a>
     </div>
     <ul class="activity-list">
       {% for lot in summary.expiring_attention_lots %}
@@ -103,16 +104,16 @@
               {% if lot.variation %}
                 <span class="badge badge-variation">{{ lot.variation.name }}</span>
               {% endif %}
-              <span class="qty-pill">{{ lot.quantity|fmt_qty }} <span class="qty-unit">{{ lot.product.unit }}</span></span>
+              <span class="qty-pill">{{ lot.quantity|fmt_qty }} <span class="qty-unit">{{ lot.product.get_unit_display }}</span></span>
               <span class="badge {{ lot|expiry_badge_class }}">{{ lot|expiry_label }}</span>
             </div>
             <span class="activity-meta">
               {% if lot.location %}
                 <a href="{% url 'qr_spot' code=lot.location.code %}" class="text-link">{{ lot.location.name }} [{{ lot.location.code }}]</a>
               {% else %}
-                Unassigned location
+                {% trans "Unassigned location" %}
               {% endif %}
-              {% if lot.expires_at %} · {{ lot.expires_at|date:"Y-m-d" }}{% endif %}
+              {% if lot.expires_at %} · {{ lot.expires_at|fmt_date }}{% endif %}
             </span>
           </div>
         </li>
@@ -124,12 +125,12 @@
 {% if summary.low_stock_products %}
   <section class="card stack-sm">
     <div class="card-header-row">
-      <h2>Low Stock</h2>
+      <h2>{% trans "Low Stock" %}</h2>
       <div class="inline-actions">
         <a href="{% url 'shopping:list' %}" class="btn btn-primary btn-sm">
-          Shopping List{% if summary.shopping_open %} ({{ summary.shopping_open }}){% endif %}
+          {% trans "Shopping List" %}{% if summary.shopping_open %} ({{ summary.shopping_open }}){% endif %}
         </a>
-        <a href="{% url 'inventory:list' %}?status=low" class="btn btn-secondary btn-sm">View all</a>
+        <a href="{% url 'inventory:list' %}?status=low" class="btn btn-secondary btn-sm">{% trans "View all" %}</a>
       </div>
     </div>
     <ul class="activity-list">
@@ -143,13 +144,13 @@
               {% endif %}
             </div>
             <span class="activity-meta">
-              Minimum: {{ prod.min_quantity|fmt_qty }} {{ prod.unit }}
+              {% trans "Minimum:" %} {{ prod.min_quantity|fmt_qty }} {{ prod.get_unit_display }}
               {% if prod.default_location %}
                 · <a href="{% url 'qr_spot' code=prod.default_location.code %}" class="text-link">{{ prod.default_location.name }}</a>
               {% endif %}
             </span>
           </div>
-          <span class="qty-pill qty-pill-warn">{{ prod.total_quantity|fmt_qty }} <span class="qty-unit">{{ prod.unit }}</span></span>
+          <span class="qty-pill qty-pill-warn">{{ prod.total_quantity|fmt_qty }} <span class="qty-unit">{{ prod.get_unit_display }}</span></span>
         </li>
       {% endfor %}
     </ul>
@@ -158,36 +159,36 @@
 
 {% if summary.recent_events %}
   <section class="card stack-sm">
-    <h2>Recent Activity</h2>
+    <h2>{% trans "Recent Activity" %}</h2>
     <ul class="activity-list">
       {% for ev in summary.recent_events %}
         <li class="activity-row">
           <div class="activity-main">
             <div class="meta-row">
               {% if ev.action == "add" %}
-                <span class="badge badge-ok">Placed</span>
+                <span class="badge badge-ok">{% trans "Placed" %}</span>
               {% elif ev.action == "take" %}
-                <span class="badge badge-warning">Taken</span>
+                <span class="badge badge-warning">{% trans "Taken" %}</span>
               {% elif ev.action == "move" %}
-                <span class="badge badge-neutral">Moved</span>
+                <span class="badge badge-neutral">{% trans "Moved" %}</span>
               {% else %}
-                <span class="badge badge-neutral">Adjusted</span>
+                <span class="badge badge-neutral">{% trans "Adjusted" %}</span>
               {% endif %}
               <a href="{% url 'inventory:product_detail' pk=ev.product.pk %}" class="lot-name-link">{{ ev.product.name }}</a>
               {% if ev.variation %}
                 <span class="badge badge-variation">{{ ev.variation.name }}</span>
               {% endif %}
               <span class="muted">
-                {% if ev.action == "move" %}{{ ev.delta|fmt_qty }}{% else %}{% if ev.delta > 0 %}+{% endif %}{{ ev.delta|fmt_qty }}{% endif %} {{ ev.product.unit }}
+                {% if ev.action == "move" %}{{ ev.delta|fmt_qty }}{% else %}{% if ev.delta > 0 %}+{% endif %}{{ ev.delta|fmt_qty }}{% endif %} {{ ev.product.get_unit_display }}
               </span>
             </div>
             <span class="activity-meta">
               {% if ev.action == "move" %}
-                {% if ev.from_location %}{{ ev.from_location.name }}{% else %}Unassigned{% endif %} → {% if ev.location %}{{ ev.location.name }}{% else %}Unassigned{% endif %}
+                {% if ev.from_location %}{{ ev.from_location.name }}{% else %}{% trans "Unassigned" %}{% endif %} → {% if ev.location %}{{ ev.location.name }}{% else %}{% trans "Unassigned" %}{% endif %}
               {% elif ev.location %}
                 {{ ev.location.name }}
               {% endif %}
-              · {{ ev.created_at|date:"M d, H:i" }}{% if ev.user %} · {{ ev.user.username }}{% endif %}
+              · {{ ev.created_at|fmt_event_time }}{% if ev.user %} · {{ ev.user.username }}{% endif %}
             </span>
           </div>
         </li>
@@ -198,20 +199,20 @@
 
 {% if summary.locations == 0 %}
   <section class="card empty-state stack-sm">
-    <h2>Create your first storage location</h2>
-    <p class="muted">Start by adding a room, shelf, or storage unit — then bulk-generate spots and print QR labels to scan from your phone.</p>
+    <h2>{% trans "Create your first storage location" %}</h2>
+    <p class="muted">{% trans "Start by adding a room, shelf, or storage unit — then bulk-generate spots and print QR labels to scan from your phone." %}</p>
     <div class="inline-actions">
-      <a href="{% url 'locations:create' %}" class="btn btn-primary">Create Location</a>
-      <a href="{% url 'locations:scan' %}" class="btn btn-secondary">Open Scanner</a>
+      <a href="{% url 'locations:create' %}" class="btn btn-primary">{% trans "Create Location" %}</a>
+      <a href="{% url 'locations:scan' %}" class="btn btn-secondary">{% trans "Open Scanner" %}</a>
     </div>
   </section>
 {% elif summary.total_products == 0 %}
   <section class="card empty-state stack-sm">
-    <h2>Add your first product</h2>
-    <p class="muted">Your {{ summary.locations }} location{{ summary.locations|pluralize }} {{ summary.locations|pluralize:"is,are" }} ready. Add a product here or scan a shelf QR label to place items straight into a spot.</p>
+    <h2>{% trans "Add your first product" %}</h2>
+    <p class="muted">{% blocktrans count counter=summary.locations %}Your {{ counter }} location is ready. Add a product here or scan a shelf QR label to place items straight into a spot.{% plural %}Your {{ counter }} locations are ready. Add a product here or scan a shelf QR label to place items straight into a spot.{% endblocktrans %}</p>
     <div class="inline-actions">
-      <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">+ New Product</a>
-      <a href="{% url 'locations:scan' %}" class="btn btn-secondary">Scan QR Spot</a>
+      <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">{% trans "+ New Product" %}</a>
+      <a href="{% url 'locations:scan' %}" class="btn btn-secondary">{% trans "Scan QR Spot" %}</a>
     </div>
   </section>
 {% endif %}

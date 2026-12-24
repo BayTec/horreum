@@ -6,9 +6,14 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _, ngettext
 from django.views.decorators.http import require_GET, require_POST
 
-from core.services import get_currency_symbol, get_effective_currency_code
+from core.services import (
+    format_localized_quantity,
+    get_currency_symbol,
+    get_effective_currency_code,
+)
 from inventory.forms import build_location_choices
 from inventory.models import Product, ProductUnit
 from inventory.services import format_quantity, parse_optional_price, parse_positive_decimal
@@ -35,7 +40,7 @@ def _first_form_error(form) -> str:
     for errors in form.errors.values():
         if errors:
             return str(errors[0])
-    return "Please check your input and try again."
+    return _("Please check your input and try again.")
 
 
 def _board_context(*, toast: str | None = None, error: str | None = None) -> dict:
@@ -141,13 +146,24 @@ def item_add(request):
         return _board_response(request, error=str(exc), redirect_to=next_url)
 
     if created:
-        qty_str = format_quantity(item.quantity)
+        qty_str = format_localized_quantity(item.quantity)
         if item.display_unit:
-            toast = f"Added {qty_str} {item.display_unit} of {item.display_name} to your shopping list."
+            toast = _("Added %(qty)s %(unit)s of %(name)s to your shopping list.") % {
+                "qty": qty_str,
+                "unit": item.display_unit,
+                "name": item.display_name,
+            }
         else:
-            toast = f"Added {qty_str} × {item.display_name} to your shopping list."
+            toast = _("Added %(qty)s × %(name)s to your shopping list.") % {
+                "qty": qty_str,
+                "name": item.display_name,
+            }
     else:
-        toast = f"Updated {item.display_name} to {format_quantity(item.quantity)} {item.display_unit}".strip() + "."
+        qty_unit = f"{format_localized_quantity(item.quantity)} {item.display_unit}".strip()
+        toast = _("Updated %(name)s to %(qty_unit)s.") % {
+            "name": item.display_name,
+            "qty_unit": qty_unit,
+        }
     return _board_response(request, toast=toast, redirect_to=next_url)
 
 
@@ -176,9 +192,9 @@ def item_quantity(request, pk: int):
         elif qty_raw:
             update_item_quantity(item=item, quantity=parse_positive_decimal(qty_raw))
         else:
-            return _board_response(request, error="No quantity change specified.")
+            return _board_response(request, error=_("No quantity change specified."))
     except (ValueError, InvalidOperation) as exc:
-        return _board_response(request, error=str(exc) or "Invalid quantity.")
+        return _board_response(request, error=str(exc) or _("Invalid quantity."))
 
     return _board_response(request)
 
@@ -189,7 +205,7 @@ def item_delete(request, pk: int):
     item = get_object_or_404(ShoppingListItem.objects.select_related("product"), pk=pk)
     name = item.display_name
     item.delete()
-    return _board_response(request, toast=f"Removed {name}.")
+    return _board_response(request, toast=_("Removed %(name)s.") % {"name": name})
 
 
 @login_required
@@ -203,7 +219,7 @@ def suggestion_add(request, product_id: int):
 
     try:
         qty = parse_positive_decimal(qty_raw, default=Decimal("1"))
-        item, _ = add_shopping_item(
+        item, _created = add_shopping_item(
             product=product,
             quantity=qty,
             source=source,
@@ -214,7 +230,12 @@ def suggestion_add(request, product_id: int):
 
     return _board_response(
         request,
-        toast=f"Added {format_quantity(item.quantity)} {item.display_unit} of {item.display_name}.",
+        toast=_("Added %(qty)s %(unit)s of %(name)s.")
+        % {
+            "qty": format_localized_quantity(item.quantity),
+            "unit": item.display_unit,
+            "name": item.display_name,
+        },
     )
 
 
@@ -223,9 +244,13 @@ def suggestion_add(request, product_id: int):
 def suggestions_add_all(request):
     added = add_all_suggestions(user=request.user)
     if added:
-        toast = f"Added {len(added)} suggested item{'s' if len(added) != 1 else ''} to your list."
+        toast = ngettext(
+            "Added %(count)d suggested item to your list.",
+            "Added %(count)d suggested items to your list.",
+            len(added),
+        ) % {"count": len(added)}
     else:
-        toast = "No new suggestions to add."
+        toast = _("No new suggestions to add.")
     return _board_response(request, toast=toast)
 
 
@@ -233,7 +258,14 @@ def suggestions_add_all(request):
 @require_POST
 def clear_checked(request):
     count = clear_checked_items()
-    toast = f"Cleared {count} checked item{'s' if count != 1 else ''}." if count else "No checked items to clear."
+    if count:
+        toast = ngettext(
+            "Cleared %(count)d checked item.",
+            "Cleared %(count)d checked items.",
+            count,
+        ) % {"count": count}
+    else:
+        toast = _("No checked items to clear.")
     return _board_response(request, toast=toast)
 
 
@@ -286,7 +318,7 @@ def put_away(request):
         .select_related("product", "product__default_location", "product__category", "purchase_unit")
         .prefetch_related("product__purchase_units", "product__variations")
     )
-    location_choices = build_location_choices("— Unassigned —")
+    location_choices = build_location_choices(_("— Unassigned —"))
     currency_code = get_effective_currency_code()
     currency_symbol = get_currency_symbol(currency_code)
 
@@ -330,7 +362,7 @@ def put_away(request):
                     try:
                         expires_at = date.fromisoformat(exp_raw)
                     except ValueError:
-                        error = f"{item.display_name}: enter a valid expiry date."
+                        error = _("%(name)s: enter a valid expiry date.") % {"name": item.display_name}
                         break
 
                 loc_raw = request.POST.get(f"location_{item.pk}", "").strip()
@@ -371,21 +403,36 @@ def put_away(request):
             parts = []
             if result["placed_count"]:
                 parts.append(
-                    f"placed {result['placed_count']} item{'s' if result['placed_count'] != 1 else ''} into inventory"
+                    ngettext(
+                        "placed %(count)d item into inventory",
+                        "placed %(count)d items into inventory",
+                        result["placed_count"],
+                    )
+                    % {"count": result["placed_count"]}
                 )
             if result["created_products"]:
                 parts.append(
-                    f"created {result['created_products']} new product{'s' if result['created_products'] != 1 else ''}"
+                    ngettext(
+                        "created %(count)d new product",
+                        "created %(count)d new products",
+                        result["created_products"],
+                    )
+                    % {"count": result["created_products"]}
                 )
             if result["discarded_count"]:
                 parts.append(
-                    f"cleared {result['discarded_count']} item{'s' if result['discarded_count'] != 1 else ''}"
+                    ngettext(
+                        "cleared %(count)d item",
+                        "cleared %(count)d items",
+                        result["discarded_count"],
+                    )
+                    % {"count": result["discarded_count"]}
                 )
             summary = ", ".join(parts)
             if summary:
-                messages.success(request, f"Done: {summary}.")
+                messages.success(request, _("Done: %(summary)s.") % {"summary": summary})
             else:
-                messages.info(request, "No changes made to checked items.")
+                messages.info(request, _("No changes made to checked items."))
             return redirect("shopping:list")
 
         return render(

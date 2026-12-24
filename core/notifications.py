@@ -13,13 +13,20 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMultiAlternatives, get_connection
 from django.core.validators import validate_email
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.formats import date_format
+from django.utils.translation import gettext as _, ngettext
 
 from inventory.models import StockLot
 from inventory.services import format_quantity
 
 from .models import HouseholdSettings, NotificationDispatch, NotifiedLotState
-from .services import get_effective_timezone_name, get_household_settings
+from .services import (
+    format_localized_quantity,
+    get_effective_household_language_code,
+    get_effective_timezone_name,
+    get_household_settings,
+)
 
 RECIPIENT_SPLIT_RE = re.compile(r"[,;\s]+")
 
@@ -28,10 +35,10 @@ def validate_http_url(url: str) -> str:
     """Validate an http:// or https:// URL allowing LAN and Docker hostnames."""
     clean = (url or "").strip()
     if not clean:
-        raise ValueError("URL is required.")
+        raise ValueError(_("URL is required."))
     parsed = urlparse(clean)
     if parsed.scheme not in ("http", "https") or not parsed.netloc or not parsed.hostname:
-        raise ValueError("Enter a valid http:// or https:// URL.")
+        raise ValueError(_("Enter a valid http:// or https:// URL."))
     return clean
 
 
@@ -44,7 +51,7 @@ def parse_email_recipients(raw: str) -> list[str]:
         try:
             validate_email(addr)
         except ValidationError as exc:
-            raise ValueError(f"Invalid email address: '{addr}'.") from exc
+            raise ValueError(_("Invalid email address: '%(address)s'.") % {"address": addr}) from exc
         lower = addr.lower()
         if lower not in seen:
             seen.add(lower)
@@ -97,11 +104,11 @@ def update_notification_settings(cleaned_data: dict) -> HouseholdSettings:
     notify_cooldown_days = int(cleaned_data.get("notify_cooldown_days", 3))
 
     if not (0 <= notify_days_before <= 365):
-        raise ValueError("Lead time must be between 0 and 365 days.")
+        raise ValueError(_("Lead time must be between 0 and 365 days."))
     if not (0 <= notify_check_hour <= 23):
-        raise ValueError("Daily check hour must be between 0 and 23.")
+        raise ValueError(_("Daily check hour must be between 0 and 23."))
     if not (1 <= notify_cooldown_days <= 30):
-        raise ValueError("Reminder cooldown must be between 1 and 30 days.")
+        raise ValueError(_("Reminder cooldown must be between 1 and 30 days."))
 
     ntfy_enabled = bool(cleaned_data.get("ntfy_enabled", False))
     ntfy_url = (cleaned_data.get("ntfy_url") or "").strip()
@@ -109,7 +116,7 @@ def update_notification_settings(cleaned_data: dict) -> HouseholdSettings:
     if ntfy_url:
         ntfy_url = validate_http_url(ntfy_url)
     if ntfy_enabled and not ntfy_url:
-        raise ValueError("Enter an ntfy topic URL before enabling ntfy alerts.")
+        raise ValueError(_("Enter an ntfy topic URL before enabling ntfy alerts."))
 
     valid_priorities = {val for val, _ in HouseholdSettings.NtfyPriority.choices}
     if ntfy_priority not in valid_priorities:
@@ -126,7 +133,7 @@ def update_notification_settings(cleaned_data: dict) -> HouseholdSettings:
     if webhook_url:
         webhook_url = validate_http_url(webhook_url)
     if webhook_enabled and not webhook_url:
-        raise ValueError("Enter a webhook URL before enabling webhook alerts.")
+        raise ValueError(_("Enter a webhook URL before enabling webhook alerts."))
 
     webhook_secret = cfg.webhook_secret
     if cleaned_data.get("clear_webhook_secret"):
@@ -145,14 +152,14 @@ def update_notification_settings(cleaned_data: dict) -> HouseholdSettings:
     smtp_from_email = (cleaned_data.get("smtp_from_email") or "").strip()
 
     if smtp_use_tls and smtp_use_ssl:
-        raise ValueError("Enable either STARTTLS or SSL/TLS for SMTP, not both.")
+        raise ValueError(_("Enable either STARTTLS or SSL/TLS for SMTP, not both."))
     if not (1 <= smtp_port <= 65535):
-        raise ValueError("SMTP port must be between 1 and 65535.")
+        raise ValueError(_("SMTP port must be between 1 and 65535."))
     if smtp_from_email:
         try:
             validate_email(smtp_from_email)
         except ValidationError as exc:
-            raise ValueError(f"Invalid sender email address: '{smtp_from_email}'.") from exc
+            raise ValueError(_("Invalid sender email address: '%(address)s'.") % {"address": smtp_from_email}) from exc
 
     smtp_password = cfg.smtp_password
     if cleaned_data.get("clear_smtp_password"):
@@ -163,9 +170,9 @@ def update_notification_settings(cleaned_data: dict) -> HouseholdSettings:
     effective_host = smtp_host or (getattr(settings, "EMAIL_HOST", "") or "").strip()
     if email_enabled:
         if not recipients:
-            raise ValueError("Add at least one recipient email address before enabling email alerts.")
+            raise ValueError(_("Add at least one recipient email address before enabling email alerts."))
         if not effective_host:
-            raise ValueError("Configure an SMTP host (here or via EMAIL_HOST) before enabling email alerts.")
+            raise ValueError(_("Configure an SMTP host (here or via EMAIL_HOST) before enabling email alerts."))
 
     cfg.openfoodfacts_enabled = openfoodfacts_enabled
     cfg.notifications_enabled = notifications_enabled
@@ -264,12 +271,20 @@ def filter_lots_for_channel(
 def _format_days_label(days: int) -> str:
     if days < 0:
         abs_d = abs(days)
-        return f"expired {abs_d} day{'s' if abs_d != 1 else ''} ago"
+        return ngettext(
+            "expired %(days)d day ago",
+            "expired %(days)d days ago",
+            abs_d,
+        ) % {"days": abs_d}
     if days == 0:
-        return "expires today"
+        return _("expires today")
     if days == 1:
-        return "expires tomorrow"
-    return f"in {days} days"
+        return _("expires tomorrow")
+    return ngettext(
+        "in %(days)d day",
+        "in %(days)d days",
+        days,
+    ) % {"days": days}
 
 
 def build_expiration_digest(entries: list[dict], *, tz_name: str, now) -> dict:
@@ -280,10 +295,14 @@ def build_expiration_digest(entries: list[dict], *, tz_name: str, now) -> dict:
 
     parts = []
     if expired:
-        parts.append(f"{len(expired)} expired")
+        parts.append(_("%(count)d expired") % {"count": len(expired)})
     if expiring:
-        parts.append(f"{len(expiring)} expiring soon")
-    title = f"Horreum: {', '.join(parts)}" if parts else "Horreum: Expiration alert"
+        parts.append(_("%(count)d expiring soon") % {"count": len(expiring)})
+    title = (
+        _("Horreum: %(summary)s") % {"summary": ", ".join(parts)}
+        if parts
+        else _("Horreum: Expiration alert")
+    )
 
     lines: list[str] = []
     html_sections: list[str] = []
@@ -300,16 +319,21 @@ def build_expiration_digest(entries: list[dict], *, tz_name: str, now) -> dict:
             lot = entry["lot"]
             days = entry["days_until_expiry"]
             var_label = f" ({lot.variation.name})" if lot.variation_id else ""
-            qty_label = f"{format_quantity(lot.quantity)} {lot.product.unit}"
-            loc_label = f"{lot.location.name} [{lot.location.code}]" if lot.location_id else "Unassigned"
+            qty_label = f"{format_localized_quantity(lot.quantity)} {lot.product.get_unit_display()}"
+            loc_label = (
+                f"{lot.location.name} [{lot.location.code}]"
+                if lot.location_id
+                else _("Unassigned")
+            )
             days_label = _format_days_label(days)
+            expiry_text = date_format(lot.expires_at, "SHORT_DATE_FORMAT", use_l10n=True)
             lines.append(
-                f"- {lot.product.name}{var_label}: {qty_label} @ {loc_label} — {days_label} ({lot.expires_at.isoformat()})"
+                f"- {lot.product.name}{var_label}: {qty_label} @ {loc_label} — {days_label} ({expiry_text})"
             )
             items_html.append(
                 f"<li><strong>{html.escape(lot.product.name)}{html.escape(var_label)}</strong>: "
                 f"{html.escape(qty_label)} @ {html.escape(loc_label)} — "
-                f"{html.escape(days_label)} ({html.escape(lot.expires_at.isoformat())})</li>"
+                f"{html.escape(days_label)} ({html.escape(expiry_text)})</li>"
             )
             lots_payload.append(
                 {
@@ -330,15 +354,17 @@ def build_expiration_digest(entries: list[dict], *, tz_name: str, now) -> dict:
             f"<h3>{html.escape(heading)} ({len(group)})</h3><ul>{''.join(items_html)}</ul>"
         )
 
-    append_section("Expired", expired)
-    append_section("Expiring soon", expiring)
+    append_section(_("Expired"), expired)
+    append_section(_("Expiring soon"), expiring)
 
     base_url = getattr(settings, "HORREUM_BASE_URL", "").strip().rstrip("/")
     if base_url:
+        open_label = _("Open Horreum")
+        open_link_label = _("Open expiring items in Horreum")
         lines.append("")
-        lines.append(f"Open Horreum: {base_url}/inventory/?status=expiring")
+        lines.append(f"{open_label}: {base_url}/inventory/?status=expiring")
         html_sections.append(
-            f'<p><a href="{html.escape(base_url)}/inventory/?status=expiring">Open expiring items in Horreum</a></p>'
+            f'<p><a href="{html.escape(base_url)}/inventory/?status=expiring">{html.escape(open_link_label)}</a></p>'
         )
 
     body = "\n".join(lines)
@@ -376,13 +402,16 @@ def build_expiration_digest(entries: list[dict], *, tz_name: str, now) -> dict:
 
 def build_test_digest(*, tz_name: str, now) -> dict:
     """Build a test notification payload."""
-    local_ts = now.astimezone(ZoneInfo(tz_name)).strftime("%Y-%m-%d %H:%M")
-    title = "Horreum: Test Notification"
-    body = f"Your Horreum expiration notifications are configured correctly.\nSent at {local_ts} ({tz_name})."
+    local_dt = now.astimezone(ZoneInfo(tz_name))
+    local_ts = date_format(local_dt, "SHORT_DATETIME_FORMAT", use_l10n=True)
+    title = _("Horreum: Test Notification")
+    intro = _("Your Horreum expiration notifications are configured correctly.")
+    sent_line = _("Sent at %(timestamp)s (%(timezone)s).") % {"timestamp": local_ts, "timezone": tz_name}
+    body = f"{intro}\n{sent_line}"
     html_body = (
         f"<div><h2>{html.escape(title)}</h2>"
-        f"<p>Your Horreum expiration notifications are configured correctly.</p>"
-        f"<p>Sent at <strong>{html.escape(local_ts)}</strong> ({html.escape(tz_name)}).</p></div>"
+        f"<p>{html.escape(intro)}</p>"
+        f"<p>{html.escape(_('Sent at'))} <strong>{html.escape(local_ts)}</strong> ({html.escape(tz_name)}).</p></div>"
     )
     return {
         "title": title,
@@ -460,10 +489,10 @@ def send_email_alert(cfg: HouseholdSettings, digest: dict, *, timeout: float = 1
     """Send a multipart plain-text + HTML expiration alert email."""
     recipients = parse_email_recipients(cfg.email_recipients)
     if not recipients:
-        raise ValueError("No email recipients configured.")
+        raise ValueError(_("No email recipients configured."))
     smtp = get_effective_smtp_config(cfg)
     if not smtp["host"] and settings.EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend":
-        raise ValueError("No SMTP host configured.")
+        raise ValueError(_("No SMTP host configured."))
 
     connection = get_connection(
         host=smtp["host"],
@@ -571,83 +600,85 @@ def run_expiration_notifications(
                 "timezone": tz_name,
             }
 
-    alertable = collect_alertable_lots(cfg, today=local_today)
-    results: list[dict] = []
-    any_sent = False
-    any_failed = False
+    household_lang = get_effective_household_language_code()
+    with translation.override(household_lang):
+        alertable = collect_alertable_lots(cfg, today=local_today)
+        results: list[dict] = []
+        any_sent = False
+        any_failed = False
 
-    for channel in active_channels:
-        due_entries = filter_lots_for_channel(
-            alertable,
-            channel=channel,
-            cooldown_days=cfg.notify_cooldown_days,
-            now=ref_now,
-            force=force,
-        )
-        if not due_entries:
-            results.append(
-                {
-                    "channel": channel,
-                    "status": "skipped",
-                    "lot_count": 0,
-                    "summary": "No new lots due for notification.",
-                }
-            )
-            continue
-
-        digest = build_expiration_digest(due_entries, tz_name=tz_name, now=ref_now)
-        if dry_run:
-            results.append(
-                {
-                    "channel": channel,
-                    "status": "dry_run",
-                    "lot_count": digest["total_count"],
-                    "summary": digest["title"],
-                }
-            )
-            continue
-
-        sender = CHANNEL_SENDERS[channel]
-        try:
-            sender(cfg, digest)
-        except Exception as exc:
-            any_failed = True
-            err_text = str(exc)[:500]
-            NotificationDispatch.objects.create(
+        for channel in active_channels:
+            due_entries = filter_lots_for_channel(
+                alertable,
                 channel=channel,
-                status=NotificationDispatch.Status.FAILED,
-                is_test=False,
-                lot_count=digest["total_count"],
-                summary=digest["title"][:240],
-                error_message=err_text,
+                cooldown_days=cfg.notify_cooldown_days,
+                now=ref_now,
+                force=force,
             )
-            results.append(
-                {
-                    "channel": channel,
-                    "status": "failed",
-                    "lot_count": digest["total_count"],
-                    "summary": digest["title"],
-                    "error": err_text,
-                }
-            )
-        else:
-            any_sent = True
-            _update_notified_states(due_entries, channel=channel, now=ref_now)
-            NotificationDispatch.objects.create(
-                channel=channel,
-                status=NotificationDispatch.Status.SENT,
-                is_test=False,
-                lot_count=digest["total_count"],
-                summary=digest["title"][:240],
-            )
-            results.append(
-                {
-                    "channel": channel,
-                    "status": "sent",
-                    "lot_count": digest["total_count"],
-                    "summary": digest["title"],
-                }
-            )
+            if not due_entries:
+                results.append(
+                    {
+                        "channel": channel,
+                        "status": "skipped",
+                        "lot_count": 0,
+                        "summary": _("No new lots due for notification."),
+                    }
+                )
+                continue
+
+            digest = build_expiration_digest(due_entries, tz_name=tz_name, now=ref_now)
+            if dry_run:
+                results.append(
+                    {
+                        "channel": channel,
+                        "status": "dry_run",
+                        "lot_count": digest["total_count"],
+                        "summary": digest["title"],
+                    }
+                )
+                continue
+
+            sender = CHANNEL_SENDERS[channel]
+            try:
+                sender(cfg, digest)
+            except Exception as exc:
+                any_failed = True
+                err_text = str(exc)[:500]
+                NotificationDispatch.objects.create(
+                    channel=channel,
+                    status=NotificationDispatch.Status.FAILED,
+                    is_test=False,
+                    lot_count=digest["total_count"],
+                    summary=digest["title"][:240],
+                    error_message=err_text,
+                )
+                results.append(
+                    {
+                        "channel": channel,
+                        "status": "failed",
+                        "lot_count": digest["total_count"],
+                        "summary": digest["title"],
+                        "error": err_text,
+                    }
+                )
+            else:
+                any_sent = True
+                _update_notified_states(due_entries, channel=channel, now=ref_now)
+                NotificationDispatch.objects.create(
+                    channel=channel,
+                    status=NotificationDispatch.Status.SENT,
+                    is_test=False,
+                    lot_count=digest["total_count"],
+                    summary=digest["title"][:240],
+                )
+                results.append(
+                    {
+                        "channel": channel,
+                        "status": "sent",
+                        "lot_count": digest["total_count"],
+                        "summary": digest["title"],
+                    }
+                )
 
     if not dry_run and not force and (any_sent or not any_failed):
         cfg.last_expiry_check_date = local_today
@@ -666,23 +697,25 @@ def send_test_notification(channel: str) -> NotificationDispatch:
     """Send a test notification to a single configured channel and record dispatch history."""
     clean_channel = (channel or "").strip().lower()
     if clean_channel not in CHANNEL_SENDERS:
-        raise ValueError("Choose a valid notification channel (ntfy, webhook, or email).")
+        raise ValueError(_("Choose a valid notification channel (ntfy, webhook, or email)."))
 
     cfg = get_household_settings()
     if clean_channel == NotificationDispatch.Channel.NTFY and not (cfg.ntfy_url or "").strip():
-        raise ValueError("Save an ntfy topic URL before sending a test.")
+        raise ValueError(_("Save an ntfy topic URL before sending a test."))
     if clean_channel == NotificationDispatch.Channel.WEBHOOK and not (cfg.webhook_url or "").strip():
-        raise ValueError("Save a webhook URL before sending a test.")
+        raise ValueError(_("Save a webhook URL before sending a test."))
     if clean_channel == NotificationDispatch.Channel.EMAIL:
         if not (cfg.email_recipients or "").strip():
-            raise ValueError("Save at least one email recipient before sending a test.")
+            raise ValueError(_("Save at least one email recipient before sending a test."))
         smtp = get_effective_smtp_config(cfg)
         if not smtp["host"] and settings.EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend":
-            raise ValueError("Save an SMTP host before sending a test.")
+            raise ValueError(_("Save an SMTP host before sending a test."))
 
     tz_name = get_effective_timezone_name()
     now = timezone.now()
-    digest = build_test_digest(tz_name=tz_name, now=now)
+    household_lang = get_effective_household_language_code()
+    with translation.override(household_lang):
+        digest = build_test_digest(tz_name=tz_name, now=now)
 
     try:
         CHANNEL_SENDERS[clean_channel](cfg, digest)

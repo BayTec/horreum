@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% load inventory_tags %}
-{% block title %}Put Away Checked Items · Horreum{% endblock %}
+{% load i18n inventory_tags %}
+{% block title %}{% trans "Put Away Checked Items" %} · Horreum{% endblock %}
 
 {% block content %}
-<nav class="breadcrumb" aria-label="Breadcrumb">
-  <a href="{% url 'shopping:list' %}">Shopping List</a>
+<nav class="breadcrumb" aria-label="{% trans 'Breadcrumb' %}">
+  <a href="{% url 'shopping:list' %}">{% trans "Shopping List" %}</a>
   <span class="breadcrumb-sep" aria-hidden="true">/</span>
-  <span class="breadcrumb-current">Put Away</span>
+  <span class="breadcrumb-current">{% trans "Put Away" %}</span>
 </nav>
 
 <div class="page-header page-header-wrap">
   <div>
-    <h1>Put Away Checked Items</h1>
-    <p class="muted">Confirm where each purchased item goes in your inventory. Leave expiry blank if it doesn't need one.</p>
+    <h1>{% trans "Put Away Checked Items" %}</h1>
+    <p class="muted">{% trans "Confirm where each purchased item goes in your inventory. Leave expiry blank if it doesn't need one." %}</p>
   </div>
 </div>
 
@@ -20,14 +20,21 @@
   <div class="alert alert-error" role="alert">{{ error }}</div>
 {% endif %}
 
+{% trans "→ Places %(total)s %(unit)s into stock" as js_places_stock_tpl %}
+{% trans "Batch total:" as js_batch_total %}
+{% trans "Total price for batch (%(sym)s)" as js_total_price_tpl %}
+{% trans "Price per %(unit)s (%(sym)s)" as js_price_per_tpl %}
+{% trans "Per %(unit)s" as js_per_unit_tpl %}
+{% get_current_language as CURRENT_LANG %}
+
 {% if rows %}
   <form method="post" class="stack-md">
     {% csrf_token %}
 
     <section class="card">
       <div class="field">
-        <label for="put-away-store">Store <span class="muted">(optional — applies to priced items below)</span></label>
-        <input id="put-away-store" type="text" name="store" value="{{ shared_store }}" placeholder="e.g. Local Grocer, Supermarket">
+        <label for="put-away-store">{% trans "Store" %} <span class="muted">({% trans "optional — applies to priced items below" %})</span></label>
+        <input id="put-away-store" type="text" name="store" value="{{ shared_store }}" placeholder="{% trans 'e.g. Local Grocer, Supermarket' %}">
       </div>
     </section>
 
@@ -40,6 +47,7 @@
           price: '',
           priceMode: 'unit',
           unitId: '{{ row.selected_purchase_unit_id }}',
+          lang: '{{ CURRENT_LANG|default:'en'|escapejs }}',
           unitFactors: {
             {% for pu in row.purchase_units %}
               '{{ pu.id }}': { name: '{{ pu.name|escapejs }}', factor: {{ pu.factor }} }{% if not forloop.last %},{% endif %}
@@ -47,7 +55,11 @@
           },
           selectedUnitName() {
             const info = this.unitFactors[this.unitId];
-            return info ? info.name : '{% if row.item.product %}{{ row.item.product.unit|escapejs }}{% else %}{{ row.unit|escapejs }}{% endif %}';
+            return info ? info.name : '{% if row.item.product %}{{ row.item.product.get_unit_display|escapejs }}{% else %}{{ row.unit|unit_display|escapejs }}{% endif %}';
+          },
+          fmtNum(v, dec) {
+            const s = v.toFixed(dec);
+            return this.lang.startsWith('de') ? s.replace('.', ',') : s;
           },
           basePreview() {
             const info = this.unitFactors[this.unitId];
@@ -55,7 +67,8 @@
             const parsed = parseFloat(String(this.qty).replace(',', '.'));
             if (!Number.isFinite(parsed) || parsed <= 0) return '';
             const total = Math.round(parsed * info.factor * 100) / 100;
-            return `→ Places ${total} {% if row.item.product %}{{ row.item.product.unit|escapejs }}{% endif %} into stock`;
+            const totalStr = this.lang.startsWith('de') ? String(total).replace('.', ',') : String(total);
+            return '{{ js_places_stock_tpl|escapejs }}'.replace('%(total)s', totalStr).replace('%(unit)s', '{% if row.item.product %}{{ row.item.product.get_unit_display|escapejs }}{% endif %}');
           },
           unitPricePreview() {
             const qty = parseFloat(String(this.qty).replace(',', '.'));
@@ -64,16 +77,19 @@
             const info = this.unitFactors[this.unitId];
             const factor = info ? info.factor : 1;
             const sym = '{{ currency_symbol|escapejs }}';
-            const fmtUnit = (v) => `${sym}${v.toFixed(v > 0 && v < 0.01 ? 4 : 2)}`;
+            const fmtUnit = (v) => {
+              const num = this.fmtNum(v, v > 0 && v < 0.01 ? 4 : 2);
+              return (sym === '€' && this.lang.startsWith('de')) ? `${num} ${sym}` : `${sym}${num}`;
+            };
             const unitName = this.selectedUnitName();
-            const baseUnit = '{% if row.item.product %}{{ row.item.product.unit|escapejs }}{% else %}{{ row.unit|escapejs }}{% endif %}';
+            const baseUnit = '{% if row.item.product %}{{ row.item.product.get_unit_display|escapejs }}{% else %}{{ row.unit|unit_display|escapejs }}{% endif %}';
             if (this.priceMode === 'total') {
               if (info) return `${fmtUnit(parsed / qty)} / ${unitName} (${fmtUnit(parsed / (qty * factor))} / ${baseUnit})`;
               return `${fmtUnit(parsed / qty)} / ${baseUnit}`;
             }
             const parts = [];
             if (info) parts.push(`${fmtUnit(parsed / factor)} / ${baseUnit}`);
-            if (qty !== 1 || info) parts.push(`Batch total: ${sym}${(parsed * qty).toFixed(2)}`);
+            if (qty !== 1 || info) parts.push(`{{ js_batch_total|escapejs }} ${fmtUnit(parsed * qty)}`);
             return parts.join(' · ');
           }
         }"
@@ -85,9 +101,9 @@
             <div class="meta-row">
               <h2>{{ row.item.display_name }}</h2>
               {% if row.item.product %}
-                <span class="badge badge-ok">Catalog</span>
+                <span class="badge badge-ok">{% trans "Catalog" %}</span>
               {% else %}
-                <span class="badge badge-neutral">Ad-hoc (creates product if placed)</span>
+                <span class="badge badge-neutral">{% trans "Ad-hoc (creates product if placed)" %}</span>
               {% endif %}
             </div>
             {% if row.item.notes %}
@@ -96,11 +112,11 @@
           </div>
 
           <div class="field field-action">
-            <label for="action-{{ row.item.pk }}" class="sr-only">Action</label>
+            <label for="action-{{ row.item.pk }}" class="sr-only">{% trans "Action" %}</label>
             <select id="action-{{ row.item.pk }}" name="action_{{ row.item.pk }}" x-model="action">
-              <option value="place">Place in inventory</option>
-              <option value="discard">Clear without placing</option>
-              <option value="keep">Keep checked</option>
+              <option value="place">{% trans "Place in inventory" %}</option>
+              <option value="discard">{% trans "Clear without placing" %}</option>
+              <option value="keep">{% trans "Keep checked" %}</option>
             </select>
           </div>
         </div>
@@ -110,27 +126,27 @@
             {% if row.item.product and row.purchase_units %}
               <div class="inline-form-row">
                 <div class="field field-short">
-                  <label for="qty-{{ row.item.pk }}">Quantity</label>
+                  <label for="qty-{{ row.item.pk }}">{% trans "Quantity" %}</label>
                   <input id="qty-{{ row.item.pk }}" type="number" name="quantity_{{ row.item.pk }}" x-model="qty" value="{{ row.quantity }}" min="0.01" step="any" inputmode="decimal">
                 </div>
                 <div class="field field-grow">
-                  <label for="pu-{{ row.item.pk }}">Unit</label>
+                  <label for="pu-{{ row.item.pk }}">{% trans "Unit" %}</label>
                   <select id="pu-{{ row.item.pk }}" name="purchase_unit_{{ row.item.pk }}" x-model="unitId">
-                    <option value="">{{ row.item.product.unit }} (base)</option>
+                    <option value="">{{ row.item.product.get_unit_display }} ({% trans "base" %})</option>
                     {% for pu in row.purchase_units %}
-                      <option value="{{ pu.id }}"{% if row.selected_purchase_unit_id == pu.id %} selected{% endif %}>{{ pu.name }} ({{ pu.factor }} {{ row.item.product.unit }})</option>
+                      <option value="{{ pu.id }}"{% if row.selected_purchase_unit_id == pu.id %} selected{% endif %}>{{ pu.name }} ({{ pu.factor|fmt_qty }} {{ row.item.product.get_unit_display }})</option>
                     {% endfor %}
                   </select>
                 </div>
               </div>
             {% else %}
               <div class="field">
-                <label for="qty-{{ row.item.pk }}">Quantity{% if row.item.product %} ({{ row.item.product.unit }}){% endif %}</label>
+                <label for="qty-{{ row.item.pk }}">{% trans "Quantity" %}{% if row.item.product %} ({{ row.item.product.get_unit_display }}){% endif %}</label>
                 <input id="qty-{{ row.item.pk }}" type="number" name="quantity_{{ row.item.pk }}" x-model="qty" value="{{ row.quantity }}" min="0.01" step="any" inputmode="decimal">
               </div>
             {% endif %}
             <div class="field">
-              <label for="loc-{{ row.item.pk }}">Location</label>
+              <label for="loc-{{ row.item.pk }}">{% trans "Location" %}</label>
               <select id="loc-{{ row.item.pk }}" name="location_{{ row.item.pk }}">
                 {% for value, label in location_choices %}
                   <option value="{{ value }}"{% if row.location_id == value %} selected{% endif %}>{{ label }}</option>
@@ -150,8 +166,8 @@
           {% if row.item.product %}
             <div class="form-row-2">
               <div class="field">
-                <label for="var-{{ row.item.pk }}">Brand / variation <span class="muted">(optional)</span></label>
-                <input id="var-{{ row.item.pk }}" type="text" name="variation_{{ row.item.pk }}" value="{{ row.variation_name }}"{% if row.variations %} list="var-list-{{ row.item.pk }}"{% endif %} placeholder="e.g. Store Brand, Organic, Dark Roast">
+                <label for="var-{{ row.item.pk }}">{% trans "Brand / variation" %} <span class="muted">({% trans "optional" %})</span></label>
+                <input id="var-{{ row.item.pk }}" type="text" name="variation_{{ row.item.pk }}" value="{{ row.variation_name }}"{% if row.variations %} list="var-list-{{ row.item.pk }}"{% endif %} placeholder="{% trans 'e.g. Store Brand, Organic, Dark Roast' %}">
                 {% if row.variations %}
                   <datalist id="var-list-{{ row.item.pk }}">
                     {% for v_name in row.variations %}
@@ -161,34 +177,34 @@
                 {% endif %}
               </div>
               <div class="field">
-                <label for="exp-{{ row.item.pk }}">Expiry date <span class="muted">(optional)</span></label>
+                <label for="exp-{{ row.item.pk }}">{% trans "Expiry date" %} <span class="muted">({% trans "optional" %})</span></label>
                 <input id="exp-{{ row.item.pk }}" type="date" name="expires_at_{{ row.item.pk }}" value="{{ row.expires_at }}">
               </div>
             </div>
             <div class="form-row-2">
               <div class="field">
-                <label for="price-{{ row.item.pk }}" x-text="priceMode === 'total' ? 'Total price for batch ({{ currency_symbol }})' : 'Price per ' + selectedUnitName() + ' ({{ currency_symbol }})'">Price per unit ({{ currency_symbol }}) <span class="muted">(optional)</span></label>
+                <label for="price-{{ row.item.pk }}" x-text="priceMode === 'total' ? '{{ js_total_price_tpl|escapejs }}'.replace('%(sym)s', '{{ currency_symbol|escapejs }}') : '{{ js_price_per_tpl|escapejs }}'.replace('%(unit)s', selectedUnitName()).replace('%(sym)s', '{{ currency_symbol|escapejs }}')">{% blocktrans with sym=currency_symbol %}Price per unit ({{ sym }}){% endblocktrans %} <span class="muted">({% trans "optional" %})</span></label>
                 <div class="price-input-group">
-                  <input id="price-{{ row.item.pk }}" type="number" name="price_{{ row.item.pk }}" x-model="price" min="0.01" step="any" inputmode="decimal" placeholder="Optional">
-                  <select name="price_mode_{{ row.item.pk }}" x-model="priceMode" aria-label="Price applies to">
-                    <option value="unit" x-text="'Per ' + selectedUnitName()">Per unit</option>
-                    <option value="total">Total (whole batch)</option>
+                  <input id="price-{{ row.item.pk }}" type="number" name="price_{{ row.item.pk }}" x-model="price" min="0.01" step="any" inputmode="decimal" placeholder="{% trans 'Optional' %}">
+                  <select name="price_mode_{{ row.item.pk }}" x-model="priceMode" aria-label="{% trans 'Price applies to' %}">
+                    <option value="unit" x-text="'{{ js_per_unit_tpl|escapejs }}'.replace('%(unit)s', selectedUnitName())">{% trans "Per unit" %}</option>
+                    <option value="total">{% trans "Total (whole batch)" %}</option>
                   </select>
                 </div>
               </div>
               <div class="field">
-                <label for="notes-{{ row.item.pk }}">Batch note <span class="muted">(optional)</span></label>
+                <label for="notes-{{ row.item.pk }}">{% trans "Batch note" %} <span class="muted">({% trans "optional" %})</span></label>
                 <input id="notes-{{ row.item.pk }}" type="text" name="notes_{{ row.item.pk }}" value="{{ row.notes }}">
               </div>
             </div>
           {% else %}
             <div class="form-row-2">
               <div class="field">
-                <label for="exp-{{ row.item.pk }}">Expiry date <span class="muted">(optional)</span></label>
+                <label for="exp-{{ row.item.pk }}">{% trans "Expiry date" %} <span class="muted">({% trans "optional" %})</span></label>
                 <input id="exp-{{ row.item.pk }}" type="date" name="expires_at_{{ row.item.pk }}" value="{{ row.expires_at }}">
               </div>
               <div class="field">
-                <label for="unit-{{ row.item.pk }}">Unit for new product</label>
+                <label for="unit-{{ row.item.pk }}">{% trans "Unit for new product" %}</label>
                 <select id="unit-{{ row.item.pk }}" name="unit_{{ row.item.pk }}">
                   {% for val, label in unit_choices %}
                     <option value="{{ val }}"{% if row.unit == val %} selected{% endif %}>{{ label }}</option>
@@ -198,17 +214,17 @@
             </div>
             <div class="form-row-2">
               <div class="field">
-                <label for="price-{{ row.item.pk }}" x-text="priceMode === 'total' ? 'Total price for batch ({{ currency_symbol }})' : 'Price per ' + selectedUnitName() + ' ({{ currency_symbol }})'">Price per unit ({{ currency_symbol }}) <span class="muted">(optional)</span></label>
+                <label for="price-{{ row.item.pk }}" x-text="priceMode === 'total' ? '{{ js_total_price_tpl|escapejs }}'.replace('%(sym)s', '{{ currency_symbol|escapejs }}') : '{{ js_price_per_tpl|escapejs }}'.replace('%(unit)s', selectedUnitName()).replace('%(sym)s', '{{ currency_symbol|escapejs }}')">{% blocktrans with sym=currency_symbol %}Price per unit ({{ sym }}){% endblocktrans %} <span class="muted">({% trans "optional" %})</span></label>
                 <div class="price-input-group">
-                  <input id="price-{{ row.item.pk }}" type="number" name="price_{{ row.item.pk }}" x-model="price" min="0.01" step="any" inputmode="decimal" placeholder="Optional">
-                  <select name="price_mode_{{ row.item.pk }}" x-model="priceMode" aria-label="Price applies to">
-                    <option value="unit" x-text="'Per ' + selectedUnitName()">Per unit</option>
-                    <option value="total">Total (whole batch)</option>
+                  <input id="price-{{ row.item.pk }}" type="number" name="price_{{ row.item.pk }}" x-model="price" min="0.01" step="any" inputmode="decimal" placeholder="{% trans 'Optional' %}">
+                  <select name="price_mode_{{ row.item.pk }}" x-model="priceMode" aria-label="{% trans 'Price applies to' %}">
+                    <option value="unit" x-text="'{{ js_per_unit_tpl|escapejs }}'.replace('%(unit)s', selectedUnitName())">{% trans "Per unit" %}</option>
+                    <option value="total">{% trans "Total (whole batch)" %}</option>
                   </select>
                 </div>
               </div>
               <div class="field">
-                <label for="notes-{{ row.item.pk }}">Batch note <span class="muted">(optional)</span></label>
+                <label for="notes-{{ row.item.pk }}">{% trans "Batch note" %} <span class="muted">({% trans "optional" %})</span></label>
                 <input id="notes-{{ row.item.pk }}" type="text" name="notes_{{ row.item.pk }}" value="{{ row.notes }}">
               </div>
             </div>
@@ -221,16 +237,16 @@
     {% endfor %}
 
     <div class="inline-actions">
-      <button type="submit" class="btn btn-primary">Confirm Put Away</button>
-      <a href="{% url 'shopping:list' %}" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary">{% trans "Confirm Put Away" %}</button>
+      <a href="{% url 'shopping:list' %}" class="btn btn-secondary">{% trans "Cancel" %}</a>
     </div>
   </form>
 {% else %}
   <section class="card empty-state stack-sm">
-    <h2>No checked items</h2>
-    <p class="muted">Check off items on your shopping list as you buy them, then come back here to put them away into inventory.</p>
+    <h2>{% trans "No checked items" %}</h2>
+    <p class="muted">{% trans "Check off items on your shopping list as you buy them, then come back here to put them away into inventory." %}</p>
     <div>
-      <a href="{% url 'shopping:list' %}" class="btn btn-primary">Back to Shopping List</a>
+      <a href="{% url 'shopping:list' %}" class="btn btn-primary">{% trans "Back to Shopping List" %}</a>
     </div>
   </section>
 {% endif %}

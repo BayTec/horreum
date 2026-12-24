@@ -335,7 +335,7 @@ class ShoppingViewTests(TestCase):
         self.assertRedirects(res, detail_url)
         item = ShoppingListItem.objects.get(product=self.milk, checked=False)
         self.assertEqual(item.quantity, Decimal("4.00"))
-        self.assertContains(res, "Added 4 l of Oat Milk to your shopping list.")
+        self.assertContains(res, "Added 4 L of Oat Milk to your shopping list.")
 
         # Adding decimal quantity (2.5) merges cleanly to 6.5 L
         res2 = self.client.post(
@@ -351,7 +351,7 @@ class ShoppingViewTests(TestCase):
         self.assertRedirects(res2, detail_url)
         item.refresh_from_db()
         self.assertEqual(item.quantity, Decimal("6.50"))
-        self.assertContains(res2, "Updated Oat Milk to 6.5 l.")
+        self.assertContains(res2, "Updated Oat Milk to 6.5 L.")
 
     def test_htmx_shopping_action_emits_oob_toast(self):
         self.client.force_login(self.user)

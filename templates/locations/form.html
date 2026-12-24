@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% block title %}{% if is_edit %}Edit {{ location.name }}{% else %}New Location{% endif %} · Horreum{% endblock %}
+{% load i18n %}
+{% block title %}{% if is_edit %}{% blocktrans with name=location.name %}Edit {{ name }}{% endblocktrans %}{% else %}{% trans "New Location" %}{% endif %} · Horreum{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>{% if is_edit %}Edit {{ location.name }}{% else %}New Location{% endif %}</h1>
-    <p class="muted">{% if is_edit %}Update details or move this location inside your hierarchy.{% else %}Add a room, storage unit, shelf, spot, or container.{% endif %}</p>
+    <h1>{% if is_edit %}{% blocktrans with name=location.name %}Edit {{ name }}{% endblocktrans %}{% else %}{% trans "New Location" %}{% endif %}</h1>
+    <p class="muted">{% if is_edit %}{% trans "Update details or move this location inside your hierarchy." %}{% else %}{% trans "Add a room, storage unit, shelf, spot, or container." %}{% endif %}</p>
   </div>
 </div>
 
@@ -37,12 +38,12 @@
 
     <div class="form-row-2">
       <div class="field">
-        <label for="{{ form.row.id_for_label }}">{{ form.row.label }} <span class="muted">(optional)</span></label>
+        <label for="{{ form.row.id_for_label }}">{{ form.row.label }} <span class="muted">({% trans "optional" %})</span></label>
         {{ form.row }}
         {% if form.row.errors %}<ul class="field-errors">{% for e in form.row.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
       </div>
       <div class="field">
-        <label for="{{ form.column.id_for_label }}">{{ form.column.label }} <span class="muted">(optional)</span></label>
+        <label for="{{ form.column.id_for_label }}">{{ form.column.label }} <span class="muted">({% trans "optional" %})</span></label>
         {{ form.column }}
         {% if form.column.errors %}<ul class="field-errors">{% for e in form.column.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
       </div>
@@ -50,27 +51,27 @@
 
     <div class="form-row-2">
       <div class="field">
-        <label for="{{ form.code.id_for_label }}">QR Code <span class="muted">(optional)</span></label>
+        <label for="{{ form.code.id_for_label }}">{% trans "QR Code" %} <span class="muted">({% trans "optional" %})</span></label>
         {{ form.code }}
         {% if form.code.help_text %}<span class="field-help">{{ form.code.help_text }}</span>{% endif %}
         {% if form.code.errors %}<ul class="field-errors">{% for e in form.code.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
       </div>
       <div class="field">
-        <label for="{{ form.sort_order.id_for_label }}">Sort Order</label>
+        <label for="{{ form.sort_order.id_for_label }}">{% trans "Sort Order" %}</label>
         {{ form.sort_order }}
         {% if form.sort_order.errors %}<ul class="field-errors">{% for e in form.sort_order.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
       </div>
     </div>
 
     <div class="field">
-      <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }} <span class="muted">(optional)</span></label>
+      <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }} <span class="muted">({% trans "optional" %})</span></label>
       {{ form.notes }}
       {% if form.notes.errors %}<ul class="field-errors">{% for e in form.notes.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
     </div>
 
     <div class="inline-actions">
-      <button type="submit" class="btn btn-primary">{% if is_edit %}Save Changes{% else %}Create Location{% endif %}</button>
-      <a href="{{ cancel_url }}" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary">{% if is_edit %}{% trans "Save Changes" %}{% else %}{% trans "Create Location" %}{% endif %}</button>
+      <a href="{{ cancel_url }}" class="btn btn-secondary">{% trans "Cancel" %}</a>
     </div>
   </form>
 </section>

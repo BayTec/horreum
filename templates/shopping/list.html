@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Shopping List · Horreum{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Shopping List" %} · Horreum{% endblock %}
 
 {% block content %}
 <div class="page-header page-header-wrap">
   <div>
-    <h1>Shopping List</h1>
-    <p class="muted">Add items manually, pull suggestions from low or expiring stock, and put groceries straight into inventory.</p>
+    <h1>{% trans "Shopping List" %}</h1>
+    <p class="muted">{% trans "Add items manually, pull suggestions from low or expiring stock, and put groceries straight into inventory." %}</p>
   </div>
 </div>
 

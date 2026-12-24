@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import HouseholdSettings, NotificationDispatch, NotifiedLotState
+from .models import HouseholdSettings, NotificationDispatch, NotifiedLotState, UserPreference
 
 
 @admin.register(HouseholdSettings)
@@ -9,6 +9,7 @@ class HouseholdSettingsAdmin(admin.ModelAdmin):
         "id",
         "timezone",
         "currency_code",
+        "language",
         "openfoodfacts_enabled",
         "notifications_enabled",
         "ntfy_enabled",
@@ -17,6 +18,12 @@ class HouseholdSettingsAdmin(admin.ModelAdmin):
         "last_expiry_check_date",
         "updated_at",
     )
+
+
+@admin.register(UserPreference)
+class UserPreferenceAdmin(admin.ModelAdmin):
+    list_display = ("user", "language", "updated_at")
+    search_fields = ("user__username",)
 
 
 @admin.register(NotificationDispatch)

@@ -55,7 +55,7 @@
 - **Price tracking:** Record purchase prices on products/lots (per purchase unit or base unit and per variation) and track price changes over time.
 - **Usage statistics:** Monthly consumption metrics (e.g. milk per month), item turnover rate, and price trend charts.
 
-### Milestone 9 — Multilanguage Support (i18n) (v1.5)
+### Milestone 9 — Multilanguage Support (i18n) (v1.5) (Done)
 - **Multilanguage support (i18n):** Internationalize UI strings and date/number formatting (Django i18n/l10n) with a selectable household or per-user language.
 
 ### Milestone 10 — Platform & AI Ecosystem (v1.6)

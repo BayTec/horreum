@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import OperationalError, ProgrammingError, transaction
+from django.utils.translation import gettext as _
 
 from core.models import HouseholdSettings
 from horreum import __version__
@@ -448,9 +449,9 @@ def create_or_update_variation(
     """Create or update a ProductVariation for a product with optional barcode."""
     clean_name = (name or "").strip()
     if not clean_name:
-        raise ValueError("Enter a variation name.")
+        raise ValueError(_("Enter a variation name."))
     if len(clean_name) > 120:
-        raise ValueError("Variation name must be 120 characters or fewer.")
+        raise ValueError(_("Variation name must be 120 characters or fewer."))
 
     clean_barcode = normalize_barcode(barcode)
     clean_notes = (notes or "").strip()[:240]
@@ -487,7 +488,7 @@ def _ensure_purchase_unit(
     if not clean_name:
         return None
     if conversion_factor in (None, ""):
-        raise ValueError("Enter a conversion factor for the purchase unit.")
+        raise ValueError(_("Enter a conversion factor for the purchase unit."))
     existing = ProductUnit.objects.filter(product=product, name__iexact=clean_name).first()
     if existing is not None:
         return existing
@@ -534,12 +535,12 @@ def commit_barcode_item(
     """Create a new product or link an existing product from a scanned barcode."""
     code = normalize_barcode(barcode)
     if not code:
-        raise ValueError("A valid barcode is required.")
+        raise ValueError(_("A valid barcode is required."))
 
     clean_variation = (variation_name or "").strip()
     clean_action = (action or "").strip().lower()
     if clean_action not in ("create_new", "link_existing"):
-        raise ValueError("Invalid barcode action.")
+        raise ValueError(_("Invalid barcode action."))
 
     resolved_variation: ProductVariation | None = None
     created_unit: ProductUnit | None = None
@@ -548,7 +549,7 @@ def commit_barcode_item(
     if clean_action == "create_new":
         clean_name = (product_name or "").strip()
         if not clean_name:
-            raise ValueError("Enter a product name.")
+            raise ValueError(_("Enter a product name."))
         valid_units = {choice for choice, _ in Product.Unit.choices}
         chosen_unit = unit if unit in valid_units else Product.Unit.PCS
         parsed_min = parse_non_negative_decimal(min_quantity) if min_quantity not in (None, "") else Decimal("0")
@@ -571,7 +572,7 @@ def commit_barcode_item(
             )
     else:
         if existing_product is None:
-            raise ValueError("Select an existing product to link.")
+            raise ValueError(_("Select an existing product to link."))
         product = existing_product
         if clean_variation:
             resolved_variation = create_or_update_variation(
@@ -594,7 +595,7 @@ def commit_barcode_item(
         selected_unit = created_unit
     elif existing_purchase_unit is not None:
         if existing_purchase_unit.product_id != product.pk:
-            raise ValueError("Selected purchase unit does not belong to this product.")
+            raise ValueError(_("Selected purchase unit does not belong to this product."))
         selected_unit = existing_purchase_unit
 
     lot = None

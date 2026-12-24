@@ -5,7 +5,9 @@ from django.db import transaction
 from django.db.models import Count, DecimalField, Exists, F, Min, OuterRef, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
+from core.services import format_localized_quantity
 from locations.models import Location
 from locations.services import get_descendant_ids
 
@@ -47,13 +49,13 @@ def parse_positive_decimal(raw, default: Decimal | None = None) -> Decimal:
     if not text:
         if default is not None:
             return default
-        raise ValueError("Please enter a quantity greater than zero.")
+        raise ValueError(_("Please enter a quantity greater than zero."))
     try:
         value = Decimal(text)
     except (InvalidOperation, ValueError) as exc:
-        raise ValueError("Please enter a valid number.") from exc
+        raise ValueError(_("Please enter a valid number.")) from exc
     if value <= 0:
-        raise ValueError("Quantity must be greater than zero.")
+        raise ValueError(_("Quantity must be greater than zero."))
     return value.quantize(Decimal("0.01"))
 
 
@@ -61,13 +63,13 @@ def parse_non_negative_decimal(raw) -> Decimal:
     """Parse a non-negative Decimal from form/request input."""
     text = ("" if raw is None else str(raw)).strip().replace(",", ".")
     if not text:
-        raise ValueError("Please enter a quantity of 0 or more.")
+        raise ValueError(_("Please enter a quantity of 0 or more."))
     try:
         value = Decimal(text)
     except (InvalidOperation, ValueError) as exc:
-        raise ValueError("Please enter a valid number.") from exc
+        raise ValueError(_("Please enter a valid number.")) from exc
     if value < 0:
-        raise ValueError("Quantity cannot be negative.")
+        raise ValueError(_("Quantity cannot be negative."))
     return value.quantize(Decimal("0.01"))
 
 
@@ -75,13 +77,13 @@ def parse_price(raw) -> Decimal:
     """Parse a positive monetary price (2 decimal places)."""
     text = ("" if raw is None else str(raw)).strip().replace(",", ".")
     if not text:
-        raise ValueError("Please enter a price.")
+        raise ValueError(_("Please enter a price."))
     try:
         value = Decimal(text)
     except (InvalidOperation, ValueError) as exc:
-        raise ValueError("Please enter a valid price.") from exc
+        raise ValueError(_("Please enter a valid price.")) from exc
     if value <= 0:
-        raise ValueError("Price must be greater than zero.")
+        raise ValueError(_("Price must be greater than zero."))
     return value.quantize(Decimal("0.01"))
 
 
@@ -101,9 +103,9 @@ def parse_optional_unit_price(raw) -> Decimal | None:
     try:
         value = Decimal(text)
     except (InvalidOperation, ValueError) as exc:
-        raise ValueError("Please enter a valid price.") from exc
+        raise ValueError(_("Please enter a valid price.")) from exc
     if value < 0:
-        raise ValueError("Price cannot be negative.")
+        raise ValueError(_("Price cannot be negative."))
     return value.quantize(Decimal("0.0001"))
 
 
@@ -153,11 +155,11 @@ def record_price(
     parsed_price = parse_price(price)
 
     if purchase_unit is not None and purchase_unit.product_id != product.pk:
-        raise ValueError("Selected purchase unit does not belong to this product.")
+        raise ValueError(_("Selected purchase unit does not belong to this product."))
 
     if variation is not None:
         if variation.product_id != product.pk:
-            raise ValueError("Selected variation does not belong to this product.")
+            raise ValueError(_("Selected variation does not belong to this product."))
         resolved_variation = variation
     else:
         resolved_variation = resolve_product_variation(product, variation_name)
@@ -331,13 +333,16 @@ def create_product_unit(
     """Create a purchase/pack unit for a product converting to its base tracking unit."""
     clean_name = (name or "").strip()
     if not clean_name:
-        raise ValueError("Enter a unit name (e.g. box, crate, 6-pack).")
+        raise ValueError(_("Enter a unit name (e.g. box, crate, 6-pack)."))
     if len(clean_name) > 40:
-        raise ValueError("Unit name must be 40 characters or fewer.")
+        raise ValueError(_("Unit name must be 40 characters or fewer."))
     if clean_name.lower() == product.unit.lower():
-        raise ValueError(f"'{clean_name}' is already this product's base unit.")
+        raise ValueError(_("'%(name)s' is already this product's base unit.") % {"name": clean_name})
     if ProductUnit.objects.filter(product=product, name__iexact=clean_name).exists():
-        raise ValueError(f"Purchase unit '{clean_name}' already exists for {product.name}.")
+        raise ValueError(
+            _("Purchase unit '%(unit)s' already exists for %(product)s.")
+            % {"unit": clean_name, "product": product.name}
+        )
 
     factor = parse_positive_decimal(conversion_factor)
     if is_default_purchase:
@@ -376,7 +381,7 @@ def convert_to_base_quantity(
     if purchase_unit is None:
         return qty
     if purchase_unit.product_id != product.pk:
-        raise ValueError("Selected purchase unit does not belong to this product.")
+        raise ValueError(_("Selected purchase unit does not belong to this product."))
     return (qty * purchase_unit.conversion_factor).quantize(Decimal("0.01"))
 
 
@@ -407,7 +412,7 @@ def place_stock(
     )
     clean_price_mode = (price_mode or "unit").strip().lower()
     if clean_price_mode not in ("unit", "total"):
-        raise ValueError("Invalid price mode.")
+        raise ValueError(_("Invalid price mode."))
     parsed_price = parse_optional_price(price)
     factor = purchase_unit.conversion_factor if purchase_unit is not None else Decimal("1.00")
     base_unit_price: Decimal | None = None
@@ -426,7 +431,7 @@ def place_stock(
 
     if variation is not None:
         if variation.product_id != product.pk:
-            raise ValueError("Selected variation does not belong to this product.")
+            raise ValueError(_("Selected variation does not belong to this product."))
         resolved_variation = variation
     else:
         resolved_variation = resolve_product_variation(product, variation_name)
@@ -591,7 +596,7 @@ def move_lot(
     source_loc_id = source.location_id
 
     if target_id == source_loc_id:
-        raise ValueError("Choose a different destination location.")
+        raise ValueError(_("Choose a different destination location."))
 
     if quantity is None:
         move_qty = source.quantity
@@ -600,7 +605,7 @@ def move_lot(
         move_qty = min(source.quantity, req_qty).quantize(Decimal("0.01"))
 
     if move_qty <= 0:
-        raise ValueError("Move quantity must be greater than zero.")
+        raise ValueError(_("Move quantity must be greater than zero."))
 
     old_location = source.location
     product = source.product
@@ -749,7 +754,7 @@ def adjust_lot(
         next_variation = resolve_product_variation(product, variation_name)
     elif variation is not _UNSET:
         if variation is not None and variation.product_id != product.pk:
-            raise ValueError("Selected variation does not belong to this product.")
+            raise ValueError(_("Selected variation does not belong to this product."))
         next_variation = variation
     else:
         next_variation = prev_variation
@@ -798,11 +803,11 @@ def undo_event(*, event: StockEvent, user=None) -> str:
     """Undo a previously recorded StockEvent."""
     locked = StockEvent.objects.select_for_update().select_related("product").get(pk=event.pk)
     if locked.undone_at is not None:
-        raise ValueError("This action has already been undone.")
+        raise ValueError(_("This action has already been undone."))
 
     payload = locked.undo_payload or {}
     product = locked.product
-    unit = product.unit
+    unit = product.get_unit_display()
 
     if locked.action == StockEvent.Action.ADD:
         lot_id = payload.get("lot_id")
@@ -830,7 +835,11 @@ def undo_event(*, event: StockEvent, user=None) -> str:
                         lot.unit_price = _parse_stored_unit_price(payload.get("prev_unit_price"))
                         update_fields.append("unit_price")
                     lot.save(update_fields=update_fields)
-        msg = f"Undid adding {format_quantity(added_qty)} {unit} of {product.name}."
+        msg = _("Undid adding %(qty)s %(unit)s of %(product)s.") % {
+            "qty": format_localized_quantity(added_qty),
+            "unit": unit,
+            "product": product.name,
+        }
 
     elif locked.action == StockEvent.Action.TAKE:
         lot_id = payload.get("lot_id")
@@ -863,7 +872,11 @@ def undo_event(*, event: StockEvent, user=None) -> str:
                 notes=notes,
             )
             locked.lot = restored
-        msg = f"Restored {format_quantity(taken_qty)} {unit} of {product.name}."
+        msg = _("Restored %(qty)s %(unit)s of %(product)s.") % {
+            "qty": format_localized_quantity(taken_qty),
+            "unit": unit,
+            "product": product.name,
+        }
 
     elif locked.action == StockEvent.Action.MOVE:
         mode = payload.get("mode", "relocate")
@@ -932,7 +945,11 @@ def undo_event(*, event: StockEvent, user=None) -> str:
                     notes=notes,
                 )
                 locked.lot = restored_source
-        msg = f"Undid moving {format_quantity(qty)} {unit} of {product.name}."
+        msg = _("Undid moving %(qty)s %(unit)s of %(product)s.") % {
+            "qty": format_localized_quantity(qty),
+            "unit": unit,
+            "product": product.name,
+        }
 
     elif locked.action == StockEvent.Action.ADJUST:
         lot_id = payload.get("lot_id")
@@ -969,10 +986,14 @@ def undo_event(*, event: StockEvent, user=None) -> str:
                 notes=prev_notes,
             )
             locked.lot = restored
-        msg = f"Restored {product.name} to {format_quantity(prev_qty)} {unit}."
+        msg = _("Restored %(product)s to %(qty)s %(unit)s.") % {
+            "product": product.name,
+            "qty": format_localized_quantity(prev_qty),
+            "unit": unit,
+        }
 
     else:
-        raise ValueError("Unsupported stock event action.")
+        raise ValueError(_("Unsupported stock event action."))
 
     locked.undone_at = timezone.now()
     locked.save(update_fields=["undone_at", "lot"])

@@ -1,11 +1,12 @@
-{% if chart.has_data %}
+{% load i18n %}{% if chart.has_data %}
+  {% trans "Monthly chart" as default_chart_aria %}
   <div class="chart-wrap">
     <div class="chart-svg-frame">
       <svg
         viewBox="{{ chart.viewbox }}"
         class="chart-svg"
         role="img"
-        aria-label="{{ aria_label|default:'Monthly chart' }}"
+        aria-label="{{ aria_label|default:default_chart_aria }}"
         preserveAspectRatio="xMidYMid meet"
       >
         {% for tick in chart.y_ticks %}

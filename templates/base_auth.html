@@ -1,5 +1,5 @@
-{% load static %}<!DOCTYPE html>
-<html lang="en">
+{% load i18n static %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -23,6 +23,23 @@
     </div>
 
     {% block content %}{% endblock %}
+
+    {% get_available_languages as AVAILABLE_LANGUAGES %}
+    {% get_current_language as CURRENT_LANGUAGE %}
+    {% if AVAILABLE_LANGUAGES|length > 1 %}
+      <form method="post" action="{% url 'core:set_language_cookie' %}" class="auth-lang-switcher" aria-label="{% trans 'Language' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        {% for code, name in AVAILABLE_LANGUAGES %}
+          <button
+            type="submit"
+            name="language"
+            value="{{ code }}"
+            class="btn btn-sm {% if code == CURRENT_LANGUAGE %}btn-secondary{% else %}btn-link{% endif %}"
+          >{{ name }}</button>
+        {% endfor %}
+      </form>
+    {% endif %}
   </main>
 
   <div id="toast-region" class="toast-region no-print" aria-live="polite" aria-atomic="false">
@@ -37,7 +54,7 @@
       >
         <span class="toast-message">{{ message }}</span>
         <div class="toast-actions">
-          <button type="button" class="toast-close" @click="open = false" aria-label="Dismiss">&times;</button>
+          <button type="button" class="toast-close" @click="open = false" aria-label="{% trans 'Dismiss' %}">&times;</button>
         </div>
       </div>
     {% endfor %}

@@ -1,27 +1,35 @@
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 
 class HouseholdSettings(models.Model):
     class NtfyPriority(models.TextChoices):
-        MIN = "min", "Min"
-        LOW = "low", "Low"
-        DEFAULT = "default", "Default"
-        HIGH = "high", "High"
-        URGENT = "urgent", "Urgent"
+        MIN = "min", _("Min")
+        LOW = "low", _("Low")
+        DEFAULT = "default", _("Default")
+        HIGH = "high", _("High")
+        URGENT = "urgent", _("Urgent")
 
     timezone = models.CharField(
         max_length=64,
         blank=True,
         default="",
-        help_text="IANA timezone name for displaying dates and times.",
+        help_text=_("IANA timezone name for displaying dates and times."),
     )
     currency_code = models.CharField(
         max_length=8,
         blank=True,
         default="EUR",
-        help_text="ISO currency code for displaying recorded prices.",
+        help_text=_("ISO currency code for displaying recorded prices."),
+    )
+    language = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        help_text=_("Default UI language for the household."),
     )
     openfoodfacts_enabled = models.BooleanField(default=True)
 
@@ -74,22 +82,44 @@ class HouseholdSettings(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        verbose_name = "Household settings"
-        verbose_name_plural = "Household settings"
+        verbose_name = _("Household settings")
+        verbose_name_plural = _("Household settings")
 
     def __str__(self) -> str:
         return self.timezone or "Default"
 
 
+class UserPreference(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="horreum_preference",
+    )
+    language = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        help_text=_("Optional personal UI language override. Leave blank to use the household default."),
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("User preference")
+        verbose_name_plural = _("User preferences")
+
+    def __str__(self) -> str:
+        return f"{self.user} ({self.language or 'default'})"
+
+
 class NotificationDispatch(models.Model):
     class Channel(models.TextChoices):
         NTFY = "ntfy", "ntfy"
-        WEBHOOK = "webhook", "Webhook"
-        EMAIL = "email", "Email"
+        WEBHOOK = "webhook", _("Webhook")
+        EMAIL = "email", _("Email")
 
     class Status(models.TextChoices):
-        SENT = "sent", "Sent"
-        FAILED = "failed", "Failed"
+        SENT = "sent", _("Sent")
+        FAILED = "failed", _("Failed")
 
     channel = models.CharField(max_length=16, choices=Channel.choices)
     status = models.CharField(max_length=16, choices=Status.choices)
@@ -109,8 +139,8 @@ class NotificationDispatch(models.Model):
 
 class NotifiedLotState(models.Model):
     class AlertStage(models.TextChoices):
-        EXPIRING = "expiring", "Expiring"
-        EXPIRED = "expired", "Expired"
+        EXPIRING = "expiring", _("Expiring")
+        EXPIRED = "expired", _("Expired")
 
     lot = models.ForeignKey(
         "inventory.StockLot",

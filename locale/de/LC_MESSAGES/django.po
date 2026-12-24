@@ -1,0 +1,3770 @@
+# German translation for Horreum.
+# Copyright (C) 2026 Horreum contributors
+# This file is distributed under the MIT License.
+msgid ""
+msgstr ""
+"Project-Id-Version: Horreum 1.5.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-24 10:00+0100\n"
+"PO-Revision-Date: 2026-12-24 10:00+0100\n"
+"Last-Translator: Horreum\n"
+"Language-Team: German\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: templates/inventory/barcode_detail.html:18
+msgid "%%(unit)s (base unit)"
+msgstr "%%(unit)s (Basiseinheit)"
+
+#: core/notifications.py:298
+msgid "%(count)d expired"
+msgstr "%(count)d abgelaufen"
+
+#: core/notifications.py:300
+msgid "%(count)d expiring soon"
+msgstr "%(count)d läuft bald ab"
+
+#: templates/inventory/partials/category_list.html:54
+msgid "%(count)s direct"
+msgstr "%(count)s direkt"
+
+#: templates/inventory/partials/category_list.html:53
+msgid "%(count)s total"
+msgstr "%(count)s gesamt"
+
+#: templates/inventory/partials/stats_board.html:134
+msgid "%(counter)s entry"
+msgid_plural "%(counter)s entries"
+msgstr[0] "%(counter)s Eintrag"
+msgstr[1] "%(counter)s Einträge"
+
+#: templates/core/dashboard.html:21
+msgid "%(counter)s expired"
+msgid_plural "%(counter)s expired"
+msgstr[0] "%(counter)s abgelaufen"
+msgstr[1] "%(counter)s abgelaufen"
+
+#: templates/locations/labels.html:11
+msgid "%(counter)s label ready to print under <strong>%(name)s</strong>."
+msgid_plural "%(counter)s labels ready to print under <strong>%(name)s</strong>."
+msgstr[0] "%(counter)s Etikett unter <strong>%(name)s</strong> druckbereit."
+msgstr[1] "%(counter)s Etiketten unter <strong>%(name)s</strong> druckbereit."
+
+#: templates/locations/labels.html:13
+msgid "%(counter)s label ready to print."
+msgid_plural "%(counter)s labels ready to print."
+msgstr[0] "%(counter)s Etikett druckbereit."
+msgstr[1] "%(counter)s Etiketten druckbereit."
+
+#: templates/locations/list.html:9
+msgid "%(counter)s location in your home hierarchy."
+msgid_plural "%(counter)s locations in your home hierarchy."
+msgstr[0] "%(counter)s Lagerort in deiner Struktur."
+msgstr[1] "%(counter)s Lagerorte in deiner Struktur."
+
+#: templates/core/settings.html:369
+#: templates/inventory/partials/product_list.html:21
+#: templates/locations/spot_detail.html:70
+msgid "%(counter)s lot"
+msgid_plural "%(counter)s lots"
+msgstr[0] "%(counter)s Charge"
+msgstr[1] "%(counter)s Chargen"
+
+#: templates/inventory/partials/stats_board.html:30
+msgid "%(counter)s priced stock lot currently tracked"
+msgid_plural "%(counter)s priced stock lots currently tracked"
+msgstr[0] "%(counter)s bepreiste Charge aktuell erfasst"
+msgstr[1] "%(counter)s bepreiste Chargen aktuell erfasst"
+
+#: templates/core/dashboard.html:40
+#: templates/inventory/partials/category_list.html:56
+msgid "%(counter)s product"
+msgid_plural "%(counter)s products"
+msgstr[0] "%(counter)s Produkt"
+msgstr[1] "%(counter)s Produkte"
+
+#: templates/inventory/list.html:9
+msgid "%(counter)s product tracked across your home."
+msgid_plural "%(counter)s products tracked across your home."
+msgstr[0] "%(counter)s Produkt in deinem Haushalt erfasst."
+msgstr[1] "%(counter)s Produkte in deinem Haushalt erfasst."
+
+#: templates/core/dashboard.html:78
+msgid "%(counter)s product with price history"
+msgid_plural "%(counter)s products with price history"
+msgstr[0] "%(counter)s Produkt mit Preisverlauf"
+msgstr[1] "%(counter)s Produkte mit Preisverlauf"
+
+#: templates/inventory/partials/product_price_panel.html:144
+msgid "%(counter)s record"
+msgid_plural "%(counter)s records"
+msgstr[0] "%(counter)s Eintrag"
+msgstr[1] "%(counter)s Einträge"
+
+#: templates/inventory/partials/product_usage_panel.html:32
+msgid "%(counter)s take"
+msgid_plural "%(counter)s takes"
+msgstr[0] "%(counter)s Entnahme"
+msgstr[1] "%(counter)s Entnahmen"
+
+#: templates/core/dashboard.html:76
+msgid "%(counter)s take event"
+msgid_plural "%(counter)s take events"
+msgstr[0] "%(counter)s Entnahme"
+msgstr[1] "%(counter)s Entnahmen"
+
+#: shopping/services.py:182
+msgid "%(current)s / %(min)s %(unit)s in stock"
+msgstr "%(current)s / %(min)s %(unit)s auf Lager"
+
+#: shopping/views.py:365
+msgid "%(name)s: enter a valid expiry date."
+msgstr "%(name)s: Bitte ein gültiges Ablaufdatum eingeben."
+
+#: templates/inventory/barcode_detail.html:33
+msgid "%(qty)s %(unit)s in stock"
+msgstr "%(qty)s %(unit)s auf Lager"
+
+#: templates/inventory/partials/product_price_panel.html:149
+msgid "%(qty)s %(unit)s on hand"
+msgstr "%(qty)s %(unit)s vorrätig"
+
+#: inventory/models.py:211
+#: inventory/services.py:340
+msgid "'%(name)s' is already this product's base unit."
+msgstr "„%(name)s“ ist bereits die Basiseinheit dieses Produkts."
+
+#: templates/locations/partials/location_tree.html:39
+#: templates/shopping/partials/board.html:124
+#: templates/shopping/partials/board.html:315
+msgid "+ Add"
+msgstr "+ Hinzufügen"
+
+#: templates/locations/spot_detail.html:33
+msgid "+ Add Child"
+msgstr "+ Unterort hinzufügen"
+
+#: templates/inventory/partials/product_lots_panel.html:454
+msgid "+ Add Unit"
+msgstr "+ Einheit hinzufügen"
+
+#: templates/inventory/partials/product_lots_panel.html:496
+msgid "+ Add Variation"
+msgstr "+ Variante hinzufügen"
+
+#: templates/locations/partials/location_tree.html:59
+msgid "+ Create First Location"
+msgstr "+ Ersten Lagerort anlegen"
+
+#: templates/locations/labels.html:91
+#: templates/locations/list.html:13
+msgid "+ New Location"
+msgstr "+ Neuer Lagerort"
+
+#: templates/core/dashboard.html:213
+#: templates/inventory/list.html:14
+#: templates/inventory/partials/product_list.html:65
+msgid "+ New Product"
+msgstr "+ Neues Produkt"
+
+#: templates/inventory/partials/spot_stock_panel.html:3
+msgid "+ Place Item"
+msgstr "+ Artikel einlagern"
+
+#: templates/inventory/partials/product_lots_panel.html:3
+msgid "+ Place Stock"
+msgstr "+ Bestand einlagern"
+
+#: templates/inventory/partials/product_price_panel.html:3
+msgid "+ Record Price"
+msgstr "+ Preis erfassen"
+
+#: templates/inventory/barcode_detail.html:43
+#: templates/inventory/product_detail.html:73
+msgid "+ Shop"
+msgstr "+ Einkauf"
+
+#: templates/inventory/partials/product_lots_panel.html:346
+#: templates/inventory/partials/spot_stock_panel.html:581
+msgid "0 removes lot"
+msgstr "0 entfernt Charge"
+
+#: templates/inventory/partials/spot_stock_panel.html:633
+msgid "<strong>%(counter)s</strong> lot stored in child spots inside %(name)s"
+msgid_plural "<strong>%(counter)s</strong> lots stored in child spots inside %(name)s"
+msgstr[0] "<strong>%(counter)s</strong> Charge in Unterplätzen innerhalb von %(name)s"
+msgstr[1] "<strong>%(counter)s</strong> Chargen in Unterplätzen innerhalb von %(name)s"
+
+#: templates/locations/scan.html:157
+msgid "<strong>HTTPS required for camera scanning:</strong> Your browser blocks camera access on insecure HTTP origins (outside <code>localhost</code>). Use your phone's native camera app directly on QR labels, or type the code/barcode below."
+msgstr "<strong>HTTPS für Kamerascan erforderlich:</strong> Dein Browser blockiert den Kamerazugriff über unsicheres HTTP (außerhalb von <code>localhost</code>). Nutze die Kamera-App deines Smartphones direkt für QR-Etiketten oder gib den Code/Barcode unten ein."
+
+#: inventory/models.py:59
+msgid "A category cannot be its own parent."
+msgstr "Eine Kategorie kann nicht ihre eigene Oberkategorie sein."
+
+#: inventory/models.py:73
+msgid "A category with this name already exists at this level."
+msgstr "Auf dieser Ebene existiert bereits eine Kategorie mit diesem Namen."
+
+#: locations/forms.py:108
+msgid "A grid can create at most 100 spots at once."
+msgstr "Ein Raster kann höchstens 100 Stellplätze auf einmal erstellen."
+
+#: locations/models.py:58
+#: locations/models.py:65
+msgid "A location cannot be placed inside itself or one of its descendants."
+msgstr "Ein Lagerort kann nicht in sich selbst oder einem seiner Unterorte liegen."
+
+#: core/forms.py:162
+msgid "A member with that username already exists."
+msgstr "Ein Mitglied mit diesem Benutzernamen existiert bereits."
+
+#: inventory/models.py:217
+msgid "A purchase unit with this name already exists."
+msgstr "Eine Einkaufseinheit mit diesem Namen existiert bereits."
+
+#: inventory/barcode_services.py:538
+msgid "A valid barcode is required."
+msgstr "Ein gültiger Barcode ist erforderlich."
+
+#: core/forms.py:274
+msgid "Access token"
+msgstr "Zugriffstoken"
+
+#: templates/core/login.html:9
+msgid "Access your household inventory."
+msgstr "Zugriff auf deinen Haushaltsbestand."
+
+#: templates/shopping/put_away.html:115
+msgid "Action"
+msgstr "Aktion"
+
+#: templates/inventory/partials/stats_board.html:10
+msgid "Active Products"
+msgstr "Aktive Produkte"
+
+#: templates/core/settings.html:387
+msgid "Active channels"
+msgstr "Aktive Kanäle"
+
+#: templates/shopping/put_away.html:106
+msgid "Ad-hoc (creates product if placed)"
+msgstr "Freier Artikel (legt Produkt beim Einlagern an)"
+
+#: templates/inventory/barcode_detail.html:272
+#: templates/inventory/partials/product_lots_panel.html:289
+msgid "Add 1"
+msgstr "1 hinzufügen"
+
+#: templates/inventory/partials/spot_stock_panel.html:522
+msgid "Add 1 %(name)s"
+msgstr "1 %(name)s hinzufügen"
+
+#: templates/shopping/partials/board.html:286
+msgid "Add All"
+msgstr "Alle hinzufügen"
+
+#: templates/inventory/partials/category_list.html:32
+#: templates/inventory/partials/category_list.html:7
+msgid "Add Category"
+msgstr "Kategorie hinzufügen"
+
+#: templates/core/partials/user_list.html:54
+msgid "Add Household Member"
+msgstr "Haushaltsmitglied hinzufügen"
+
+#: templates/shopping/partials/board.html:46
+msgid "Add Item"
+msgstr "Artikel hinzufügen"
+
+#: templates/core/partials/user_list.html:79
+msgid "Add Member"
+msgstr "Mitglied hinzufügen"
+
+#: templates/inventory/barcode_detail.html:114
+msgid "Add a newly scanned batch directly into your inventory."
+msgstr "Eine neu gescannte Charge direkt in deinen Bestand aufnehmen."
+
+#: templates/locations/form.html:9
+msgid "Add a room, storage unit, shelf, spot, or container."
+msgstr "Raum, Schrank, Regal, Stellplatz oder Behälter anlegen."
+
+#: templates/inventory/product_form.html:9
+msgid "Add an item to your catalog. You can optionally place opening stock right away."
+msgstr "Einen Artikel zum Katalog hinzufügen. Optional kannst du direkt einen Anfangsbestand einlagern."
+
+#: core/notifications.py:173
+msgid "Add at least one recipient email address before enabling email alerts."
+msgstr "Füge mindestens eine Empfängeradresse hinzu, bevor du E-Mail-Benachrichtigungen aktivierst."
+
+#: templates/locations/partials/location_tree.html:39
+msgid "Add child location inside %(name)s"
+msgstr "Unterort in %(name)s hinzufügen"
+
+#: templates/shopping/list.html:9
+msgid "Add items manually, pull suggestions from low or expiring stock, and put groceries straight into inventory."
+msgstr "Füge Artikel manuell hinzu, übernimm Vorschläge für niedrigen oder bald ablaufenden Bestand und räume Einkäufe direkt ein."
+
+#: templates/shopping/partials/board.html:48
+msgid "Add mode"
+msgstr "Eingabemodus"
+
+#: templates/core/dashboard.html:210
+msgid "Add your first product"
+msgstr "Erstes Produkt anlegen"
+
+#: templates/inventory/partials/product_list.html:63
+msgid "Add your first product here, or scan a shelf QR label to place items straight into a spot."
+msgstr "Lege hier dein erstes Produkt an oder scanne ein Regal-QR-Etikett, um Artikel direkt an einem Stellplatz einzulagern."
+
+#: shopping/views.py:247
+msgid "Added %(count)d suggested item to your list."
+msgid_plural "Added %(count)d suggested items to your list."
+msgstr[0] "%(count)d vorgeschlagenen Artikel zur Liste hinzugefügt."
+msgstr[1] "%(count)d vorgeschlagene Artikel zur Liste hinzugefügt."
+
+#: shopping/views.py:151
+msgid "Added %(qty)s %(unit)s of %(name)s to your shopping list."
+msgstr "%(qty)s %(unit)s %(name)s zur Einkaufsliste hinzugefügt."
+
+#: shopping/views.py:233
+msgid "Added %(qty)s %(unit)s of %(name)s."
+msgstr "%(qty)s %(unit)s %(name)s hinzugefügt."
+
+#: inventory/views.py:664
+msgid "Added %(qty)s %(unit)s of %(product)s."
+msgstr "%(qty)s %(unit)s %(product)s hinzugefügt."
+
+#: shopping/views.py:157
+msgid "Added %(qty)s × %(name)s to your shopping list."
+msgstr "%(qty)s × %(name)s zur Einkaufsliste hinzugefügt."
+
+#: core/views.py:457
+msgid "Added household member '%(username)s'."
+msgstr "Haushaltsmitglied „%(username)s“ hinzugefügt."
+
+#: inventory/views.py:843
+msgid "Added purchase unit: 1 %(unit)s = %(factor)s %(base_unit)s."
+msgstr "Einkaufseinheit hinzugefügt: 1 %(unit)s = %(factor)s %(base_unit)s."
+
+#: templates/inventory/partials/product_lots_panel.html:298
+#: templates/inventory/partials/spot_stock_panel.html:531
+msgid "Adjust"
+msgstr "Anpassen"
+
+#: inventory/models.py:303
+#: templates/core/dashboard.html:174
+#: templates/inventory/partials/product_lots_panel.html:523
+msgid "Adjusted"
+msgstr "Angepasst"
+
+#: templates/core/partials/user_list.html:18
+msgid "Admin"
+msgstr "Admin"
+
+#: templates/core/settings.html:143
+msgid "Alert Schedule & Rules"
+msgstr "Zeitplan & Regeln"
+
+#: inventory/views.py:102
+#: templates/locations/scan.html:151
+msgid "All"
+msgstr "Alle"
+
+#: templates/inventory/partials/product_usage_panel.html:8
+msgid "All Stats"
+msgstr "Alle Statistiken"
+
+#: inventory/views.py:1315
+#: inventory/views.py:369
+msgid "All categories"
+msgstr "Alle Kategorien"
+
+#: templates/core/dashboard.html:25
+msgid "All fresh"
+msgstr "Alles frisch"
+
+#: templates/locations/labels.html:38
+msgid "All locations"
+msgstr "Alle Lagerorte"
+
+#: templates/inventory/partials/product_price_panel.html:121
+msgid "All variations"
+msgstr "Alle Varianten"
+
+#: templates/inventory/product_form.html:14
+msgid "Already in your inventory: %%(name)s."
+msgstr "Bereits im Bestand: %%(name)s."
+
+#: templates/locations/labels.html:63
+msgid "Apply"
+msgstr "Übernehmen"
+
+#: templates/inventory/partials/product_usage_panel.html:27
+msgid "At current rate"
+msgstr "Bei aktuellem Verbrauch"
+
+#: core/views.py:225
+msgid "Auto (from request)"
+msgstr "Automatisch (aus Anfrage)"
+
+#: templates/inventory/product_form.html:16
+msgid "Auto-filled from OpenFoodFacts"
+msgstr "Aus OpenFoodFacts übernommen"
+
+#: locations/forms.py:28
+msgid "Auto-generated if blank (e.g. A3-2)"
+msgstr "Wird automatisch erzeugt, wenn leer (z. B. A3-2)"
+
+#: templates/inventory/partials/product_price_panel.html:142
+msgid "Average"
+msgstr "Durchschnitt"
+
+#: templates/inventory/partials/stats_board.html:20
+msgid "Avg Turnover"
+msgstr "Ø Umschlag"
+
+#: templates/locations/labels.html:18
+msgid "Back"
+msgstr "Zurück"
+
+#: templates/inventory/categories.html:17
+msgid "Back to Inventory"
+msgstr "Zurück zum Bestand"
+
+#: templates/shopping/put_away.html:249
+msgid "Back to Shopping List"
+msgstr "Zurück zur Einkaufsliste"
+
+#: inventory/forms.py:93
+#: templates/inventory/partials/product_lots_panel.html:493
+#: templates/inventory/product_form.html:195
+msgid "Barcode"
+msgstr "Barcode"
+
+#: templates/inventory/barcode_detail.html:3
+msgid "Barcode %(code)s"
+msgstr "Barcode %(code)s"
+
+#: templates/core/settings.html:132
+msgid "Barcode Auto-Fill"
+msgstr "Barcode-Autovervollständigung"
+
+#: templates/core/settings.html:123
+msgid "Barcode Lookup & Expiration Alerts"
+msgstr "Barcode-Suche & Ablaufwarnungen"
+
+#: templates/inventory/barcode_detail.html:468
+msgid "Barcode action"
+msgstr "Barcode-Aktion"
+
+#: templates/inventory/partials/spot_stock_panel.html:19
+msgid "Barcode not found. Enter details below."
+msgstr "Barcode nicht gefunden. Gib die Details unten ein."
+
+#: templates/core/settings.html:445
+msgid "Base URL (QR links)"
+msgstr "Basis-URL (QR-Links)"
+
+#: templates/inventory/barcode_detail.html:487
+msgid "Base tracking unit"
+msgstr "Basiseinheit"
+
+#: templates/inventory/barcode_detail.html:537
+#: templates/inventory/barcode_detail.html:656
+msgid "Base units per pack"
+msgstr "Basiseinheiten pro Packung"
+
+#: templates/shopping/partials/board.html:276
+msgid "Based on low-stock minimums and expiring batches not yet on your list."
+msgstr "Basierend auf Mindestbeständen und bald ablaufenden Chargen, die noch nicht auf der Liste stehen."
+
+#: inventory/forms.py:152
+#: templates/inventory/barcode_detail.html:213
+#: templates/inventory/barcode_detail.html:571
+msgid "Batch note"
+msgstr "Chargennotiz"
+
+#: templates/inventory/barcode_detail.html:13
+#: templates/inventory/partials/product_lots_panel.html:7
+#: templates/inventory/partials/spot_stock_panel.html:11
+msgid "Batch total:"
+msgstr "Chargensumme:"
+
+#: templates/inventory/barcode_detail.html:256
+#: templates/inventory/partials/product_lots_panel.html:260
+#: templates/inventory/partials/product_price_panel.html:197
+msgid "Batch:"
+msgstr "Charge:"
+
+#: templates/inventory/partials/product_lots_panel.html:41
+msgid "Batches"
+msgstr "Chargen"
+
+#: templates/core/dashboard.html:32
+msgid "Below minimum"
+msgstr "Unter Mindestbestand"
+
+#: templates/locations/labels.html:36
+msgid "Branch / Location"
+msgstr "Bereich / Lagerort"
+
+#: inventory/forms.py:158
+#: templates/inventory/barcode_detail.html:172
+#: templates/inventory/barcode_detail.html:506
+msgid "Brand / variation"
+msgstr "Marke / Variante"
+
+#: templates/inventory/barcode_detail.html:6
+#: templates/inventory/categories.html:6
+#: templates/inventory/category_form.html:6
+msgid "Breadcrumb"
+msgstr "Pfadnavigation"
+
+#: templates/core/settings.html:15
+msgid "Browser reported '%%(tz)s', which is not in the list."
+msgstr "Der Browser meldete „%%(tz)s“, was nicht in der Liste enthalten ist."
+
+#: templates/locations/bulk_grid.html:13
+#: templates/locations/spot_detail.html:34
+msgid "Bulk Grid"
+msgstr "Raster anlegen"
+
+#: templates/locations/bulk_grid.html:3
+msgid "Bulk Shelf Grid"
+msgstr "Regalraster anlegen"
+
+#: templates/locations/bulk_grid.html:18
+msgid "Bulk-Create Shelf Spots"
+msgstr "Stellplätze als Raster erstellen"
+
+#: templates/inventory/partials/product_price_panel.html:178
+msgid "By variation:"
+msgstr "Nach Variante:"
+
+#: templates/locations/scan.html:13
+msgid "Camera access requires HTTPS (or localhost). Use the manual input below or open Horreum over HTTPS."
+msgstr "Der Kamerazugriff erfordert HTTPS (oder localhost). Nutze die manuelle Eingabe unten oder öffne Horreum über HTTPS."
+
+#: templates/locations/scan.html:165
+msgid "Camera preview is stopped."
+msgstr "Kameravorschau ist gestoppt."
+
+#: templates/inventory/partials/spot_stock_panel.html:21
+#: templates/inventory/product_form.html:21
+msgid "Camera scanning requires HTTPS (or localhost)."
+msgstr "Kamerascan erfordert HTTPS (oder localhost)."
+
+#: templates/inventory/category_form.html:43
+#: templates/inventory/partials/product_lots_panel.html:212
+#: templates/inventory/partials/product_price_panel.html:108
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: locations/services.py:201
+msgid "Cannot create more than 100 spots at once."
+msgstr "Es können höchstens 100 Stellplätze auf einmal erstellt werden."
+
+#: core/views.py:486
+msgid "Cannot remove the last remaining superuser."
+msgstr "Der letzte verbleibende Hauptadministrator kann nicht entfernt werden."
+
+#: templates/shopping/put_away.html:104
+msgid "Catalog"
+msgstr "Katalog"
+
+#: templates/inventory/categories.html:14
+#: templates/inventory/categories.html:3
+#: templates/inventory/categories.html:9
+msgid "Categories"
+msgstr "Kategorien"
+
+#: inventory/forms.py:88
+#: templates/inventory/barcode_detail.html:498
+#: templates/inventory/list.html:49
+msgid "Category"
+msgstr "Kategorie"
+
+#: inventory/models.py:53
+msgid "Category name is required."
+msgstr "Ein Kategoriename ist erforderlich."
+
+#: templates/shopping/partials/board.html:147
+msgid "Check off %(name)s"
+msgstr "%(name)s abhaken"
+
+#: templates/shopping/put_away.html:247
+msgid "Check off items on your shopping list as you buy them, then come back here to put them away into inventory."
+msgstr "Hake Artikel beim Einkaufen auf der Einkaufsliste ab und räume sie anschließend hier in deinen Bestand ein."
+
+#: templates/shopping/partials/board.html:218
+msgid "Checked"
+msgstr "Erledigt"
+
+#: inventory/services.py:599
+msgid "Choose a different destination location."
+msgstr "Wähle einen anderen Ziel-Lagerort."
+
+#: core/notifications.py:700
+msgid "Choose a valid notification channel (ntfy, webhook, or email)."
+msgstr "Wähle einen gültigen Benachrichtigungskanal (ntfy, Webhook oder E-Mail)."
+
+#: templates/core/settings.html:20
+msgid "Choose your personal display language or set the default for the whole household."
+msgstr "Wähle deine persönliche Anzeigesprache oder lege die Standardsprache für den gesamten Haushalt fest."
+
+#: templates/inventory/list.html:43
+#: templates/locations/list.html:34
+#: templates/locations/partials/location_tree.html:7
+msgid "Clear"
+msgstr "Zurücksetzen"
+
+#: templates/shopping/partials/board.html:230
+msgid "Clear Checked"
+msgstr "Erledigte leeren"
+
+#: templates/inventory/partials/product_list.html:59
+msgid "Clear Filters"
+msgstr "Filter zurücksetzen"
+
+#: templates/locations/partials/location_tree.html:51
+msgid "Clear Search"
+msgstr "Suche leeren"
+
+#: templates/locations/labels.html:31
+msgid "Clear Selection"
+msgstr "Auswahl aufheben"
+
+#: core/forms.py:346
+msgid "Clear saved SMTP password"
+msgstr "Gespeichertes SMTP-Passwort löschen"
+
+#: core/forms.py:282
+msgid "Clear saved ntfy token"
+msgstr "Gespeichertes ntfy-Token löschen"
+
+#: core/forms.py:307
+msgid "Clear saved webhook secret"
+msgstr "Gespeichertes Webhook-Secret löschen"
+
+#: templates/shopping/put_away.html:118
+msgid "Clear without placing"
+msgstr "Ohne Einlagern entfernen"
+
+#: shopping/views.py:262
+msgid "Cleared %(count)d checked item."
+msgid_plural "Cleared %(count)d checked items."
+msgstr[0] "%(count)d erledigten Artikel entfernt."
+msgstr[1] "%(count)d erledigte Artikel entfernt."
+
+#: inventory/views.py:773
+msgid "Cleared batch of %(product)s."
+msgstr "Charge von %(product)s geleert."
+
+#: templates/inventory/partials/product_lots_panel.html:2
+#: templates/inventory/partials/product_price_panel.html:2
+#: templates/inventory/partials/spot_stock_panel.html:2
+msgid "Close"
+msgstr "Schließen"
+
+#: locations/forms.py:18
+msgid "Code"
+msgstr "Code"
+
+#: templates/locations/bulk_grid.html:112
+msgid "Code Prefix"
+msgstr "Code-Präfix"
+
+#: locations/models.py:51
+msgid "Code may only contain letters, numbers, hyphens, and underscores."
+msgstr "Der Code darf nur Buchstaben, Ziffern, Bindestriche und Unterstriche enthalten."
+
+#: locations/forms.py:89
+msgid "Code prefix"
+msgstr "Code-Präfix"
+
+#: locations/models.py:102
+#: templates/locations/spot_detail.html:67
+msgid "Col %(col)s"
+msgstr "Sp. %(col)s"
+
+#: locations/forms.py:17
+msgid "Column"
+msgstr "Spalte"
+
+#: locations/forms.py:80
+msgid "Column style"
+msgstr "Spaltenbeschriftung"
+
+#: locations/forms.py:78
+msgid "Columns"
+msgstr "Spalten"
+
+#: locations/services.py:199
+msgid "Columns must be between 1 and 20."
+msgstr "Die Spaltenanzahl muss zwischen 1 und 20 liegen."
+
+#: templates/locations/labels.html:51
+msgid "Compact (small bins)"
+msgstr "Kompakt (kleine Boxen)"
+
+#: templates/core/settings.html:124
+msgid "Configure OpenFoodFacts auto-fill and proactive alerts via ntfy, webhooks, or email."
+msgstr "OpenFoodFacts-Autovervollständigung und Ablaufwarnungen per ntfy, Webhook oder E-Mail einrichten."
+
+#: core/notifications.py:175
+msgid "Configure an SMTP host (here or via EMAIL_HOST) before enabling email alerts."
+msgstr "Konfiguriere einen SMTP-Host (hier oder über EMAIL_HOST), bevor du E-Mail-Benachrichtigungen aktivierst."
+
+#: templates/shopping/put_away.html:240
+msgid "Confirm Put Away"
+msgstr "Einräumen bestätigen"
+
+#: core/forms.py:60
+msgid "Confirm password"
+msgstr "Passwort bestätigen"
+
+#: templates/shopping/put_away.html:15
+msgid "Confirm where each purchased item goes in your inventory. Leave expiry blank if it doesn't need one."
+msgstr "Bestätige, wo jeder gekaufte Artikel eingelagert wird. Lass das Ablaufdatum leer, wenn keines benötigt wird."
+
+#: templates/inventory/partials/stats_board.html:68
+msgid "Consumed"
+msgstr "Verbraucht"
+
+#: templates/inventory/partials/product_usage_panel.html:30
+msgid "Consumed (%(months)sm)"
+msgstr "Verbraucht (%(months)s M.)"
+
+#: locations/models.py:17
+msgid "Container / Bin"
+msgstr "Behälter / Box"
+
+#: inventory/forms.py:288
+msgid "Conversion factor"
+msgstr "Umrechnungsfaktor"
+
+#: templates/core/settings.html:13
+msgid "Could not detect browser timezone."
+msgstr "Browser-Zeitzone konnte nicht erkannt werden."
+
+#: templates/inventory/partials/spot_stock_panel.html:20
+#: templates/inventory/product_form.html:20
+msgid "Could not look up barcode right now."
+msgstr "Barcode konnte gerade nicht nachgeschlagen werden."
+
+#: templates/locations/scan.html:15
+msgid "Could not start camera. Allow camera permission or enter the code manually."
+msgstr "Kamera konnte nicht gestartet werden. Erlaube den Kamerazugriff oder gib den Code manuell ein."
+
+#: templates/inventory/partials/spot_stock_panel.html:22
+#: templates/inventory/product_form.html:22
+msgid "Could not start camera. Allow permission or type the barcode."
+msgstr "Kamera konnte nicht gestartet werden. Erlaube den Zugriff oder gib den Barcode ein."
+
+#: templates/inventory/barcode_detail.html:562
+msgid "Count quantity in <strong x-text=\"newUnitName\"></strong> (auto-converts to <strong x-text=\"createUnit\"></strong>)"
+msgstr "Menge in <strong x-text=\"newUnitName\"></strong> zählen (wird automatisch in <strong x-text=\"createUnit\"></strong> umgerechnet)"
+
+#: templates/inventory/barcode_detail.html:681
+msgid "Count quantity in the selected pack unit"
+msgstr "Menge in der ausgewählten Packungseinheit zählen"
+
+#: templates/locations/bulk_grid.html:139
+msgid "Create"
+msgstr "Erstellen"
+
+#: templates/core/setup.html:30
+msgid "Create Admin Account"
+msgstr "Admin-Konto erstellen"
+
+#: templates/core/dashboard.html:204
+#: templates/locations/form.html:73
+msgid "Create Location"
+msgstr "Lagerort anlegen"
+
+#: templates/inventory/barcode_detail.html:469
+msgid "Create New Product"
+msgstr "Neues Produkt anlegen"
+
+#: templates/inventory/product_form.html:328
+msgid "Create Product"
+msgstr "Produkt anlegen"
+
+#: core/forms.py:55
+msgid "Create a strong password"
+msgstr "Starkes Passwort wählen"
+
+#: templates/locations/partials/location_tree.html:57
+msgid "Create your first room, cabinet, or shelf unit. Once a shelf exists, you can bulk-generate spots (like 3 rows × 4 positions) and print QR labels in seconds."
+msgstr "Erstelle deinen ersten Raum, Schrank oder dein erstes Regal. Sobald ein Regal vorhanden ist, kannst du Stellplätze als Raster (z. B. 3 Reihen × 4 Positionen) anlegen und sofort QR-Etiketten drucken."
+
+#: templates/core/dashboard.html:201
+msgid "Create your first storage location"
+msgstr "Ersten Lagerort anlegen"
+
+#: templates/core/setup.html:9
+msgid "Create your household admin account to get started. You can invite more members later from Settings."
+msgstr "Erstelle dein Haushalts-Admin-Konto, um loszulegen. Weitere Mitglieder kannst du später in den Einstellungen hinzufügen."
+
+#: locations/views.py:228
+msgid "Created %(count)d spot inside '%(name)s'."
+msgid_plural "Created %(count)d spots inside '%(name)s'."
+msgstr[0] "%(count)d Stellplatz in „%(name)s“ erstellt."
+msgstr[1] "%(count)d Stellplätze in „%(name)s“ erstellt."
+
+#: inventory/views.py:975
+msgid "Created category '%(name)s'."
+msgstr "Kategorie „%(name)s“ erstellt."
+
+#: locations/views.py:135
+msgid "Created location '%(name)s' [%(code)s]."
+msgstr "Lagerort „%(name)s“ [%(code)s] erstellt."
+
+#: inventory/views.py:406
+msgid "Created product '%(name)s'."
+msgstr "Produkt „%(name)s“ erstellt."
+
+#: templates/core/settings.html:441
+msgid "Currency"
+msgstr "Währung"
+
+#: templates/inventory/barcode_detail.html:226
+msgid "Current Batches"
+msgstr "Aktuelle Chargen"
+
+#: templates/core/settings.html:79
+msgid "Current local time:"
+msgstr "Aktuelle Ortszeit:"
+
+#: core/forms.py:251
+msgid "Daily check hour (local)"
+msgstr "Tägliche Prüfstunde (lokal)"
+
+#: core/notifications.py:109
+msgid "Daily check hour must be between 0 and 23."
+msgstr "Die tägliche Prüfstunde muss zwischen 0 und 23 liegen."
+
+#: templates/core/dashboard.html:3
+msgid "Dashboard"
+msgstr "Übersicht"
+
+#: templates/core/settings.html:429
+msgid "Database"
+msgstr "Datenbank"
+
+#: templates/inventory/partials/product_price_panel.html:81
+msgid "Date"
+msgstr "Datum"
+
+#: core/forms.py:239
+msgid "Days before expiry"
+msgstr "Tage vor Ablauf"
+
+#: templates/inventory/product_detail.html:50
+#: templates/shopping/partials/board.html:179
+msgid "Decrease quantity"
+msgstr "Menge verringern"
+
+#: core/models.py:12
+#: templates/inventory/partials/product_lots_panel.html:412
+msgid "Default"
+msgstr "Standard"
+
+#: core/models.py:32
+msgid "Default UI language for the household."
+msgstr "Standard-Anzeigesprache für den Haushalt."
+
+#: templates/inventory/partials/product_lots_panel.html:46
+msgid "Default hint"
+msgstr "Standardvorschlag"
+
+#: inventory/forms.py:91
+#: templates/inventory/product_form.html:181
+msgid "Default location"
+msgstr "Standard-Lagerort"
+
+#: inventory/forms.py:294
+msgid "Default purchase unit"
+msgstr "Standard-Einkaufseinheit"
+
+#: inventory/forms.py:92
+#: templates/inventory/barcode_detail.html:518
+#: templates/inventory/product_form.html:189
+msgid "Default shelf life (days)"
+msgstr "Standard-Haltbarkeit (Tage)"
+
+#: templates/inventory/partials/product_lots_panel.html:56
+msgid "Default spot:"
+msgstr "Standardplatz:"
+
+#: templates/inventory/partials/product_lots_panel.html:401
+msgid "Define pack units that auto-convert into <strong>%(unit)s</strong> when placing stock or putting shopping away."
+msgstr "Definiere Packungseinheiten, die beim Einlagern oder Einräumen automatisch in <strong>%(unit)s</strong> umgerechnet werden."
+
+#: templates/inventory/partials/category_list.html:75
+#: templates/inventory/partials/product_price_panel.html:221
+#: templates/inventory/product_detail.html:93
+msgid "Delete"
+msgstr "Löschen"
+
+#: templates/inventory/product_detail.html:81
+msgid "Delete '%(name)s' and all its stock lots?"
+msgstr "„%(name)s“ und alle zugehörigen Chargen wirklich löschen?"
+
+#: templates/locations/spot_detail.html:135
+msgid "Delete '%(name)s' and all nested locations?"
+msgstr "„%(name)s“ und alle untergeordneten Lagerorte wirklich löschen?"
+
+#: templates/locations/spot_detail.html:137
+msgid "Delete '%(name)s'?"
+msgstr "„%(name)s“ wirklich löschen?"
+
+#: templates/locations/spot_detail.html:141
+msgid "Delete Location"
+msgstr "Lagerort löschen"
+
+#: templates/inventory/product_detail.html:84
+msgid "Delete Product"
+msgstr "Produkt löschen"
+
+#: templates/inventory/partials/category_list.html:43
+msgid "Delete category '%(name)s'? Child categories will move to top-level. Products will become uncategorized."
+msgstr "Kategorie „%(name)s“ löschen? Unterkategorien werden auf die oberste Ebene verschoben. Produkte bleiben ohne Kategorie."
+
+#: templates/inventory/partials/category_list.html:45
+msgid "Delete category '%(name)s'? Products will become uncategorized."
+msgstr "Kategorie „%(name)s“ löschen? Produkte bleiben ohne Kategorie."
+
+#: locations/views.py:191
+msgid "Deleted '%(name)s' and %(count)d nested location."
+msgid_plural "Deleted '%(name)s' and %(count)d nested locations."
+msgstr[0] "„%(name)s“ und %(count)d Unterort gelöscht."
+msgstr[1] "„%(name)s“ und %(count)d Unterorte gelöscht."
+
+#: inventory/views.py:486
+#: locations/views.py:199
+msgid "Deleted '%(name)s'."
+msgstr "„%(name)s“ gelöscht."
+
+#: inventory/views.py:1019
+msgid "Deleted category '%(name)s'."
+msgstr "Kategorie „%(name)s“ gelöscht."
+
+#: templates/inventory/partials/product_lots_panel.html:315
+#: templates/inventory/partials/spot_stock_panel.html:549
+msgid "Destination"
+msgstr "Zielort"
+
+#: templates/inventory/barcode_detail.html:306
+msgid "Detected pack unit: <strong>%(pack)s</strong>."
+msgstr "Erkannte Packungseinheit: <strong>%(pack)s</strong>."
+
+#: templates/core/settings.html:380
+#: templates/core/settings.html:384
+msgid "Disabled"
+msgstr "Deaktiviert"
+
+#: templates/base.html:110
+#: templates/base_auth.html:57
+#: templates/partials/toast_oob.html:29
+msgid "Dismiss"
+msgstr "Schließen"
+
+#: templates/core/settings.html:76
+msgid "Display & Timezone"
+msgstr "Anzeige & Zeitzone"
+
+#: core/forms.py:187
+msgid "Display currency"
+msgstr "Anzeigewährung"
+
+#: core/views.py:332
+msgid "Display currency set to %(currency)s."
+msgstr "Anzeigewährung auf %(currency)s gesetzt."
+
+#: core/forms.py:173
+msgid "Display timezone"
+msgstr "Anzeige-Zeitzone"
+
+#: core/views.py:309
+msgid "Display timezone set to %(timezone)s."
+msgstr "Anzeige-Zeitzone auf %(timezone)s gesetzt."
+
+#: shopping/views.py:433
+msgid "Done: %(summary)s."
+msgstr "Erledigt: %(summary)s."
+
+#: templates/inventory/partials/product_lots_panel.html:494
+msgid "EAN / UPC"
+msgstr "EAN / UPC"
+
+#: templates/inventory/partials/spot_stock_panel.html:312
+msgid "EAN / UPC barcode"
+msgstr "EAN-/UPC-Barcode"
+
+#: templates/inventory/partials/category_list.html:65
+#: templates/inventory/product_detail.html:75
+#: templates/locations/spot_detail.html:36
+msgid "Edit"
+msgstr "Bearbeiten"
+
+#: templates/inventory/category_form.html:3
+#: templates/inventory/product_form.html:3
+#: templates/inventory/product_form.html:8
+msgid "Edit %(name)s"
+msgstr "%(name)s bearbeiten"
+
+#: templates/inventory/category_form.html:15
+msgid "Edit Category"
+msgstr "Kategorie bearbeiten"
+
+#: core/forms.py:35
+#: core/models.py:118
+#: templates/core/settings.html:188
+msgid "Email"
+msgstr "E-Mail"
+
+#: templates/inventory/partials/product_lots_panel.html:25
+msgid "Empty"
+msgstr "Leer"
+
+#: core/forms.py:231
+msgid "Enable OpenFoodFacts barcode auto-fill"
+msgstr "OpenFoodFacts-Barcode-Autovervollständigung aktivieren"
+
+#: core/views.py:400
+msgid "Enable at least one notification channel first."
+msgstr "Aktiviere zuerst mindestens einen Benachrichtigungskanal."
+
+#: core/notifications.py:155
+msgid "Enable either STARTTLS or SSL/TLS for SMTP, not both."
+msgstr "Aktiviere für SMTP entweder STARTTLS oder SSL/TLS, nicht beides."
+
+#: core/forms.py:389
+msgid "Enable either STARTTLS or SSL/TLS, not both."
+msgstr "Aktiviere entweder STARTTLS oder SSL/TLS, nicht beides."
+
+#: core/forms.py:310
+msgid "Enable email alerts"
+msgstr "E-Mail-Warnungen aktivieren"
+
+#: core/forms.py:266
+msgid "Enable ntfy alerts"
+msgstr "ntfy-Warnungen aktivieren"
+
+#: core/forms.py:235
+msgid "Enable scheduled expiration alerts"
+msgstr "Geplante Ablaufwarnungen aktivieren"
+
+#: core/forms.py:291
+msgid "Enable webhook alerts"
+msgstr "Webhook-Warnungen aktivieren"
+
+#: templates/core/settings.html:380
+msgid "Enabled"
+msgstr "Aktiviert"
+
+#: templates/core/settings.html:384
+msgid "Enabled (%(days)sd lead time)"
+msgstr "Aktiviert (%(days)s T. Vorlauf)"
+
+#: templates/locations/scan.html:180
+msgid "Enter Code or Barcode Manually"
+msgstr "Code oder Barcode manuell eingeben"
+
+#: templates/inventory/product_form.html:13
+msgid "Enter a barcode first."
+msgstr "Gib zuerst einen Barcode ein."
+
+#: inventory/barcode_services.py:491
+msgid "Enter a conversion factor for the purchase unit."
+msgstr "Gib einen Umrechnungsfaktor für die Einkaufseinheit ein."
+
+#: inventory/barcode_services.py:552
+#: inventory/forms.py:237
+msgid "Enter a product name."
+msgstr "Gib einen Produktnamen ein."
+
+#: inventory/services.py:336
+msgid "Enter a unit name (e.g. box, crate, 6-pack)."
+msgstr "Gib einen Einheitsnamen ein (z. B. Karton, Kiste, 6er-Pack)."
+
+#: inventory/views.py:1030
+msgid "Enter a valid expiry date (YYYY-MM-DD)."
+msgstr "Gib ein gültiges Ablaufdatum ein (JJJJ-MM-TT)."
+
+#: core/notifications.py:41
+msgid "Enter a valid http:// or https:// URL."
+msgstr "Gib eine gültige http://- oder https://-URL ein."
+
+#: inventory/barcode_services.py:452
+msgid "Enter a variation name."
+msgstr "Gib einen Variantennamen ein."
+
+#: core/notifications.py:136
+msgid "Enter a webhook URL before enabling webhook alerts."
+msgstr "Gib eine Webhook-URL ein, bevor du Webhook-Warnungen aktivierst."
+
+#: shopping/services.py:70
+msgid "Enter an item name or select a product."
+msgstr "Gib einen Artikelnamen ein oder wähle ein Produkt aus."
+
+#: shopping/forms.py:45
+msgid "Enter an item name."
+msgstr "Gib einen Artikelnamen ein."
+
+#: core/notifications.py:119
+msgid "Enter an ntfy topic URL before enabling ntfy alerts."
+msgstr "Gib eine ntfy-Topic-URL ein, bevor du ntfy-Warnungen aktivierst."
+
+#: templates/inventory/partials/spot_stock_panel.html:16
+msgid "Enter or scan a barcode first."
+msgstr "Gib zuerst einen Barcode ein oder scanne ihn."
+
+#: templates/inventory/barcode_detail.html:310
+msgid "Enter product details below to save it locally."
+msgstr "Gib die Produktdetails unten ein, um es lokal zu speichern."
+
+#: templates/inventory/partials/product_usage_panel.html:23
+msgid "Est. Supply"
+msgstr "Gesch. Vorrat"
+
+#: templates/inventory/partials/stats_board.html:29
+msgid "Estimated Value of Priced Stock On Hand"
+msgstr "Geschätzter Wert des bepreisten Lagerbestands"
+
+#: templates/core/settings.html:406
+msgid "Everyone in this list shares the same home inventory."
+msgstr "Alle Personen in dieser Liste teilen denselben Haushaltsbestand."
+
+#: templates/locations/bulk_grid.html:129
+msgid "Examples:"
+msgstr "Beispiele:"
+
+#: templates/inventory/partials/spot_stock_panel.html:339
+msgid "Existing Product"
+msgstr "Vorhandenes Produkt"
+
+#: inventory/forms.py:193
+#: templates/inventory/barcode_detail.html:607
+msgid "Existing product"
+msgstr "Vorhandenes Produkt"
+
+#: core/views.py:425
+msgid "Expiration check finished: %(sent)d sent, %(failed)d failed. Check the log below."
+msgstr "Ablaufprüfung abgeschlossen: %(sent)d gesendet, %(failed)d fehlgeschlagen. Siehe Protokoll unten."
+
+#: core/views.py:415
+msgid "Expiration check sent via %(count)d channel."
+msgid_plural "Expiration check sent via %(count)d channels."
+msgstr[0] "Ablaufprüfung über %(count)d Kanal gesendet."
+msgstr[1] "Ablaufprüfung über %(count)d Kanäle gesendet."
+
+#: core/views.py:404
+msgid "Expiration check skipped (%(reason)s)."
+msgstr "Ablaufprüfung übersprungen (%(reason)s)."
+
+#: core/models.py:143
+#: core/notifications.py:357
+#: inventory/views.py:105
+msgid "Expired"
+msgstr "Abgelaufen"
+
+#: inventory/templatetags/inventory_tags.py:102
+msgid "Expired %(days)dd ago"
+msgid_plural "Expired %(days)dd ago"
+msgstr[0] "Vor %(days)d T. abgelaufen"
+msgstr[1] "Vor %(days)d T. abgelaufen"
+
+#: shopping/services.py:208
+msgid "Expired batch"
+msgstr "Abgelaufene Charge"
+
+#: inventory/templatetags/inventory_tags.py:108
+msgid "Expired yesterday"
+msgstr "Gestern abgelaufen"
+
+#: inventory/templatetags/inventory_tags.py:110
+msgid "Expires today"
+msgstr "Läuft heute ab"
+
+#: inventory/templatetags/inventory_tags.py:112
+msgid "Expires tomorrow"
+msgstr "Läuft morgen ab"
+
+#: core/models.py:142
+#: shopping/models.py:13
+#: templates/shopping/partials/board.html:160
+msgid "Expiring"
+msgstr "Läuft bald ab"
+
+#: templates/core/dashboard.html:94
+msgid "Expiring & Expired"
+msgstr "Bald ablaufend & abgelaufen"
+
+#: inventory/views.py:104
+#: templates/core/dashboard.html:18
+msgid "Expiring Soon"
+msgstr "Läuft bald ab"
+
+#: core/notifications.py:358
+#: templates/inventory/partials/product_list.html:32
+msgid "Expiring soon"
+msgstr "Läuft bald ab"
+
+#: shopping/services.py:210
+msgid "Expiring within %(days)d day"
+msgid_plural "Expiring within %(days)d days"
+msgstr[0] "Läuft innerhalb von %(days)d Tag ab"
+msgstr[1] "Läuft innerhalb von %(days)d Tagen ab"
+
+#: inventory/forms.py:147
+#: templates/inventory/barcode_detail.html:188
+#: templates/inventory/barcode_detail.html:567
+msgid "Expiry date"
+msgstr "Ablaufdatum"
+
+#: core/models.py:122
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+#: templates/inventory/list.html:50
+#: templates/inventory/stats.html:38
+msgid "Filter by category"
+msgstr "Nach Kategorie filtern"
+
+#: templates/inventory/list.html:58
+msgid "Filter by location"
+msgstr "Nach Lagerort filtern"
+
+#: templates/inventory/partials/product_price_panel.html:114
+msgid "Filter price history by variation"
+msgstr "Preisverlauf nach Variante filtern"
+
+#: templates/core/setup.html:3
+msgid "First-Run Setup"
+msgstr "Ersteinrichtung"
+
+#: core/views.py:271
+#: core/views.py:346
+#: core/views.py:368
+msgid "Forbidden"
+msgstr "Nicht erlaubt"
+
+#: templates/inventory/partials/spot_stock_panel.html:18
+msgid "Found on OpenFoodFacts: %%(name)s."
+msgstr "Auf OpenFoodFacts gefunden: %%(name)s."
+
+#: templates/shopping/partials/board.html:50
+msgid "From Catalog"
+msgstr "Aus Katalog"
+
+#: shopping/forms.py:12
+msgid "From catalog"
+msgstr "Aus Katalog"
+
+#: core/forms.py:350
+msgid "From email"
+msgstr "Absender-E-Mail"
+
+#: templates/inventory/partials/spot_stock_panel.html:333
+#: templates/inventory/product_form.html:18
+msgid "Full barcode setup"
+msgstr "Vollständige Barcode-Einrichtung"
+
+#: templates/locations/bulk_grid.html:19
+msgid "Generate a grid of positions inside <strong>%(name)s</strong> (max 100 spots per batch)."
+msgstr "Erstelle ein Raster aus Positionen in <strong>%(name)s</strong> (max. 100 Stellplätze pro Durchgang)."
+
+#: templates/locations/spot_detail.html:50
+msgid "Grid"
+msgstr "Raster"
+
+#: templates/inventory/categories.html:15
+msgid "Group products for faster filtering across your inventory."
+msgstr "Produkte gruppieren, um den Bestand schneller zu filtern."
+
+#: core/forms.py:299
+msgid "HMAC signing secret"
+msgstr "HMAC-Signaturschlüssel"
+
+#: templates/inventory/partials/product_lots_panel.html:4
+#: templates/inventory/partials/spot_stock_panel.html:4
+msgid "Hide"
+msgstr "Ausblenden"
+
+#: templates/locations/spot_detail.html:107
+msgid "Hide QR"
+msgstr "QR ausblenden"
+
+#: core/models.py:13
+msgid "High"
+msgstr "Hoch"
+
+#: templates/inventory/partials/product_price_panel.html:154
+msgid "High:"
+msgstr "Max.:"
+
+#: templates/base.html:120
+#: templates/base.html:30
+#: templates/core/dashboard.html:8
+msgid "Home"
+msgstr "Startseite"
+
+#: core/notifications.py:302
+msgid "Horreum: %(summary)s"
+msgstr "Horreum: %(summary)s"
+
+#: core/notifications.py:304
+msgid "Horreum: Expiration alert"
+msgstr "Horreum: Ablaufwarnung"
+
+#: core/notifications.py:407
+msgid "Horreum: Test Notification"
+msgstr "Horreum: Testbenachrichtigung"
+
+#: templates/core/settings.html:405
+msgid "Household Members"
+msgstr "Haushaltsmitglieder"
+
+#: core/forms.py:153
+msgid "Household admin (can manage members)"
+msgstr "Haushalts-Admin (kann Mitglieder verwalten)"
+
+#: core/forms.py:197
+msgid "Household default language"
+msgstr "Standardsprache des Haushalts"
+
+#: core/views.py:285
+msgid "Household default language set to %(language)s."
+msgstr "Standardsprache des Haushalts auf %(language)s gesetzt."
+
+#: templates/core/settings.html:52
+msgid "Household default language: <strong>%(language)s</strong>"
+msgstr "Standardsprache des Haushalts: <strong>%(language)s</strong>"
+
+#: core/forms.py:45
+msgid "Household language"
+msgstr "Haushaltssprache"
+
+#: core/models.py:85
+#: core/models.py:86
+msgid "Household settings"
+msgstr "Haushaltseinstellungen"
+
+#: templates/inventory/partials/stats_board.html:3
+msgid "Household statistics summary"
+msgstr "Zusammenfassung der Haushaltsstatistik"
+
+#: core/models.py:20
+msgid "IANA timezone name for displaying dates and times."
+msgstr "IANA-Zeitzonenname für die Anzeige von Datum und Uhrzeit."
+
+#: core/models.py:26
+msgid "ISO currency code for displaying recorded prices."
+msgstr "ISO-Währungscode für die Anzeige erfasster Preise."
+
+#: templates/inventory/barcode_detail.html:508
+msgid "If set, barcode is saved on this variation so the product stays reusable."
+msgstr "Wenn angegeben, wird der Barcode an dieser Variante gespeichert, damit das Produkt wiederverwendbar bleibt."
+
+#: templates/core/settings.html:245
+msgid "If set, requests include an <code>X-Horreum-Signature: sha256=...</code> header."
+msgstr "Wenn gesetzt, enthalten Anfragen den Header <code>X-Horreum-Signature: sha256=...</code>."
+
+#: inventory/templatetags/inventory_tags.py:114
+msgid "In %(days)d day"
+msgid_plural "In %(days)d days"
+msgstr[0] "In %(days)d Tag"
+msgstr[1] "In %(days)d Tagen"
+
+#: templates/inventory/partials/product_lots_panel.html:20
+msgid "In Stock"
+msgstr "Auf Lager"
+
+#: core/forms.py:246
+msgid "Include already expired batches"
+msgstr "Bereits abgelaufene Chargen einschließen"
+
+#: templates/inventory/product_detail.html:63
+#: templates/shopping/partials/board.html:191
+msgid "Increase quantity"
+msgstr "Menge erhöhen"
+
+#: templates/locations/spot_detail.html:47
+msgid "Inside %(name)s"
+msgstr "In %(name)s"
+
+#: templates/core/settings.html:413
+msgid "Instance Info"
+msgstr "Instanzinformationen"
+
+#: inventory/barcode_services.py:543
+msgid "Invalid barcode action."
+msgstr "Ungültige Barcode-Aktion."
+
+#: core/notifications.py:54
+msgid "Invalid email address: '%(address)s'."
+msgstr "Ungültige E-Mail-Adresse: „%(address)s“."
+
+#: inventory/services.py:415
+msgid "Invalid price mode."
+msgstr "Ungültiger Preismodus."
+
+#: shopping/views.py:197
+msgid "Invalid quantity."
+msgstr "Ungültige Menge."
+
+#: core/notifications.py:162
+msgid "Invalid sender email address: '%(address)s'."
+msgstr "Ungültige Absender-E-Mail-Adresse: „%(address)s“."
+
+#: templates/base.html:134
+#: templates/base.html:42
+#: templates/core/dashboard.html:62
+msgid "Inventory"
+msgstr "Bestand"
+
+#: templates/core/dashboard.html:16
+msgid "Inventory summary"
+msgstr "Bestandsübersicht"
+
+#: templates/shopping/partials/board.html:69
+msgid "Item name"
+msgstr "Artikelname"
+
+#: templates/inventory/partials/spot_stock_panel.html:271
+msgid "Items in this spot"
+msgstr "Artikel an diesem Platz"
+
+#: templates/shopping/put_away.html:119
+msgid "Keep checked"
+msgstr "Abgehakt lassen"
+
+#: templates/inventory/partials/product_lots_panel.html:464
+msgid "Known Variations"
+msgstr "Bekannte Varianten"
+
+#: inventory/models.py:82
+msgid "L"
+msgstr "L"
+
+#: templates/locations/labels.html:49
+msgid "Label Size"
+msgstr "Etikettengröße"
+
+#: templates/base_auth.html:30
+#: templates/core/settings.html:19
+#: templates/core/settings.html:433
+msgid "Language"
+msgstr "Sprache"
+
+#: templates/locations/labels.html:53
+msgid "Large (rooms / doors)"
+msgstr "Groß (Räume / Türen)"
+
+#: templates/inventory/partials/stats_board.html:17
+#: templates/inventory/partials/stats_board.html:7
+msgid "Last %(months)s mo"
+msgstr "Letzte %(months)s M."
+
+#: templates/core/settings.html:171
+msgid "Last scheduled check date:"
+msgstr "Letzte geplante Prüfung:"
+
+#: templates/inventory/partials/product_price_panel.html:137
+msgid "Latest"
+msgstr "Aktuell"
+
+#: templates/inventory/partials/stats_board.html:71
+msgid "Latest Price"
+msgstr "Letzter Preis"
+
+#: templates/inventory/partials/stats_board.html:150
+msgid "Latest Tracked Prices"
+msgstr "Zuletzt erfasste Preise"
+
+#: templates/inventory/partials/product_price_panel.html:177
+msgid "Latest price by variation"
+msgstr "Letzter Preis nach Variante"
+
+#: core/notifications.py:107
+msgid "Lead time must be between 0 and 365 days."
+msgstr "Die Vorlaufzeit muss zwischen 0 und 365 Tagen liegen."
+
+#: locations/forms.py:99
+msgid "Leave blank to auto-generate short random QR codes."
+msgstr "Leer lassen, um kurze zufällige QR-Codes automatisch zu erzeugen."
+
+#: core/forms.py:343
+msgid "Leave blank to keep saved password"
+msgstr "Leer lassen, um gespeichertes Passwort zu behalten"
+
+#: core/forms.py:304
+msgid "Leave blank to keep saved secret"
+msgstr "Leer lassen, um gespeichertes Secret zu behalten"
+
+#: core/forms.py:279
+msgid "Leave blank to keep saved token"
+msgstr "Leer lassen, um gespeichertes Token zu behalten"
+
+#: templates/inventory/barcode_detail.html:676
+msgid "Leave blank to link only"
+msgstr "Leer lassen, um nur zu verknüpfen"
+
+#: templates/inventory/barcode_detail.html:557
+msgid "Leave blank to skip"
+msgstr "Leer lassen zum Überspringen"
+
+#: templates/inventory/product_form.html:274
+msgid "Leave quantity blank if you just want to create the product catalog entry."
+msgstr "Lass die Menge leer, wenn du nur den Katalogeintrag anlegen möchtest."
+
+#: locations/forms.py:74
+msgid "Letters (A, B, C...)"
+msgstr "Buchstaben (A, B, C...)"
+
+#: templates/inventory/barcode_detail.html:714
+msgid "Link Barcode & Save"
+msgstr "Barcode verknüpfen & speichern"
+
+#: templates/inventory/barcode_detail.html:471
+msgid "Link to Existing Product"
+msgstr "Mit vorhandenem Produkt verknüpfen"
+
+#: templates/locations/spot_detail.html:51
+msgid "List"
+msgstr "Liste"
+
+#: templates/inventory/barcode_detail.html:128
+#: templates/inventory/barcode_detail.html:548
+#: templates/inventory/barcode_detail.html:667
+msgid "Location"
+msgstr "Lagerort"
+
+#: locations/views.py:43
+msgid "Location not found."
+msgstr "Lagerort nicht gefunden."
+
+#: templates/base.html:124
+#: templates/base.html:34
+#: templates/core/dashboard.html:43
+msgid "Locations"
+msgstr "Lagerorte"
+
+#: templates/inventory/partials/spot_stock_panel.html:315
+#: templates/inventory/partials/spot_stock_panel.html:7
+#: templates/inventory/product_form.html:198
+msgid "Lookup"
+msgstr "Suchen"
+
+#: core/models.py:11
+msgid "Low"
+msgstr "Niedrig"
+
+#: inventory/views.py:103
+#: templates/core/dashboard.html:127
+#: templates/core/dashboard.html:29
+msgid "Low Stock"
+msgstr "Niedriger Bestand"
+
+#: shopping/models.py:12
+#: templates/inventory/partials/product_list.html:37
+#: templates/inventory/partials/product_lots_panel.html:23
+msgid "Low stock"
+msgstr "Niedriger Bestand"
+
+#: templates/inventory/stats.html:33
+msgid "M"
+msgstr "M."
+
+#: templates/base.html:21
+msgid "Main navigation"
+msgstr "Hauptnavigation"
+
+#: templates/inventory/partials/product_lots_panel.html:5
+msgid "Manage"
+msgstr "Verwalten"
+
+#: templates/core/settings.html:9
+msgid "Manage household accounts and inspect instance details."
+msgstr "Haushaltskonten verwalten und Instanzdetails prüfen."
+
+#: shopping/models.py:11
+msgid "Manual"
+msgstr "Manuell"
+
+#: templates/inventory/partials/spot_stock_panel.html:17
+msgid "Matched %%(name)s."
+msgstr "Übereinstimmung: %%(name)s."
+
+#: templates/inventory/barcode_detail.html:56
+msgid "Matched product <strong>%(product)s</strong>."
+msgstr "Produkt gefunden: <strong>%(product)s</strong>."
+
+#: templates/inventory/barcode_detail.html:52
+msgid "Matched variation <strong>%(variation)s</strong> of <strong>%(product)s</strong>."
+msgstr "Variante <strong>%(variation)s</strong> von <strong>%(product)s</strong> gefunden."
+
+#: templates/locations/bulk_grid.html:126
+msgid "Max 100"
+msgstr "Max. 100"
+
+#: templates/core/partials/user_list.html:20
+msgid "Member"
+msgstr "Mitglied"
+
+#: core/models.py:10
+#: templates/inventory/partials/product_list.html:24
+msgid "Min"
+msgstr "Min."
+
+#: templates/inventory/partials/spot_stock_panel.html:384
+msgid "Min stock"
+msgstr "Mindestbestand"
+
+#: templates/inventory/partials/product_lots_panel.html:34
+msgid "Minimum"
+msgstr "Minimum"
+
+#: inventory/forms.py:90
+msgid "Minimum quantity"
+msgstr "Mindestmenge"
+
+#: templates/inventory/barcode_detail.html:514
+#: templates/inventory/product_form.html:175
+msgid "Minimum stock"
+msgstr "Mindestbestand"
+
+#: templates/core/dashboard.html:146
+msgid "Minimum:"
+msgstr "Minimum:"
+
+#: templates/base.html:117
+msgid "Mobile navigation"
+msgstr "Mobile Navigation"
+
+#: templates/inventory/partials/product_usage_panel.html:13
+#: templates/inventory/partials/stats_board.html:67
+msgid "Monthly Avg"
+msgstr "Monats-Ø"
+
+#: templates/inventory/partials/stats_board.html:48
+msgid "Monthly Recorded Spend"
+msgstr "Monatliche Ausgaben"
+
+#: templates/inventory/partials/stats_board.html:39
+msgid "Monthly Take Activity"
+msgstr "Monatliche Entnahmen"
+
+#: templates/inventory/partials/usage_chart.html:2
+msgid "Monthly chart"
+msgstr "Monatsdiagramm"
+
+#: templates/inventory/partials/product_usage_panel.html:6
+msgid "Monthly consumption based on recorded take events over the last %(months)s months."
+msgstr "Monatlicher Verbrauch anhand erfasster Entnahmen der letzten %(months)s Monate."
+
+#: templates/inventory/partials/product_usage_panel.html:36
+msgid "Monthly consumption chart"
+msgstr "Diagramm zum monatlichen Verbrauch"
+
+#: templates/inventory/partials/stats_board.html:51
+msgid "Monthly recorded spend chart"
+msgstr "Diagramm der monatlichen Ausgaben"
+
+#: templates/inventory/partials/stats_board.html:42
+msgid "Monthly take activity chart"
+msgstr "Diagramm der monatlichen Entnahmen"
+
+#: templates/inventory/partials/spot_stock_panel.html:5
+msgid "More"
+msgstr "Mehr"
+
+#: templates/inventory/partials/stats_board.html:151
+msgid "Most recent unit price recorded for each product."
+msgstr "Zuletzt erfasster Stückpreis je Produkt."
+
+#: templates/inventory/partials/product_lots_panel.html:297
+#: templates/inventory/partials/spot_stock_panel.html:530
+msgid "Move"
+msgstr "Verschieben"
+
+#: templates/inventory/partials/product_lots_panel.html:328
+#: templates/inventory/partials/spot_stock_panel.html:562
+msgid "Move Stock"
+msgstr "Bestand verschieben"
+
+#: inventory/services.py:608
+msgid "Move quantity must be greater than zero."
+msgstr "Die zu verschiebende Menge muss größer als null sein."
+
+#: inventory/models.py:302
+#: templates/core/dashboard.html:172
+#: templates/inventory/partials/product_lots_panel.html:521
+msgid "Moved"
+msgstr "Verschoben"
+
+#: inventory/views.py:717
+msgid "Moved %(qty)s %(unit)s of %(product)s to %(destination)s."
+msgstr "%(qty)s %(unit)s %(product)s nach %(destination)s verschoben."
+
+#: inventory/forms.py:48
+#: inventory/forms.py:87
+#: locations/forms.py:13
+msgid "Name"
+msgstr "Name"
+
+#: locations/forms.py:82
+msgid "Name prefix"
+msgstr "Namenspräfix"
+
+#: templates/inventory/partials/product_price_panel.html:169
+msgid "Need 2+ entries"
+msgstr "Mind. 2 Einträge nötig"
+
+#: templates/locations/scan.html:17
+msgid "Network error while resolving code."
+msgstr "Netzwerkfehler beim Auflösen des Codes."
+
+#: templates/inventory/barcode_detail.html:287
+msgid "New Barcode"
+msgstr "Neuer Barcode"
+
+#: templates/locations/form.html:3
+#: templates/locations/form.html:8
+msgid "New Location"
+msgstr "Neuer Lagerort"
+
+#: templates/core/dashboard.html:58
+#: templates/inventory/partials/spot_stock_panel.html:340
+#: templates/inventory/product_form.html:3
+msgid "New Product"
+msgstr "Neues Produkt"
+
+#: inventory/forms.py:194
+msgid "New product"
+msgstr "Neues Produkt"
+
+#: templates/inventory/partials/spot_stock_panel.html:362
+msgid "New product name"
+msgstr "Neuer Produktname"
+
+#: templates/inventory/partials/product_lots_panel.html:346
+#: templates/inventory/partials/spot_stock_panel.html:581
+msgid "New quantity"
+msgstr "Neue Menge"
+
+#: templates/core/dashboard.html:23
+msgid "Next 7 days"
+msgstr "Nächste 7 Tage"
+
+#: core/notifications.py:495
+msgid "No SMTP host configured."
+msgstr "Kein SMTP-Host konfiguriert."
+
+#: templates/inventory/barcode_detail.html:280
+msgid "No active batches yet. Use the form above to place your first batch."
+msgstr "Noch keine aktiven Chargen. Nutze das Formular oben, um die erste Charge einzulagern."
+
+#: templates/inventory/partials/category_list.html:84
+msgid "No categories yet. Add one above (e.g. Tools → Hand Tools, Power Tools)."
+msgstr "Noch keine Kategorien. Lege oben eine an (z. B. Werkzeug → Handwerkzeug, Elektrowerkzeug)."
+
+#: shopping/views.py:435
+msgid "No changes made to checked items."
+msgstr "Keine Änderungen an erledigten Artikeln vorgenommen."
+
+#: templates/shopping/put_away.html:246
+msgid "No checked items"
+msgstr "Keine erledigten Artikel"
+
+#: shopping/views.py:268
+msgid "No checked items to clear."
+msgstr "Keine erledigten Artikel zum Entfernen."
+
+#: templates/inventory/partials/stats_board.html:108
+msgid "No consumption or stock data recorded for this filter yet."
+msgstr "Für diesen Filter liegen noch keine Verbrauchs- oder Bestandsdaten vor."
+
+#: inventory/stats_services.py:594
+msgid "No consumption recorded in this period."
+msgstr "In diesem Zeitraum wurde kein Verbrauch erfasst."
+
+#: core/notifications.py:492
+msgid "No email recipients configured."
+msgstr "Keine E-Mail-Empfänger konfiguriert."
+
+#: core/views.py:429
+msgid "No expiring or expired stock lots found to notify."
+msgstr "Keine ablaufenden oder abgelaufenen Chargen zur Benachrichtigung gefunden."
+
+#: inventory/templatetags/inventory_tags.py:98
+#: templates/inventory/partials/spot_stock_panel.html:484
+msgid "No expiry"
+msgstr "Kein Ablaufdatum"
+
+#: templates/inventory/partials/spot_stock_panel.html:625
+msgid "No items stored directly in this spot yet. Tap <strong>+ Place Item</strong> to add something here."
+msgstr "An diesem Platz ist noch nichts direkt gelagert. Tippe auf <strong>+ Artikel einlagern</strong>, um etwas hinzuzufügen."
+
+#: templates/locations/labels.html:88
+msgid "No labels match these filters"
+msgstr "Keine Etiketten entsprechen diesen Filtern"
+
+#: locations/views.py:407
+msgid "No location or barcode found matching '%(value)s'."
+msgstr "Kein Lagerort oder Barcode passend zu „%(value)s“ gefunden."
+
+#: templates/locations/partials/location_tree.html:48
+msgid "No locations match \"%(q)s\""
+msgstr "Keine Lagerorte passend zu „%(q)s“"
+
+#: templates/locations/partials/location_tree.html:56
+msgid "No locations yet"
+msgstr "Noch keine Lagerorte"
+
+#: templates/inventory/product_form.html:19
+msgid "No match found."
+msgstr "Keine Übereinstimmung gefunden."
+
+#: templates/locations/scan.html:16
+msgid "No matching location or barcode found."
+msgstr "Kein passender Lagerort oder Barcode gefunden."
+
+#: templates/inventory/partials/product_list.html:56
+msgid "No matching products"
+msgstr "Keine passenden Produkte"
+
+#: core/notifications.py:624
+msgid "No new lots due for notification."
+msgstr "Keine neuen Chargen zur Benachrichtigung fällig."
+
+#: shopping/views.py:253
+msgid "No new suggestions to add."
+msgstr "Keine neuen Vorschläge hinzuzufügen."
+
+#: templates/inventory/partials/product_price_panel.html:227
+msgid "No price entries match the selected variation."
+msgstr "Keine Preiseinträge entsprechen der gewählten Variante."
+
+#: templates/inventory/partials/product_price_panel.html:229
+msgid "No prices recorded yet. Enter a price when placing stock, putting away groceries, or tap <strong>+ Record Price</strong> above."
+msgstr "Noch keine Preise erfasst. Gib beim Einlagern oder Einräumen einen Preis an oder tippe oben auf <strong>+ Preis erfassen</strong>."
+
+#: inventory/stats_services.py:854
+msgid "No purchase spend recorded in this period."
+msgstr "In diesem Zeitraum wurden keine Ausgaben erfasst."
+
+#: templates/inventory/partials/product_lots_panel.html:435
+msgid "No purchase units yet. Example: add <strong>box</strong> = <strong>24</strong> %(unit)s."
+msgstr "Noch keine Einkaufseinheiten. Beispiel: <strong>Karton</strong> = <strong>24</strong> %(unit)s anlegen."
+
+#: shopping/views.py:195
+msgid "No quantity change specified."
+msgstr "Keine Mengenänderung angegeben."
+
+#: templates/inventory/partials/product_lots_panel.html:569
+msgid "No stock changes recorded yet."
+msgstr "Noch keine Bestandsänderungen erfasst."
+
+#: templates/inventory/partials/product_lots_panel.html:393
+msgid "No stock lots recorded for this product yet. Click <strong>+ Place Stock</strong> to add one."
+msgstr "Für dieses Produkt sind noch keine Chargen erfasst. Klicke auf <strong>+ Bestand einlagern</strong>, um eine anzulegen."
+
+#: inventory/stats_services.py:846
+msgid "No take events recorded in this period."
+msgstr "In diesem Zeitraum wurden keine Entnahmen erfasst."
+
+#: templates/inventory/partials/product_usage_panel.html:27
+msgid "No takes yet"
+msgstr "Noch keine Entnahmen"
+
+#: templates/inventory/partials/product_lots_panel.html:484
+msgid "No variations saved yet. Add one with an optional barcode below."
+msgstr "Noch keine Varianten gespeichert. Füge unten eine mit optionalem Barcode hinzu."
+
+#: templates/core/settings.html:394
+msgid "None"
+msgstr "Keine"
+
+#: templates/inventory/partials/product_price_panel.html:102
+#: templates/shopping/partials/board.html:121
+msgid "Note"
+msgstr "Notiz"
+
+#: inventory/forms.py:94
+#: locations/forms.py:20
+msgid "Notes"
+msgstr "Notizen"
+
+#: templates/core/settings.html:179
+msgid "Notification Channels"
+msgstr "Benachrichtigungskanäle"
+
+#: templates/core/settings.html:180
+msgid "Notification channels"
+msgstr "Benachrichtigungskanäle"
+
+#: templates/inventory/partials/stats_board.html:40
+msgid "Number of take events recorded each month."
+msgstr "Anzahl der monatlich erfassten Entnahmen."
+
+#: locations/forms.py:73
+msgid "Numbers (1, 2, 3...)"
+msgstr "Zahlen (1, 2, 3...)"
+
+#: templates/core/settings.html:182
+#: templates/core/settings.html:185
+#: templates/core/settings.html:188
+msgid "On"
+msgstr "An"
+
+#: templates/inventory/partials/stats_board.html:70
+msgid "On Hand"
+msgstr "Vorrätig"
+
+#: templates/inventory/partials/product_lots_panel.html:219
+msgid "On hand:"
+msgstr "Vorrätig:"
+
+#: templates/core/settings.html:53
+msgid "Only household admins can change the household default language."
+msgstr "Nur Haushalts-Admins können die Standardsprache des Haushalts ändern."
+
+#: templates/core/settings.html:399
+msgid "Only household admins can edit notification credentials and settings."
+msgstr "Nur Haushalts-Admins können Zugangsdaten und Benachrichtigungseinstellungen bearbeiten."
+
+#: templates/locations/scan.html:190
+msgid "Open"
+msgstr "Öffnen"
+
+#: core/notifications.py:362
+msgid "Open Horreum"
+msgstr "Horreum öffnen"
+
+#: templates/locations/spot_detail.html:125
+msgid "Open SVG"
+msgstr "SVG öffnen"
+
+#: templates/core/dashboard.html:205
+msgid "Open Scanner"
+msgstr "Scanner öffnen"
+
+#: core/notifications.py:363
+msgid "Open expiring items in Horreum"
+msgstr "Bald ablaufende Artikel in Horreum öffnen"
+
+#: templates/inventory/product_form.html:15
+msgid "Open item"
+msgstr "Artikel öffnen"
+
+#: templates/core/settings.html:379
+msgid "OpenFoodFacts auto-fill"
+msgstr "OpenFoodFacts-Autovervollständigung"
+
+#: templates/inventory/barcode_detail.html:302
+msgid "OpenFoodFacts match:"
+msgstr "OpenFoodFacts-Treffer:"
+
+#: templates/inventory/barcode_detail.html:545
+#: templates/inventory/product_form.html:273
+msgid "Opening Stock"
+msgstr "Anfangsbestand"
+
+#: inventory/forms.py:134
+msgid "Opening quantity"
+msgstr "Anfangsmenge"
+
+#: templates/locations/scan.html:168
+msgid "Opening…"
+msgstr "Wird geöffnet…"
+
+#: templates/inventory/barcode_detail.html:197
+#: templates/inventory/barcode_detail.html:519
+#: templates/inventory/barcode_detail.html:579
+msgid "Optional"
+msgstr "Optional"
+
+#: inventory/forms.py:102
+msgid "Optional EAN / UPC"
+msgstr "Optional: EAN / UPC"
+
+#: templates/shopping/partials/board.html:122
+msgid "Optional note (e.g. organic, brand, store aisle)"
+msgstr "Optionale Notiz (z. B. Bio, Marke, Gang)"
+
+#: inventory/forms.py:155
+#: templates/inventory/barcode_detail.html:214
+#: templates/inventory/barcode_detail.html:572
+msgid "Optional note for this batch"
+msgstr "Optionale Notiz für diese Charge"
+
+#: inventory/forms.py:103
+msgid "Optional notes (brand, size, storage tips)"
+msgstr "Optionale Notizen (Marke, Größe, Lagertipps)"
+
+#: locations/forms.py:34
+msgid "Optional notes about this spot"
+msgstr "Optionale Notizen zu diesem Platz"
+
+#: core/models.py:102
+msgid "Optional personal UI language override. Leave blank to use the household default."
+msgstr "Optionale persönliche Anzeigesprache. Leer lassen, um die Haushalts-Standardsprache zu nutzen."
+
+#: inventory/models.py:251
+msgid "Optional purchase price per 1 base unit of the product."
+msgstr "Optionaler Einkaufspreis pro 1 Basiseinheit des Produkts."
+
+#: core/forms.py:321
+msgid "Optional — falls back to EMAIL_HOST env var"
+msgstr "Optional — nutzt sonst EMAIL_HOST"
+
+#: inventory/forms.py:100
+msgid "Optional — leave blank if variable or non-perishable"
+msgstr "Optional — leer lassen, wenn variabel oder unbegrenzt haltbar"
+
+#: inventory/forms.py:139
+msgid "Optional, e.g. 2"
+msgstr "Optional, z. B. 2"
+
+#: inventory/forms.py:170
+msgid "Optional, e.g. 2.49"
+msgstr "Optional, z. B. 2,49"
+
+#: inventory/forms.py:183
+msgid "Optional, e.g. Local Grocer"
+msgstr "Optional, z. B. Rewe"
+
+#: templates/locations/bulk_grid.html:113
+msgid "Optional, e.g. P-A"
+msgstr "Optional, z. B. K-A"
+
+#: locations/forms.py:94
+msgid "Optional, e.g. P-A (creates P-A-1-1)"
+msgstr "Optional, z. B. K-A (erzeugt K-A-1-1)"
+
+#: inventory/forms.py:161
+msgid "Optional, e.g. Store Brand, Organic"
+msgstr "Optional, z. B. Eigenmarke, Bio"
+
+#: inventory/forms.py:107
+#: inventory/models.py:121
+msgid "Optional. If set, suggests an expiry date when placing new batches."
+msgstr "Optional. Schlägt beim Einlagern neuer Chargen ein Ablaufdatum vor."
+
+#: templates/inventory/barcode_detail.html:652
+msgid "Or add new pack unit"
+msgstr "Oder neue Packungseinheit anlegen"
+
+#: templates/inventory/partials/category_list.html:29
+msgid "Order"
+msgstr "Reihenfolge"
+
+#: templates/inventory/partials/category_list.html:59
+msgid "Order %(order)s"
+msgstr "Sortierung %(order)s"
+
+#: inventory/views.py:106
+msgid "Out of Stock"
+msgstr "Nicht vorrätig"
+
+#: templates/inventory/partials/product_list.html:39
+#: templates/inventory/partials/product_usage_panel.html:27
+msgid "Out of stock"
+msgstr "Nicht vorrätig"
+
+#: shopping/services.py:176
+msgid "Out of stock (min %(min)s %(unit)s)"
+msgstr "Leer (Min. %(min)s %(unit)s)"
+
+#: templates/core/partials/user_list.html:16
+msgid "Owner"
+msgstr "Eigentümer"
+
+#: templates/inventory/barcode_detail.html:533
+msgid "Pack unit name"
+msgstr "Name der Packungseinheit"
+
+#: inventory/forms.py:49
+#: templates/inventory/category_form.html:31
+#: templates/inventory/partials/category_list.html:23
+msgid "Parent category"
+msgstr "Oberkategorie"
+
+#: locations/forms.py:14
+msgid "Parent location"
+msgstr "Übergeordneter Lagerort"
+
+#: core/forms.py:120
+#: core/forms.py:125
+#: core/forms.py:143
+msgid "Password"
+msgstr "Passwort"
+
+#: core/forms.py:94
+msgid "Passwords do not match."
+msgstr "Die Passwörter stimmen nicht überein."
+
+#: templates/inventory/barcode_detail.html:16
+#: templates/inventory/partials/product_lots_panel.html:10
+#: templates/inventory/partials/spot_stock_panel.html:14
+msgid "Per %%(unit)s"
+msgstr "Pro %%(unit)s"
+
+#: templates/inventory/barcode_detail.html:199
+#: templates/inventory/partials/product_lots_panel.html:192
+msgid "Per %(unit)s"
+msgstr "Pro %(unit)s"
+
+#: inventory/forms.py:127
+#: templates/inventory/barcode_detail.html:581
+#: templates/inventory/barcode_detail.html:700
+msgid "Per unit"
+msgstr "Pro Einheit"
+
+#: templates/inventory/barcode_detail.html:113
+#: templates/inventory/barcode_detail.html:218
+#: templates/inventory/partials/product_lots_panel.html:211
+msgid "Place Stock"
+msgstr "Bestand einlagern"
+
+#: templates/inventory/barcode_detail.html:664
+msgid "Place Stock Now"
+msgstr "Bestand jetzt einlagern"
+
+#: templates/inventory/partials/spot_stock_panel.html:456
+msgid "Place in %(name)s"
+msgstr "In %(name)s einlagern"
+
+#: templates/shopping/put_away.html:117
+msgid "Place in inventory"
+msgstr "In Bestand einlagern"
+
+#: inventory/models.py:300
+#: templates/core/dashboard.html:168
+#: templates/inventory/partials/product_lots_panel.html:517
+msgid "Placed"
+msgstr "Eingelagert"
+
+#: inventory/views.py:584
+msgid "Placed %(qty)s of %(product)s in %(location)s."
+msgstr "%(qty)s %(product)s in %(location)s eingelagert."
+
+#: shopping/views.py:43
+msgid "Please check your input and try again."
+msgstr "Bitte überprüfe deine Eingabe und versuche es erneut."
+
+#: inventory/services.py:80
+msgid "Please enter a price."
+msgstr "Bitte gib einen Preis ein."
+
+#: inventory/services.py:52
+msgid "Please enter a quantity greater than zero."
+msgstr "Bitte gib eine Menge größer als null ein."
+
+#: inventory/services.py:66
+msgid "Please enter a quantity of 0 or more."
+msgstr "Bitte gib eine Menge von mindestens 0 ein."
+
+#: inventory/services.py:56
+#: inventory/services.py:70
+msgid "Please enter a valid number."
+msgstr "Bitte gib eine gültige Zahl ein."
+
+#: inventory/services.py:106
+#: inventory/services.py:84
+msgid "Please enter a valid price."
+msgstr "Bitte gib einen gültigen Preis ein."
+
+#: locations/views.py:409
+msgid "Please enter or scan a valid location code or barcode."
+msgstr "Bitte gib einen gültigen Lagerort-Code oder Barcode ein oder scanne ihn."
+
+#: inventory/views.py:1083
+msgid "Please scan or enter a valid barcode."
+msgstr "Bitte scanne oder gib einen gültigen Barcode ein."
+
+#: inventory/forms.py:268
+msgid "Price"
+msgstr "Preis"
+
+#: templates/inventory/partials/product_price_panel.html:60
+msgid "Price (%(sym)s)"
+msgstr "Preis (%(sym)s)"
+
+#: templates/inventory/partials/stats_board.html:114
+msgid "Price Changes"
+msgstr "Preisänderungen"
+
+#: templates/inventory/partials/product_price_panel.html:36
+msgid "Price History & Trends"
+msgstr "Preisverlauf & Trends"
+
+#: inventory/forms.py:174
+#: templates/inventory/barcode_detail.html:198
+#: templates/inventory/barcode_detail.html:580
+msgid "Price applies to"
+msgstr "Preis gilt für"
+
+#: inventory/services.py:108
+msgid "Price cannot be negative."
+msgstr "Der Preis darf nicht negativ sein."
+
+#: templates/inventory/partials/product_price_panel.html:163
+msgid "Price down"
+msgstr "Günstiger"
+
+#: inventory/services.py:86
+msgid "Price must be greater than zero."
+msgstr "Der Preis muss größer als null sein."
+
+#: templates/inventory/barcode_detail.html:15
+#: templates/inventory/partials/product_lots_panel.html:9
+#: templates/inventory/partials/spot_stock_panel.html:13
+msgid "Price per %%(unit)s (%%(sym)s)"
+msgstr "Preis pro %%(unit)s (%%(sym)s)"
+
+#: templates/inventory/barcode_detail.html:195
+#: templates/inventory/partials/product_lots_panel.html:188
+msgid "Price per %(unit)s (%(sym)s)"
+msgstr "Preis pro %(unit)s (%(sym)s)"
+
+#: templates/inventory/barcode_detail.html:577
+#: templates/inventory/barcode_detail.html:696
+#: templates/inventory/partials/spot_stock_panel.html:438
+msgid "Price per unit (%(sym)s)"
+msgstr "Preis pro Einheit (%(sym)s)"
+
+#: templates/inventory/partials/product_price_panel.html:135
+msgid "Price summary"
+msgstr "Preisübersicht"
+
+#: templates/inventory/partials/price_chart.html:20
+msgid "Price trend per %(unit)s"
+msgstr "Preistrend pro %(unit)s"
+
+#: templates/inventory/partials/product_price_panel.html:161
+msgid "Price up"
+msgstr "Teurer"
+
+#: templates/locations/spot_detail.html:127
+msgid "Print Branch Labels"
+msgstr "Zweig-Etiketten drucken"
+
+#: templates/locations/labels.html:19
+#: templates/locations/list.html:12
+#: templates/locations/spot_detail.html:35
+msgid "Print Labels"
+msgstr "Etiketten drucken"
+
+#: templates/locations/partials/location_tree.html:11
+msgid "Print Selected Labels"
+msgstr "Ausgewählte Etiketten drucken"
+
+#: templates/locations/spot_detail.html:126
+msgid "Print This Label"
+msgstr "Dieses Etikett drucken"
+
+#: templates/locations/labels.html:3
+#: templates/locations/labels.html:8
+msgid "Printable QR Labels"
+msgstr "Druckbare QR-Etiketten"
+
+#: core/forms.py:284
+msgid "Priority"
+msgstr "Priorität"
+
+#: templates/inventory/partials/spot_stock_panel.html:346
+#: templates/inventory/partials/stats_board.html:66
+#: templates/shopping/partials/board.html:93
+msgid "Product"
+msgstr "Produkt"
+
+#: templates/inventory/partials/spot_stock_panel.html:338
+msgid "Product choice"
+msgstr "Produktauswahl"
+
+#: templates/inventory/barcode_detail.html:483
+msgid "Product name"
+msgstr "Produktname"
+
+#: templates/inventory/barcode_detail.html:524
+msgid "Product notes"
+msgstr "Produktnotizen"
+
+#: templates/inventory/partials/product_lots_panel.html:18
+msgid "Product summary"
+msgstr "Produktübersicht"
+
+#: templates/inventory/partials/stats_board.html:115
+msgid "Products with at least two price entries in the last %(months)s months."
+msgstr "Produkte mit mindestens zwei Preiseinträgen in den letzten %(months)s Monaten."
+
+#: templates/inventory/barcode_detail.html:530
+#: templates/inventory/barcode_detail.html:640
+msgid "Purchase / Pack Unit"
+msgstr "Einkaufs- / Packungseinheit"
+
+#: templates/inventory/partials/product_lots_panel.html:400
+msgid "Purchase Units & Variations"
+msgstr "Einkaufseinheiten & Varianten"
+
+#: inventory/forms.py:164
+msgid "Purchase price"
+msgstr "Einkaufspreis"
+
+#: inventory/services.py:343
+msgid "Purchase unit '%(unit)s' already exists for %(product)s."
+msgstr "Die Einkaufseinheit „%(unit)s“ existiert bereits für %(product)s."
+
+#: templates/shopping/partials/board.html:220
+#: templates/shopping/put_away.html:9
+msgid "Put Away"
+msgstr "Einräumen"
+
+#: templates/shopping/put_away.html:14
+#: templates/shopping/put_away.html:3
+msgid "Put Away Checked Items"
+msgstr "Erledigte Artikel einräumen"
+
+#: templates/locations/form.html:54
+msgid "QR Code"
+msgstr "QR-Code"
+
+#: templates/locations/spot_detail.html:112
+msgid "QR Code Label"
+msgstr "QR-Code-Etikett"
+
+#: templates/locations/scan.html:152
+msgid "QR Spot"
+msgstr "QR-Stellplatz"
+
+#: templates/shopping/partials/board.html:74
+msgid "Qty"
+msgstr "Menge"
+
+#: templates/inventory/barcode_detail.html:144
+#: templates/inventory/barcode_detail.html:556
+#: templates/inventory/barcode_detail.html:675
+msgid "Quantity"
+msgstr "Menge"
+
+#: inventory/services.py:72
+msgid "Quantity cannot be negative."
+msgstr "Die Menge darf nicht negativ sein."
+
+#: inventory/services.py:58
+msgid "Quantity must be greater than zero."
+msgstr "Die Menge muss größer als null sein."
+
+#: templates/shopping/partials/board.html:169
+msgid "Quantity stepper"
+msgstr "Mengenregler"
+
+#: templates/inventory/product_detail.html:49
+#: templates/inventory/product_detail.html:60
+msgid "Quantity to add to shopping list"
+msgstr "Menge für die Einkaufsliste"
+
+#: templates/inventory/partials/product_lots_panel.html:385
+#: templates/inventory/partials/spot_stock_panel.html:617
+msgid "Quantity to take"
+msgstr "Entnahmemenge"
+
+#: templates/core/settings.html:137
+msgid "Queries OpenFoodFacts when scanning an unknown EAN/UPC barcode. Existing local items always match locally first."
+msgstr "Fragt OpenFoodFacts ab, wenn ein unbekannter EAN-/UPC-Barcode gescannt wird. Vorhandene lokale Artikel haben immer Vorrang."
+
+#: templates/core/dashboard.html:50
+msgid "Quick Actions"
+msgstr "Schnellaktionen"
+
+#: templates/shopping/partials/board.html:49
+msgid "Quick Item"
+msgstr "Schnellartikel"
+
+#: shopping/forms.py:11
+msgid "Quick item"
+msgstr "Schnellartikel"
+
+#: templates/inventory/partials/product_price_panel.html:152
+msgid "Range"
+msgstr "Spanne"
+
+#: templates/core/settings.html:235
+msgid "Receives JSON with <code>event</code>, <code>title</code>, <code>message</code>, <code>text</code>, <code>content</code>, and structured <code>lots</code>."
+msgstr "Erhält JSON mit <code>event</code>, <code>title</code>, <code>message</code>, <code>text</code>, <code>content</code> und strukturierten <code>lots</code>."
+
+#: templates/core/dashboard.html:161
+#: templates/inventory/partials/product_lots_panel.html:509
+msgid "Recent Activity"
+msgstr "Letzte Aktivitäten"
+
+#: templates/locations/scan.html:196
+msgid "Recent Locations"
+msgstr "Letzte Lagerorte"
+
+#: templates/core/settings.html:353
+msgid "Recent Notification Log"
+msgstr "Letztes Benachrichtigungsprotokoll"
+
+#: core/forms.py:312
+msgid "Recipient email(s)"
+msgstr "Empfänger-E-Mail(s)"
+
+#: templates/inventory/partials/price_chart.html:110
+msgid "Record at least one price to see the trend chart."
+msgstr "Erfasse mindestens einen Preis, um das Trenddiagramm zu sehen."
+
+#: templates/inventory/partials/stats_board.html:143
+msgid "Record at least two prices for a product within this window to spot price trends."
+msgstr "Erfasse mindestens zwei Preise für ein Produkt in diesem Zeitraum, um Preistrends zu erkennen."
+
+#: templates/inventory/partials/stats_board.html:15
+msgid "Recorded Spend"
+msgstr "Erfasste Ausgaben"
+
+#: inventory/views.py:1276
+msgid "Recorded price %(price)s / %(unit)s for %(product)s."
+msgstr "Preis %(price)s / %(unit)s für %(product)s erfasst."
+
+#: core/notifications.py:111
+msgid "Reminder cooldown must be between 1 and 30 days."
+msgstr "Die Wiederholungspause muss zwischen 1 und 30 Tagen liegen."
+
+#: templates/core/partials/user_list.html:35
+#: templates/inventory/partials/product_lots_panel.html:428
+msgid "Remove"
+msgstr "Entfernen"
+
+#: templates/shopping/partials/board.html:215
+msgid "Remove %(counter)s checked item without adding it to inventory?"
+msgid_plural "Remove all %(counter)s checked items without adding them to inventory?"
+msgstr[0] "%(counter)s erledigten Artikel entfernen, ohne ihn in den Bestand aufzunehmen?"
+msgstr[1] "Alle %(counter)s erledigten Artikel entfernen, ohne sie in den Bestand aufzunehmen?"
+
+#: templates/shopping/partials/board.html:202
+#: templates/shopping/partials/board.html:262
+msgid "Remove %(name)s"
+msgstr "%(name)s entfernen"
+
+#: templates/core/partials/user_list.html:25
+msgid "Remove '%(username)s' from this household?"
+msgstr "„%(username)s“ aus diesem Haushalt entfernen?"
+
+#: templates/inventory/partials/product_lots_panel.html:407
+msgid "Remove purchase unit '%(name)s'?"
+msgstr "Einkaufseinheit „%(name)s“ entfernen?"
+
+#: templates/inventory/partials/product_price_panel.html:5
+msgid "Remove this price entry?"
+msgstr "Diesen Preiseintrag entfernen?"
+
+#: templates/inventory/partials/product_lots_panel.html:478
+msgid "Remove variation %(name)s"
+msgstr "Variante %(name)s entfernen"
+
+#: templates/inventory/partials/product_lots_panel.html:468
+msgid "Remove variation '%(name)s'? Existing lots will remain with no variation."
+msgstr "Variante „%(name)s“ entfernen? Vorhandene Chargen bleiben ohne Variante erhalten."
+
+#: shopping/views.py:208
+msgid "Removed %(name)s."
+msgstr "%(name)s entfernt."
+
+#: core/views.py:510
+msgid "Removed household member '%(username)s'."
+msgstr "Haushaltsmitglied „%(username)s“ entfernt."
+
+#: inventory/views.py:1299
+msgid "Removed price entry."
+msgstr "Preiseintrag entfernt."
+
+#: inventory/views.py:873
+msgid "Removed purchase unit '%(unit)s'."
+msgstr "Einkaufseinheit „%(unit)s“ entfernt."
+
+#: inventory/views.py:911
+msgid "Removed variation '%(name)s'. Existing lots were kept as unspecified."
+msgstr "Variante „%(name)s“ entfernt. Vorhandene Chargen wurden als nicht angegeben beibehalten."
+
+#: templates/locations/spot_detail.html:142
+msgid "Removes this location and all nested child locations."
+msgstr "Entfernt diesen Lagerort und alle untergeordneten Lagerorte."
+
+#: templates/locations/spot_detail.html:142
+msgid "Removes this location."
+msgstr "Entfernt diesen Lagerort."
+
+#: templates/inventory/product_detail.html:85
+msgid "Removes this product, all its stock lots, and stock history."
+msgstr "Entfernt dieses Produkt, alle Chargen und den Bestandsverlauf."
+
+#: core/forms.py:258
+msgid "Repeat cooldown (days)"
+msgstr "Wiederholungspause (Tage)"
+
+#: core/forms.py:65
+msgid "Repeat password"
+msgstr "Passwort wiederholen"
+
+#: inventory/services.py:989
+msgid "Restored %(product)s to %(qty)s %(unit)s."
+msgstr "%(product)s auf %(qty)s %(unit)s wiederhergestellt."
+
+#: inventory/services.py:875
+msgid "Restored %(qty)s %(unit)s of %(product)s."
+msgstr "%(qty)s %(unit)s %(product)s wiederhergestellt."
+
+#: locations/models.py:13
+msgid "Room / Area"
+msgstr "Raum / Bereich"
+
+#: templates/core/dashboard.html:45
+msgid "Rooms & spots"
+msgstr "Räume & Plätze"
+
+#: locations/forms.py:16
+msgid "Row"
+msgstr "Reihe"
+
+#: templates/locations/spot_detail.html:60
+msgid "Row %(label)s"
+msgstr "Reihe %(label)s"
+
+#: locations/models.py:100
+msgid "Row %(row)s"
+msgstr "Reihe %(row)s"
+
+#: locations/models.py:98
+msgid "Row %(row)s · Col %(col)s"
+msgstr "Reihe %(row)s · Sp. %(col)s"
+
+#: locations/forms.py:79
+msgid "Row style"
+msgstr "Reihenbeschriftung"
+
+#: locations/forms.py:77
+msgid "Rows"
+msgstr "Reihen"
+
+#: locations/services.py:197
+msgid "Rows must be between 1 and 20."
+msgstr "Die Reihenanzahl muss zwischen 1 und 20 liegen."
+
+#: templates/core/settings.html:345
+msgid "Run Expiration Check Now"
+msgstr "Ablaufprüfung jetzt starten"
+
+#: core/forms.py:318
+msgid "SMTP host"
+msgstr "SMTP-Host"
+
+#: core/forms.py:338
+msgid "SMTP password"
+msgstr "SMTP-Passwort"
+
+#: core/forms.py:324
+msgid "SMTP port"
+msgstr "SMTP-Port"
+
+#: core/notifications.py:157
+msgid "SMTP port must be between 1 and 65535."
+msgstr "Der SMTP-Port muss zwischen 1 und 65535 liegen."
+
+#: core/forms.py:332
+msgid "SMTP username"
+msgstr "SMTP-Benutzername"
+
+#: templates/inventory/partials/product_lots_panel.html:369
+#: templates/inventory/partials/spot_stock_panel.html:600
+msgid "Save Adjustment"
+msgstr "Anpassung speichern"
+
+#: templates/core/settings.html:319
+msgid "Save Alert Settings"
+msgstr "Warnungseinstellungen speichern"
+
+#: templates/inventory/category_form.html:42
+#: templates/inventory/product_form.html:328
+#: templates/locations/form.html:73
+msgid "Save Changes"
+msgstr "Änderungen speichern"
+
+#: templates/core/settings.html:117
+msgid "Save Currency"
+msgstr "Währung speichern"
+
+#: templates/core/settings.html:49
+msgid "Save Household Default"
+msgstr "Haushaltsstandard speichern"
+
+#: templates/core/settings.html:33
+msgid "Save Language"
+msgstr "Sprache speichern"
+
+#: templates/inventory/partials/product_price_panel.html:107
+msgid "Save Price"
+msgstr "Preis speichern"
+
+#: templates/inventory/barcode_detail.html:595
+msgid "Save Product & Stock"
+msgstr "Produkt & Bestand speichern"
+
+#: templates/core/settings.html:100
+msgid "Save Timezone"
+msgstr "Zeitzone speichern"
+
+#: core/notifications.py:706
+msgid "Save a webhook URL before sending a test."
+msgstr "Speichere eine Webhook-URL, bevor du einen Test sendest."
+
+#: core/notifications.py:712
+msgid "Save an SMTP host before sending a test."
+msgstr "Speichere einen SMTP-Host, bevor du einen Test sendest."
+
+#: core/notifications.py:704
+msgid "Save an ntfy topic URL before sending a test."
+msgstr "Speichere eine ntfy-Topic-URL, bevor du einen Test sendest."
+
+#: core/notifications.py:709
+msgid "Save at least one email recipient before sending a test."
+msgstr "Speichere mindestens einen E-Mail-Empfänger, bevor du einen Test sendest."
+
+#: templates/inventory/barcode_detail.html:635
+msgid "Save barcode <strong>%(code)s</strong> on this variation (or product if no variation is entered)"
+msgstr "Barcode <strong>%(code)s</strong> an dieser Variante speichern (oder am Produkt, wenn keine Variante angegeben ist)"
+
+#: templates/core/settings.html:213
+#: templates/core/settings.html:241
+#: templates/core/settings.html:284
+msgid "Saved"
+msgstr "Gespeichert"
+
+#: inventory/views.py:1220
+msgid "Saved %(product)s and placed %(qty)s %(unit)s in %(location)s."
+msgstr "%(product)s gespeichert und %(qty)s %(unit)s in %(location)s eingelagert."
+
+#: inventory/views.py:1231
+msgid "Saved barcode %(barcode)s to %(product)s."
+msgstr "Barcode %(barcode)s bei %(product)s gespeichert."
+
+#: core/views.py:360
+msgid "Saved barcode lookup and notification settings."
+msgstr "Barcode- und Benachrichtigungseinstellungen gespeichert."
+
+#: inventory/views.py:891
+msgid "Saved variation '%(name)s' (%(barcode)s)."
+msgstr "Variante „%(name)s“ (%(barcode)s) gespeichert."
+
+#: inventory/views.py:897
+msgid "Saved variation '%(name)s'."
+msgstr "Variante „%(name)s“ gespeichert."
+
+#: templates/base.html:130
+#: templates/base.html:38
+#: templates/inventory/barcode_detail.html:7
+msgid "Scan"
+msgstr "Scannen"
+
+#: templates/inventory/partials/spot_stock_panel.html:305
+msgid "Scan / Lookup barcode"
+msgstr "Barcode scannen / suchen"
+
+#: templates/inventory/barcode_detail.html:296
+#: templates/inventory/barcode_detail.html:46
+msgid "Scan Another"
+msgstr "Weiteren scannen"
+
+#: templates/core/dashboard.html:54
+msgid "Scan QR"
+msgstr "QR scannen"
+
+#: templates/base.html:126
+msgid "Scan QR Code"
+msgstr "QR-Code scannen"
+
+#: templates/core/dashboard.html:214
+#: templates/inventory/partials/product_list.html:66
+msgid "Scan QR Spot"
+msgstr "QR-Platz scannen"
+
+#: templates/locations/scan.html:3
+#: templates/locations/scan.html:8
+msgid "Scan QR or Barcode"
+msgstr "QR-Code oder Barcode scannen"
+
+#: templates/locations/scan.html:9
+msgid "Scan a Horreum shelf label or a product EAN/UPC barcode, or type it below."
+msgstr "Scanne ein Horreum-Regaletikett oder einen EAN-/UPC-Barcode oder gib ihn unten ein."
+
+#: templates/locations/spot_detail.html:113
+msgid "Scan with your phone camera to jump straight here."
+msgstr "Mit der Handykamera scannen, um direkt hierhin zu springen."
+
+#: templates/locations/scan.html:14
+msgid "Scanner library failed to load."
+msgstr "Scanner-Bibliothek konnte nicht geladen werden."
+
+#: templates/locations/scan.html:150
+msgid "Scanner mode"
+msgstr "Scanner-Modus"
+
+#: templates/core/settings.html:383
+msgid "Scheduled expiration alerts"
+msgstr "Geplante Ablaufwarnungen"
+
+#: templates/inventory/list.html:39
+msgid "Search inventory"
+msgstr "Bestand durchsuchen"
+
+#: templates/locations/list.html:25
+msgid "Search locations"
+msgstr "Lagerorte durchsuchen"
+
+#: templates/inventory/list.html:38
+msgid "Search products, categories, barcodes, notes..."
+msgstr "Produkte, Kategorien, Barcodes, Notizen suchen..."
+
+#: templates/locations/list.html:24
+msgid "Search rooms, shelves, spots, or QR codes..."
+msgstr "Räume, Regale, Stellplätze oder QR-Codes suchen..."
+
+#: templates/locations/partials/location_tree.html:24
+msgid "Select %(name)s for label printing"
+msgstr "%(name)s für den Etikettendruck auswählen"
+
+#: shopping/forms.py:41
+msgid "Select a product to add."
+msgstr "Wähle ein Produkt zum Hinzufügen aus."
+
+#: inventory/forms.py:243
+msgid "Select a product to place."
+msgstr "Wähle ein Produkt zum Einlagern aus."
+
+#: core/forms.py:192
+#: core/services.py:317
+msgid "Select a valid currency."
+msgstr "Wähle eine gültige Währung aus."
+
+#: core/forms.py:206
+#: core/forms.py:225
+#: core/forms.py:80
+msgid "Select a valid language."
+msgstr "Wähle eine gültige Sprache aus."
+
+#: core/forms.py:182
+#: core/services.py:81
+msgid "Select a valid timezone."
+msgstr "Wähle eine gültige Zeitzone aus."
+
+#: inventory/barcode_services.py:575
+msgid "Select an existing product to link."
+msgstr "Wähle ein vorhandenes Produkt zum Verknüpfen aus."
+
+#: templates/core/settings.html:14
+msgid "Selected %%(tz)s. Tap Save Timezone to apply."
+msgstr "%%(tz)s ausgewählt. Tippe auf Zeitzone speichern, um sie zu übernehmen."
+
+#: inventory/barcode_services.py:598
+#: inventory/services.py:158
+#: inventory/services.py:384
+msgid "Selected purchase unit does not belong to this product."
+msgstr "Die gewählte Einkaufseinheit gehört nicht zu diesem Produkt."
+
+#: inventory/services.py:162
+#: inventory/services.py:434
+#: inventory/services.py:757
+msgid "Selected variation does not belong to this product."
+msgstr "Die gewählte Variante gehört nicht zu diesem Produkt."
+
+#: templates/locations/labels.html:28
+msgid "Selection"
+msgstr "Auswahl"
+
+#: templates/core/settings.html:341
+msgid "Send Test Email"
+msgstr "Test-E-Mail senden"
+
+#: templates/core/settings.html:336
+msgid "Send Test Webhook"
+msgstr "Test-Webhook senden"
+
+#: templates/core/settings.html:331
+msgid "Send Test ntfy"
+msgstr "Test-ntfy senden"
+
+#: core/models.py:121
+msgid "Sent"
+msgstr "Gesendet"
+
+#: core/notifications.py:414
+msgid "Sent at"
+msgstr "Gesendet am"
+
+#: core/notifications.py:409
+msgid "Sent at %(timestamp)s (%(timezone)s)."
+msgstr "Gesendet am %(timestamp)s (%(timezone)s)."
+
+#: core/views.py:380
+msgid "Sent test notification via %(channel)s."
+msgstr "Testbenachrichtigung über %(channel)s gesendet."
+
+#: inventory/views.py:861
+msgid "Set '%(unit)s' as the default purchase unit."
+msgstr "„%(unit)s“ als Standard-Einkaufseinheit festgelegt."
+
+#: templates/inventory/partials/product_lots_panel.html:419
+msgid "Set Default"
+msgstr "Als Standard"
+
+#: inventory/forms.py:106
+msgid "Set above 0 to flag this product as low stock when total quantity drops below it."
+msgstr "Über 0 setzen, um dieses Produkt bei Unterschreitung als niedrigen Bestand zu markieren."
+
+#: templates/base.html:57
+#: templates/base.html:81
+#: templates/core/settings.html:3
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: locations/models.py:15
+msgid "Shelf / Level"
+msgstr "Regal / Ebene"
+
+#: templates/inventory/partials/product_lots_panel.html:44
+msgid "Shelf Life"
+msgstr "Haltbarkeit"
+
+#: templates/base.html:138
+#: templates/base.html:46
+msgid "Shop"
+msgstr "Einkauf"
+
+#: templates/core/dashboard.html:130
+#: templates/shopping/list.html:3
+#: templates/shopping/list.html:8
+msgid "Shopping List"
+msgstr "Einkaufsliste"
+
+#: locations/forms.py:37
+msgid "Short QR code identifier. Leave blank to auto-generate one."
+msgstr "Kurze QR-Code-Kennung. Leer lassen zur automatischen Erzeugung."
+
+#: templates/inventory/partials/spot_stock_panel.html:6
+msgid "Show"
+msgstr "Anzeigen"
+
+#: templates/locations/spot_detail.html:108
+msgid "Show QR"
+msgstr "QR anzeigen"
+
+#: templates/core/login.html:3
+#: templates/core/login.html:36
+msgid "Sign In"
+msgstr "Anmelden"
+
+#: templates/core/login.html:8
+msgid "Sign in"
+msgstr "Anmelden"
+
+#: templates/base.html:63
+#: templates/base.html:86
+msgid "Sign out"
+msgstr "Abmelden"
+
+#: templates/core/dashboard.html:9
+msgid "Signed in as <strong>%(username)s</strong>"
+msgstr "Angemeldet als <strong>%(username)s</strong>"
+
+#: templates/locations/form.html:60
+msgid "Sort Order"
+msgstr "Reihenfolge"
+
+#: inventory/forms.py:50
+#: locations/forms.py:19
+#: templates/inventory/category_form.html:37
+msgid "Sort order"
+msgstr "Reihenfolge"
+
+#: templates/inventory/partials/stats_board.html:59
+msgid "Sorted by average monthly usage over the last %(months)s months."
+msgstr "Sortiert nach durchschnittlichem Monatsverbrauch der letzten %(months)s Monate."
+
+#: templates/locations/bulk_grid.html:23
+msgid "Spot"
+msgstr "Stellplatz"
+
+#: locations/models.py:16
+msgid "Spot / Position"
+msgstr "Stellplatz / Position"
+
+#: inventory/forms.py:142
+msgid "Spot / location"
+msgstr "Stellplatz / Lagerort"
+
+#: templates/inventory/barcode_detail.html:291
+msgid "Spot: %(name)s [%(code)s]"
+msgstr "Platz: %(name)s [%(code)s]"
+
+#: templates/locations/bulk_grid.html:139
+msgid "Spots"
+msgstr "Stellplätze"
+
+#: templates/locations/labels.html:59
+msgid "Spots only"
+msgstr "Nur Stellplätze"
+
+#: templates/locations/labels.html:52
+msgid "Standard (shelves)"
+msgstr "Standard (Regale)"
+
+#: templates/locations/scan.html:173
+msgid "Start Camera"
+msgstr "Kamera starten"
+
+#: templates/core/dashboard.html:202
+msgid "Start by adding a room, shelf, or storage unit — then bulk-generate spots and print QR labels to scan from your phone."
+msgstr "Lege zuerst einen Raum, ein Regal oder einen Schrank an — erstelle dann Stellplätze als Raster und drucke QR-Etiketten zum Scannen."
+
+#: templates/base.html:50
+#: templates/core/dashboard.html:12
+#: templates/inventory/list.html:12
+msgid "Stats"
+msgstr "Statistik"
+
+#: templates/base.html:78
+#: templates/inventory/stats.html:3
+#: templates/inventory/stats.html:8
+msgid "Stats & Prices"
+msgstr "Statistik & Preise"
+
+#: templates/inventory/list.html:67
+msgid "Status filters"
+msgstr "Statusfilter"
+
+#: templates/inventory/partials/product_lots_panel.html:39
+#: templates/inventory/partials/product_lots_panel.html:54
+msgid "Stock Lots"
+msgstr "Chargen"
+
+#: templates/inventory/partials/product_price_panel.html:147
+#: templates/inventory/partials/stats_board.html:72
+msgid "Stock Value"
+msgstr "Lagerwert"
+
+#: templates/inventory/partials/product_lots_panel.html:218
+msgid "Stock by variation"
+msgstr "Bestand nach Variante"
+
+#: templates/inventory/partials/product_lots_panel.html:27
+msgid "Stocked"
+msgstr "Vorrätig"
+
+#: templates/core/dashboard.html:34
+msgid "Stocked up"
+msgstr "Gut gefüllt"
+
+#: templates/inventory/partials/spot_stock_panel.html:8
+#: templates/inventory/product_form.html:24
+msgid "Stop"
+msgstr "Stopp"
+
+#: templates/locations/scan.html:174
+msgid "Stop Camera"
+msgstr "Kamera stoppen"
+
+#: locations/models.py:14
+msgid "Storage Unit"
+msgstr "Schrank / Einheit"
+
+#: inventory/forms.py:180
+#: templates/inventory/barcode_detail.html:205
+#: templates/inventory/barcode_detail.html:587
+msgid "Store"
+msgstr "Geschäft"
+
+#: templates/shopping/partials/board.html:275
+msgid "Suggestions"
+msgstr "Vorschläge"
+
+#: templates/locations/scan.html:175
+msgid "Switch Camera"
+msgstr "Kamera wechseln"
+
+#: templates/inventory/partials/product_lots_panel.html:386
+#: templates/inventory/partials/spot_stock_panel.html:618
+msgid "Take %(unit)s"
+msgstr "%(unit)s entnehmen"
+
+#: templates/inventory/barcode_detail.html:266
+#: templates/inventory/partials/product_lots_panel.html:277
+msgid "Take 1"
+msgstr "1 entnehmen"
+
+#: templates/inventory/partials/spot_stock_panel.html:509
+msgid "Take 1 %(name)s"
+msgstr "1 %(name)s entnehmen"
+
+#: templates/inventory/partials/stats_board.html:5
+msgid "Take Events"
+msgstr "Entnahmen"
+
+#: templates/inventory/partials/product_lots_panel.html:299
+#: templates/inventory/partials/spot_stock_panel.html:532
+msgid "Take Qty"
+msgstr "Menge entn."
+
+#: inventory/models.py:301
+#: templates/core/dashboard.html:170
+#: templates/inventory/partials/product_lots_panel.html:519
+msgid "Taken"
+msgstr "Entnommen"
+
+#: templates/inventory/partials/spot_stock_panel.html:272
+msgid "Tap <strong>−1</strong> to take out, or place items directly here."
+msgstr "Tippe auf <strong>−1</strong> zum Entnehmen oder lagere Artikel direkt hier ein."
+
+#: templates/inventory/partials/price_chart.html:105
+msgid "Tap or hover a point to inspect the price details."
+msgstr "Tippe oder zeige auf einen Punkt, um die Preisdetails zu sehen."
+
+#: templates/core/settings.html:362
+msgid "Test"
+msgstr "Test"
+
+#: templates/core/settings.html:326
+msgid "Test & Manual Check"
+msgstr "Test & manuelle Prüfung"
+
+#: core/views.py:385
+msgid "Test notification via %(channel)s failed: %(error)s"
+msgstr "Testbenachrichtigung über %(channel)s fehlgeschlagen: %(error)s"
+
+#: core/forms.py:86
+msgid "That username is already taken."
+msgstr "Dieser Benutzername ist bereits vergeben."
+
+#: inventory/services.py:806
+msgid "This action has already been undone."
+msgstr "Diese Aktion wurde bereits rückgängig gemacht."
+
+#: inventory/models.py:172
+msgid "This variation already exists for this product."
+msgstr "Diese Variante existiert bereits für dieses Produkt."
+
+#: inventory/models.py:64
+msgid "This would create a circular category hierarchy."
+msgstr "Dies würde eine zirkuläre Kategoriehierarchie erzeugen."
+
+#: templates/inventory/stats.html:28
+msgid "Time window"
+msgstr "Zeitraum"
+
+#: templates/core/settings.html:77
+msgid "Timestamps remain stored in UTC and convert to the selected timezone across the UI."
+msgstr "Zeitstempel werden weiterhin in UTC gespeichert und in der gesamten Oberfläche in die gewählte Zeitzone umgerechnet."
+
+#: templates/core/settings.html:437
+msgid "Timezone"
+msgstr "Zeitzone"
+
+#: templates/shopping/partials/board.html:132
+msgid "To Buy"
+msgstr "Zu kaufen"
+
+#: inventory/views.py:620
+msgid "Took %(qty)s %(unit)s of %(product)s."
+msgstr "%(qty)s %(unit)s %(product)s entnommen."
+
+#: templates/inventory/partials/stats_board.html:58
+msgid "Top Consumed & Turnover"
+msgstr "Meistverbraucht & Umschlag"
+
+#: inventory/forms.py:128
+msgid "Total"
+msgstr "Gesamt"
+
+#: templates/inventory/barcode_detail.html:200
+#: templates/inventory/barcode_detail.html:582
+#: templates/inventory/barcode_detail.html:701
+msgid "Total (whole batch)"
+msgstr "Gesamt (ganze Charge)"
+
+#: templates/core/dashboard.html:38
+msgid "Total Items"
+msgstr "Artikel gesamt"
+
+#: templates/inventory/barcode_detail.html:14
+#: templates/inventory/partials/product_lots_panel.html:8
+#: templates/inventory/partials/spot_stock_panel.html:12
+msgid "Total price for batch (%%(sym)s)"
+msgstr "Gesamtpreis für Charge (%%(sym)s)"
+
+#: templates/inventory/partials/stats_board.html:49
+msgid "Total purchase cost from priced stock entries."
+msgstr "Gesamtausgaben aus bepreisten Bestandseinträgen."
+
+#: templates/inventory/stats.html:9
+msgid "Track monthly household consumption, turnover rates, and price changes over time."
+msgstr "Verfolge den monatlichen Haushaltsverbrauch, Umschlagraten und Preisentwicklungen."
+
+#: templates/inventory/partials/product_price_panel.html:37
+msgid "Track purchase prices per %(unit)s (or per pack unit) and compare variations over time."
+msgstr "Verfolge Einkaufspreise pro %(unit)s (oder Packungseinheit) und vergleiche Varianten über die Zeit."
+
+#: templates/inventory/partials/product_price_panel.html:157
+msgid "Trend"
+msgstr "Trend"
+
+#: templates/locations/partials/location_tree.html:49
+msgid "Try another name, room, or QR code."
+msgstr "Versuche einen anderen Namen, Raum oder QR-Code."
+
+#: templates/inventory/partials/product_list.html:57
+msgid "Try clearing your search or adjusting the category, location, or status filters."
+msgstr "Setze die Suche zurück oder passe die Filter für Kategorie, Lagerort oder Status an."
+
+#: templates/inventory/partials/stats_board.html:69
+msgid "Turnover"
+msgstr "Umschlag"
+
+#: templates/inventory/partials/product_usage_panel.html:18
+msgid "Turnover Rate"
+msgstr "Umschlagrate"
+
+#: locations/forms.py:101
+#: locations/forms.py:15
+msgid "Type"
+msgstr "Typ"
+
+#: core/notifications.py:38
+msgid "URL is required."
+msgstr "Eine URL ist erforderlich."
+
+#: core/notifications.py:326
+#: inventory/views.py:1217
+#: inventory/views.py:574
+msgid "Unassigned"
+msgstr "Nicht zugewiesen"
+
+#: templates/core/dashboard.html:113
+#: templates/inventory/barcode_detail.html:241
+#: templates/inventory/partials/product_lots_panel.html:245
+msgid "Unassigned location"
+msgstr "Kein Lagerort zugewiesen"
+
+#: templates/inventory/product_detail.html:19
+msgid "Uncategorized"
+msgstr "Ohne Kategorie"
+
+#: templates/inventory/partials/product_price_panel.html:165
+msgid "Unchanged"
+msgstr "Unverändert"
+
+#: templates/locations/labels.html:89
+msgid "Uncheck \"Spots only\" or create a location first."
+msgstr "Deaktiviere „Nur Stellplätze“ oder lege zuerst einen Lagerort an."
+
+#: templates/shopping/partials/board.html:246
+msgid "Uncheck %(name)s"
+msgstr "Haken bei %(name)s entfernen"
+
+#: inventory/services.py:838
+msgid "Undid adding %(qty)s %(unit)s of %(product)s."
+msgstr "Hinzufügen von %(qty)s %(unit)s %(product)s rückgängig gemacht."
+
+#: inventory/services.py:948
+msgid "Undid moving %(qty)s %(unit)s of %(product)s."
+msgstr "Verschieben von %(qty)s %(unit)s %(product)s rückgängig gemacht."
+
+#: templates/inventory/partials/product_lots_panel.html:562
+#: templates/partials/toast_oob.html:26
+msgid "Undo"
+msgstr "Rückgängig"
+
+#: templates/inventory/partials/product_lots_panel.html:545
+msgid "Undone"
+msgstr "Rückgängig gemacht"
+
+#: inventory/forms.py:89
+#: templates/inventory/barcode_detail.html:149
+#: templates/inventory/barcode_detail.html:159
+msgid "Unit"
+msgstr "Einheit"
+
+#: templates/shopping/put_away.html:207
+msgid "Unit for new product"
+msgstr "Einheit für neues Produkt"
+
+#: inventory/forms.py:283
+#: templates/inventory/partials/product_lots_panel.html:447
+msgid "Unit name"
+msgstr "Einheitsname"
+
+#: inventory/models.py:206
+msgid "Unit name is required."
+msgstr "Ein Einheitsname ist erforderlich."
+
+#: inventory/services.py:338
+msgid "Unit name must be 40 characters or fewer."
+msgstr "Der Einheitsname darf höchstens 40 Zeichen lang sein."
+
+#: templates/inventory/partials/product_lots_panel.html:360
+msgid "Unit price (%(sym)s/%(unit)s)"
+msgstr "Stückpreis (%(sym)s/%(unit)s)"
+
+#: templates/inventory/product_detail.html:66
+msgid "Unit to add to shopping list"
+msgstr "Einheit für die Einkaufsliste"
+
+#: templates/inventory/product_detail.html:21
+msgid "Unit: %(unit)s"
+msgstr "Einheit: %(unit)s"
+
+#: inventory/stats_services.py:180
+#: inventory/stats_services.py:382
+#: templates/inventory/partials/price_chart.html:2
+msgid "Unspecified"
+msgstr "Nicht angegeben"
+
+#: inventory/services.py:996
+msgid "Unsupported stock event action."
+msgstr "Nicht unterstützte Bestandsaktion."
+
+#: templates/locations/form.html:9
+msgid "Update details or move this location inside your hierarchy."
+msgstr "Details aktualisieren oder diesen Lagerort innerhalb der Struktur verschieben."
+
+#: templates/inventory/product_form.html:9
+msgid "Update product details, minimum stock target, or optional shelf-life hint."
+msgstr "Produktdetails, Mindestbestand oder optionalen Haltbarkeitshinweis aktualisieren."
+
+#: shopping/views.py:163
+msgid "Updated %(name)s to %(qty_unit)s."
+msgstr "%(name)s auf %(qty_unit)s aktualisiert."
+
+#: inventory/views.py:775
+msgid "Updated %(product)s to %(qty)s %(unit)s."
+msgstr "%(product)s auf %(qty)s %(unit)s aktualisiert."
+
+#: inventory/views.py:459
+#: locations/views.py:161
+msgid "Updated '%(name)s'."
+msgstr "„%(name)s“ aktualisiert."
+
+#: inventory/views.py:995
+msgid "Updated category '%(name)s'."
+msgstr "Kategorie „%(name)s“ aktualisiert."
+
+#: core/models.py:14
+msgid "Urgent"
+msgstr "Dringend"
+
+#: templates/core/dashboard.html:74
+msgid "Usage & Spend (30d)"
+msgstr "Verbrauch & Ausgaben (30 T.)"
+
+#: templates/inventory/partials/product_usage_panel.html:5
+msgid "Usage & Turnover"
+msgstr "Verbrauch & Umschlag"
+
+#: templates/inventory/partials/product_usage_panel.html:11
+msgid "Usage summary"
+msgstr "Verbrauchsübersicht"
+
+#: core/forms.py:348
+msgid "Use SSL/TLS"
+msgstr "SSL/TLS nutzen"
+
+#: core/forms.py:347
+msgid "Use STARTTLS"
+msgstr "STARTTLS nutzen"
+
+#: templates/inventory/partials/product_lots_panel.html:458
+msgid "Use as default purchase unit when placing or shopping"
+msgstr "Als Standard-Einkaufseinheit beim Einlagern oder Einkaufen verwenden"
+
+#: templates/core/settings.html:101
+msgid "Use browser timezone"
+msgstr "Browser-Zeitzone übernehmen"
+
+#: templates/inventory/barcode_detail.html:642
+msgid "Use existing purchase unit"
+msgstr "Vorhandene Einkaufseinheit verwenden"
+
+#: core/forms.py:216
+msgid "Use household default (%(language)s)"
+msgstr "Haushaltsstandard nutzen (%(language)s)"
+
+#: templates/inventory/partials/stats_board.html:12
+msgid "Used in window"
+msgstr "Im Zeitraum genutzt"
+
+#: core/models.py:107
+msgid "User preference"
+msgstr "Benutzereinstellung"
+
+#: core/models.py:108
+msgid "User preferences"
+msgstr "Benutzereinstellungen"
+
+#: core/forms.py:109
+#: core/forms.py:114
+#: core/forms.py:133
+msgid "Username"
+msgstr "Benutzername"
+
+#: core/forms.py:160
+msgid "Username is required."
+msgstr "Ein Benutzername ist erforderlich."
+
+#: templates/core/settings.html:313
+msgid "Using SMTP host from environment variable: <code>%(host)s:%(port)s</code>."
+msgstr "SMTP-Host aus Umgebungsvariable: <code>%(host)s:%(port)s</code>."
+
+#: templates/inventory/partials/product_lots_panel.html:30
+msgid "Value:"
+msgstr "Wert:"
+
+#: templates/inventory/barcode_detail.html:617
+#: templates/inventory/partials/product_lots_panel.html:489
+msgid "Variation / brand"
+msgstr "Variante / Marke"
+
+#: inventory/models.py:165
+msgid "Variation name is required."
+msgstr "Ein Variantenname ist erforderlich."
+
+#: inventory/barcode_services.py:454
+msgid "Variation name must be 120 characters or fewer."
+msgstr "Der Variantenname darf höchstens 120 Zeichen lang sein."
+
+#: templates/inventory/partials/price_chart.html:5
+msgid "Variations"
+msgstr "Varianten"
+
+#: templates/inventory/barcode_detail.html:45
+msgid "View Product"
+msgstr "Produkt ansehen"
+
+#: templates/core/dashboard.html:86
+msgid "View Stats"
+msgstr "Statistik ansehen"
+
+#: templates/core/dashboard.html:132
+#: templates/core/dashboard.html:95
+msgid "View all"
+msgstr "Alle ansehen"
+
+#: templates/locations/spot_detail.html:49
+msgid "View mode"
+msgstr "Ansichtsmodus"
+
+#: core/models.py:117
+#: templates/core/settings.html:185
+#: templates/core/settings.html:391
+msgid "Webhook"
+msgstr "Webhook"
+
+#: core/forms.py:293
+msgid "Webhook URL"
+msgstr "Webhook-URL"
+
+#: templates/core/setup.html:8
+msgid "Welcome to Horreum"
+msgstr "Willkommen bei Horreum"
+
+#: core/views.py:91
+msgid "Welcome to Horreum! Your household account is ready."
+msgstr "Willkommen bei Horreum! Dein Haushaltskonto ist bereit."
+
+#: templates/locations/bulk_grid.html:125
+msgid "Will create"
+msgstr "Erstellt"
+
+#: templates/core/partials/user_list.html:13
+msgid "You"
+msgstr "Du"
+
+#: core/views.py:484
+msgid "You cannot remove your own account while signed in."
+msgstr "Du kannst dein eigenes Konto nicht entfernen, während du angemeldet bist."
+
+#: templates/core/dashboard.html:211
+msgid "Your %(counter)s location is ready. Add a product here or scan a shelf QR label to place items straight into a spot."
+msgid_plural "Your %(counter)s locations are ready. Add a product here or scan a shelf QR label to place items straight into a spot."
+msgstr[0] "Dein %(counter)s Lagerort ist bereit. Lege hier ein Produkt an oder scanne ein QR-Etikett, um Artikel direkt einzulagern."
+msgstr[1] "Deine %(counter)s Lagerorte sind bereit. Lege hier ein Produkt an oder scanne ein QR-Etikett, um Artikel direkt einzulagern."
+
+#: core/notifications.py:408
+msgid "Your Horreum expiration notifications are configured correctly."
+msgstr "Deine Horreum-Ablaufbenachrichtigungen sind korrekt eingerichtet."
+
+#: templates/inventory/partials/product_list.html:62
+msgid "Your inventory is empty"
+msgstr "Dein Bestand ist leer"
+
+#: core/forms.py:211
+msgid "Your language"
+msgstr "Deine Sprache"
+
+#: core/views.py:250
+msgid "Your language is set to %(language)s."
+msgstr "Deine Sprache wurde auf %(language)s gesetzt."
+
+#: core/views.py:256
+msgid "Your language now follows the household default (%(language)s)."
+msgstr "Deine Sprache folgt nun dem Haushaltsstandard (%(language)s)."
+
+#: templates/shopping/partials/board.html:209
+msgid "Your list is empty. Add an item above or pick from the suggestions below."
+msgstr "Deine Liste ist leer. Füge oben einen Artikel hinzu oder wähle aus den Vorschlägen unten."
+
+#: templates/shopping/partials/board.html:209
+msgid "Your list is empty. Add an item above."
+msgstr "Deine Liste ist leer. Füge oben einen Artikel hinzu."
+
+#: core/forms.py:29
+msgid "admin"
+msgstr "admin"
+
+#: templates/locations/bulk_grid.html:24
+msgid "auto"
+msgstr "auto"
+
+#: inventory/models.py:88
+msgid "bag"
+msgstr "Beutel"
+
+#: templates/inventory/barcode_detail.html:151
+#: templates/inventory/barcode_detail.html:644
+#: templates/inventory/partials/product_lots_panel.html:156
+msgid "base"
+msgstr "Basis"
+
+#: templates/inventory/partials/product_lots_panel.html:323
+#: templates/inventory/partials/spot_stock_panel.html:557
+msgid "blank = all %(qty)s"
+msgstr "leer = alle %(qty)s"
+
+#: inventory/models.py:84
+msgid "bottle"
+msgstr "Flasche"
+
+#: inventory/models.py:86
+msgid "box"
+msgstr "Karton"
+
+#: inventory/models.py:85
+msgid "can"
+msgstr "Dose"
+
+#: inventory/models.py:28
+msgid "categories"
+msgstr "Kategorien"
+
+#: shopping/views.py:424
+msgid "cleared %(count)d item"
+msgid_plural "cleared %(count)d items"
+msgstr[0] "%(count)d Artikel entfernt"
+msgstr[1] "%(count)d Artikel entfernt"
+
+#: shopping/views.py:415
+msgid "created %(count)d new product"
+msgid_plural "created %(count)d new products"
+msgstr[0] "%(count)d neues Produkt angelegt"
+msgstr[1] "%(count)d neue Produkte angelegt"
+
+#: templates/inventory/partials/product_usage_panel.html:20
+#: templates/inventory/partials/stats_board.html:22
+msgid "cycles / month"
+msgstr "Zyklen / Monat"
+
+#: templates/inventory/partials/product_lots_panel.html:45
+#: templates/inventory/partials/product_usage_panel.html:25
+msgid "d"
+msgstr "T."
+
+#: templates/inventory/product_form.html:17
+msgid "detected"
+msgstr "erkannt"
+
+#: locations/forms.py:24
+msgid "e.g. 1 or A"
+msgstr "z. B. 1 oder A"
+
+#: locations/forms.py:25
+msgid "e.g. 2 or B"
+msgstr "z. B. 2 oder B"
+
+#: inventory/forms.py:272
+#: templates/inventory/partials/product_price_panel.html:61
+msgid "e.g. 2.49"
+msgstr "z. B. 2,49"
+
+#: inventory/forms.py:292
+msgid "e.g. 24"
+msgstr "z. B. 24"
+
+#: templates/inventory/barcode_detail.html:653
+msgid "e.g. 6-pack, box"
+msgstr "z. B. 6er-Pack, Karton"
+
+#: templates/inventory/barcode_detail.html:534
+msgid "e.g. 6-pack, box, case"
+msgstr "z. B. 6er-Pack, Karton, Kiste"
+
+#: templates/locations/scan.html:186
+msgid "e.g. A3-2, /q/..., or EAN/UPC barcode"
+msgstr "z. B. A3-2, /q/... oder EAN-/UPC-Barcode"
+
+#: templates/shopping/partials/board.html:70
+msgid "e.g. Lemons, Dish Soap"
+msgstr "z. B. Zitronen, Spülmittel"
+
+#: templates/inventory/barcode_detail.html:206
+#: templates/inventory/barcode_detail.html:588
+#: templates/inventory/barcode_detail.html:707
+msgid "e.g. Local Grocer"
+msgstr "z. B. Rewe"
+
+#: templates/inventory/partials/product_price_panel.html:97
+#: templates/shopping/put_away.html:37
+msgid "e.g. Local Grocer, Supermarket"
+msgstr "z. B. Rewe, Edeka"
+
+#: templates/inventory/partials/spot_stock_panel.html:363
+msgid "e.g. Oat Milk, Pasta"
+msgstr "z. B. Hafermilch, Nudeln"
+
+#: inventory/forms.py:97
+msgid "e.g. Oat Milk, Pasta, Toilet Paper"
+msgstr "z. B. Hafermilch, Nudeln, Toilettenpapier"
+
+#: templates/inventory/partials/product_price_panel.html:103
+msgid "e.g. On sale, weekly deal"
+msgstr "z. B. Im Angebot, Wochenangebot"
+
+#: templates/inventory/partials/product_lots_panel.html:207
+#: templates/inventory/partials/spot_stock_panel.html:432
+msgid "e.g. Opened, batch note"
+msgstr "z. B. Angebrochen, Chargennotiz"
+
+#: locations/forms.py:23
+msgid "e.g. Pantry, Shelf A, Spot 1-2"
+msgstr "z. B. Vorratskammer, Regal A, Platz 1-2"
+
+#: templates/inventory/barcode_detail.html:484
+msgid "e.g. Sparkling Water, Oat Milk"
+msgstr "z. B. Sprudelwasser, Hafermilch"
+
+#: locations/forms.py:86
+#: templates/locations/bulk_grid.html:109
+msgid "e.g. Spot, Bin, Slot"
+msgstr "z. B. Platz, Box, Fach"
+
+#: templates/inventory/partials/product_price_panel.html:93
+msgid "e.g. Store Brand, Organic"
+msgstr "z. B. Eigenmarke, Bio"
+
+#: templates/inventory/barcode_detail.html:179
+#: templates/inventory/barcode_detail.html:507
+#: templates/inventory/barcode_detail.html:624
+msgid "e.g. Store Brand, Organic, Dark Roast"
+msgstr "z. B. Eigenmarke, Bio, Dunkle Röstung"
+
+#: inventory/forms.py:53
+msgid "e.g. Tools, Hand Tools, Dairy"
+msgstr "z. B. Werkzeug, Handwerkzeug, Milchprodukte"
+
+#: core/forms.py:138
+msgid "e.g. alex"
+msgstr "z. B. alex"
+
+#: inventory/forms.py:285
+#: templates/inventory/partials/product_lots_panel.html:448
+msgid "e.g. box, crate, 6-pack"
+msgstr "z. B. Karton, Kiste, 6er-Pack"
+
+#: templates/inventory/barcode_detail.html:525
+msgid "e.g. package size or storage hint"
+msgstr "z. B. Packungsgröße oder Lagerhinweis"
+
+#: templates/inventory/partials/product_price_panel.html:149
+msgid "est."
+msgstr "gesch."
+
+#: core/notifications.py:274
+msgid "expired %(days)d day ago"
+msgid_plural "expired %(days)d days ago"
+msgstr[0] "vor %(days)d Tag abgelaufen"
+msgstr[1] "vor %(days)d Tagen abgelaufen"
+
+#: shopping/services.py:189
+msgid "expired batch"
+msgstr "abgelaufene Charge"
+
+#: core/notifications.py:280
+msgid "expires today"
+msgstr "läuft heute ab"
+
+#: core/notifications.py:282
+msgid "expires tomorrow"
+msgstr "läuft morgen ab"
+
+#: shopping/services.py:189
+msgid "expiring soon"
+msgstr "läuft bald ab"
+
+#: inventory/models.py:79
+msgid "g"
+msgstr "g"
+
+#: core/forms.py:353
+msgid "horreum@example.com (optional)"
+msgstr "horreum@beispiel.de (optional)"
+
+#: core/notifications.py:283
+msgid "in %(days)d day"
+msgid_plural "in %(days)d days"
+msgstr[0] "in %(days)d Tag"
+msgstr[1] "in %(days)d Tagen"
+
+#: inventory/models.py:89
+msgid "jar"
+msgstr "Glas"
+
+#: inventory/models.py:80
+msgid "kg"
+msgstr "kg"
+
+#: inventory/models.py:81
+msgid "ml"
+msgstr "ml"
+
+#: templates/inventory/partials/stats_board.html:84
+#: templates/inventory/partials/stats_board.html:86
+msgid "mo"
+msgstr "M."
+
+#: core/forms.py:268
+msgid "ntfy topic URL"
+msgstr "ntfy-Topic-URL"
+
+#: templates/inventory/barcode_detail.html:172
+#: templates/inventory/barcode_detail.html:188
+#: templates/inventory/barcode_detail.html:205
+msgid "optional"
+msgstr "optional"
+
+#: templates/shopping/put_away.html:36
+msgid "optional — applies to priced items below"
+msgstr "optional — gilt für bepreiste Artikel unten"
+
+#: templates/inventory/partials/product_usage_panel.html:15
+msgid "over %(months)s mo"
+msgstr "über %(months)s M."
+
+#: inventory/models.py:83
+msgid "pack"
+msgstr "Packung"
+
+#: inventory/models.py:78
+msgid "pcs"
+msgstr "Stk."
+
+#: templates/shopping/partials/board.html:79
+msgid "pcs, pack, L..."
+msgstr "Stk., Packung, L..."
+
+#: templates/inventory/partials/product_price_panel.html:139
+#: templates/inventory/partials/product_price_panel.html:144
+msgid "per %(unit)s"
+msgstr "pro %(unit)s"
+
+#: shopping/views.py:406
+msgid "placed %(count)d item into inventory"
+msgid_plural "placed %(count)d items into inventory"
+msgstr[0] "%(count)d Artikel in den Bestand eingelagert"
+msgstr[1] "%(count)d Artikel in den Bestand eingelagert"
+
+#: templates/inventory/barcode_detail.html:617
+msgid "recommended"
+msgstr "empfohlen"
+
+#: inventory/models.py:87
+msgid "roll"
+msgstr "Rolle"
+
+#: templates/locations/partials/location_tree.html:5
+msgid "selected"
+msgstr "ausgewählt"
+
+#: templates/locations/bulk_grid.html:25
+msgid "spot"
+msgstr "Stellplatz"
+
+#: templates/locations/bulk_grid.html:26
+msgid "spots"
+msgstr "Stellplätze"
+
+#: templates/inventory/barcode_detail.html:17
+#: templates/inventory/partials/spot_stock_panel.html:15
+msgid "unit"
+msgstr "Einheit"
+
+#: core/forms.py:40
+msgid "you@example.com (optional)"
+msgstr "du@beispiel.de (optional)"
+
+#: locations/forms.py:51
+msgid "— None (top-level location) —"
+msgstr "— Keine (oberste Ebene) —"
+
+#: inventory/forms.py:65
+msgid "— None (top-level) —"
+msgstr "— Keine (oberste Ebene) —"
+
+#: inventory/forms.py:117
+msgid "— None —"
+msgstr "— Kein Lagerort —"
+
+#: templates/inventory/barcode_detail.html:609
+#: templates/inventory/partials/spot_stock_panel.html:348
+#: templates/shopping/partials/board.html:95
+msgid "— Select a product —"
+msgstr "— Produkt auswählen —"
+
+#: inventory/forms.py:188
+#: inventory/forms.py:33
+#: inventory/views.py:1109
+msgid "— Unassigned —"
+msgstr "— Nicht zugewiesen —"
+
+#: inventory/forms.py:114
+#: inventory/forms.py:18
+#: inventory/views.py:1108
+msgid "— Uncategorized —"
+msgstr "— Ohne Kategorie —"
+
+#: templates/inventory/partials/product_price_panel.html:4
+msgid "→ %%(price)s per %%(unit)s"
+msgstr "→ %%(price)s pro %%(unit)s"
+
+#: templates/inventory/barcode_detail.html:12
+#: templates/inventory/partials/product_lots_panel.html:6
+#: templates/inventory/partials/spot_stock_panel.html:10
+msgid "→ Adds %%(total)s %%(unit)s to stock"
+msgstr "→ Fügt %%(total)s %%(unit)s zum Bestand hinzu"
+
+#: templates/shopping/put_away.html:23
+msgid "→ Places %%(total)s %%(unit)s into stock"
+msgstr "→ Lagert %%(total)s %%(unit)s ein"

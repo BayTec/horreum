@@ -11,6 +11,7 @@ Track what you have, where it sits down to the exact shelf spot (with printable 
 - **Flexible location hierarchy:** Organize `Room / Area → Storage Unit → Shelf → Spot / Container`, bulk-generate shelf grids (e.g. `3 × 4`), and assign short uppercase QR codes.
 - **QR & barcode scanning with printable labels:** Direct `/q/<code>/` URLs for native phone cameras, unified built-in scanner (`html5-qrcode`) for both QR labels and EAN/UPC barcodes with optional OpenFoodFacts auto-fill (supporting variations and detected multi-pack units), and print-ready SVG QR label sheets (`segno`).
 - **Price tracking & usage statistics:** Record purchase prices (per base unit or pack unit, variation, and store) across place, barcode, and shopping put-away flows with configurable household display currency. Inspect price history, monthly consumption, turnover rates, and estimated supply with zero-build inline SVG trend and bar charts on product pages and the `/inventory/stats/` dashboard.
+- **Multilanguage support (i18n/l10n):** English and German UI translations with localized dates, numbers, quantities, and prices (including German EUR formatting). Set a household default language (admin), override it per user in **Settings**, or switch languages directly on the login and setup screens. Includes a pure-Python `compile_translations` command with zero GNU gettext dependency.
 - **Expiration notifications:** Proactive alerts for expiring and expired stock lots via **ntfy**, signed **webhooks**, or **email (SMTP)** with configurable lead time, daily check hour, cooldown deduplication, test buttons, and a recent dispatch log in **Settings**.
 - **Inventory, hierarchy & stock lots:** Hierarchical categories (`Tools → Hand Tools, Power Tools`), generic `Product` catalog with optional per-batch variations/brands (e.g. `Coffee` → `Dark Roast`, `Decaf`), optional purchase/pack unit conversions (e.g. `1 box = 24 bottle`), and `StockLot` batches across multiple locations and expiry dates. `default_shelf_life_days` is completely optional.
 - **Instant mobile actions with Undo:** One-tap `−1` take, `+1` add, custom take, move (relocate, split, or merge), adjust, and reliable **Undo** directly on QR spot pages and product pages.
@@ -74,6 +75,7 @@ DEBUG=true .venv/bin/python manage.py runserver
 
 Run checks and tests:
 ```bash
+.venv/bin/python manage.py compile_translations --check
 .venv/bin/python manage.py check
 .venv/bin/python manage.py makemigrations --check --dry-run
 .venv/bin/python manage.py test -v 2

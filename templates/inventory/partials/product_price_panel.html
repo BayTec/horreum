@@ -1,4 +1,9 @@
-{% load inventory_tags %}
+{% load i18n inventory_tags %}
+{% trans "Close" as js_close %}
+{% trans "+ Record Price" as js_record_price %}
+{% trans "→ %(price)s per %(unit)s" as js_per_base_tpl %}
+{% trans "Remove this price entry?" as js_confirm_remove_price %}
+{% get_current_language as CURRENT_LANG %}
 <section
   id="product-price-section"
   class="card stack-md"
@@ -6,9 +11,10 @@
     openRecordPrice: false,
     priceVal: '',
     priceUnitId: '{% if default_purchase_unit %}{{ default_purchase_unit.pk }}{% endif %}',
+    lang: '{{ CURRENT_LANG|default:'en'|escapejs }}',
     unitFactors: {
       {% for pu in purchase_units %}
-        '{{ pu.pk }}': { name: '{{ pu.name|escapejs }}', factor: {{ pu.conversion_factor }} }{% if not forloop.last %},{% endif %}
+        '{{ pu.pk }}': { name: '{{ pu.name|escapejs }}', factor: {{ pu.conversion_factor|fmt_input_qty }} }{% if not forloop.last %},{% endif %}
       {% endfor %}
     },
     unitPricePreview() {
@@ -18,20 +24,24 @@
       if (!Number.isFinite(parsed) || parsed <= 0 || !Number.isFinite(info.factor) || info.factor <= 0) return '';
       const unitP = parsed / info.factor;
       const decimals = unitP < 0.01 ? 4 : 2;
-      return `→ {{ currency_symbol|escapejs }}${unitP.toFixed(decimals)} per {{ product.unit|escapejs }}`;
+      const sym = '{{ currency_symbol|escapejs }}';
+      const num = this.lang.startsWith('de') ? unitP.toFixed(decimals).replace('.', ',') : unitP.toFixed(decimals);
+      const formatted = (sym === '€' && this.lang.startsWith('de')) ? `${num} ${sym}` : `${sym}${num}`;
+      return '{{ js_per_base_tpl|escapejs }}'.replace('%(price)s', formatted).replace('%(unit)s', '{{ product.get_unit_display|escapejs }}');
     }
   }"
 >
   <div class="card-header-row">
     <div>
-      <h2>Price History &amp; Trends</h2>
-      <p class="muted">Track purchase prices per {{ product.unit }} (or per pack unit) and compare variations over time.</p>
+      {% trans "Price History & Trends" as price_history_heading %}
+      <h2>{{ price_history_heading|force_escape }}</h2>
+      <p class="muted">{% blocktrans with unit=product.get_unit_display %}Track purchase prices per {{ unit }} (or per pack unit) and compare variations over time.{% endblocktrans %}</p>
     </div>
     <button
       type="button"
       class="btn btn-secondary btn-sm"
       @click="openRecordPrice = !openRecordPrice"
-      x-text="openRecordPrice ? 'Close' : '+ Record Price'"
+      x-text="openRecordPrice ? '{{ js_close|escapejs }}' : '{{ js_record_price|escapejs }}'"
     ></button>
   </div>
 
@@ -48,28 +58,28 @@
       <div class="form-row-2">
         <div class="inline-form-row">
           <div class="field field-grow">
-            <label for="pr-price">Price ({{ currency_symbol }})</label>
-            <input id="pr-price" type="number" name="price" x-model="priceVal" min="0.01" step="any" inputmode="decimal" placeholder="e.g. 2.49" required>
+            <label for="pr-price">{% blocktrans with sym=currency_symbol %}Price ({{ sym }}){% endblocktrans %}</label>
+            <input id="pr-price" type="number" name="price" x-model="priceVal" min="0.01" step="any" inputmode="decimal" placeholder="{% trans 'e.g. 2.49' %}" required>
           </div>
           {% if purchase_units %}
             <div class="field field-grow">
-              <label for="pr-unit">Per unit</label>
+              <label for="pr-unit">{% trans "Per unit" %}</label>
               <select id="pr-unit" name="purchase_unit" x-model="priceUnitId">
-                <option value="">{{ product.unit }} (base)</option>
+                <option value="">{{ product.get_unit_display }} ({% trans "base" %})</option>
                 {% for pu in purchase_units %}
-                  <option value="{{ pu.pk }}">{{ pu.name }} ({{ pu.conversion_factor|fmt_qty }} {{ product.unit }})</option>
+                  <option value="{{ pu.pk }}">{{ pu.name }} ({{ pu.conversion_factor|fmt_qty }} {{ product.get_unit_display }})</option>
                 {% endfor %}
               </select>
             </div>
           {% else %}
             <div class="field field-short">
-              <label>Per unit</label>
-              <span class="field-help">{{ product.unit }}</span>
+              <label>{% trans "Per unit" %}</label>
+              <span class="field-help">{{ product.get_unit_display }}</span>
             </div>
           {% endif %}
         </div>
         <div class="field">
-          <label for="pr-date">Date</label>
+          <label for="pr-date">{% trans "Date" %}</label>
           <input id="pr-date" type="date" name="recorded_at" value="{{ today_iso }}">
         </div>
       </div>
@@ -80,36 +90,36 @@
 
       <div class="form-row-2">
         <div class="field">
-          <label for="pr-variation">Brand / variation <span class="muted">(optional)</span></label>
-          <input id="pr-variation" type="text" name="variation_name" list="product-variations-list" placeholder="e.g. Store Brand, Organic">
+          <label for="pr-variation">{% trans "Brand / variation" %} <span class="muted">({% trans "optional" %})</span></label>
+          <input id="pr-variation" type="text" name="variation_name" list="product-variations-list" placeholder="{% trans 'e.g. Store Brand, Organic' %}">
         </div>
         <div class="field">
-          <label for="pr-store">Store <span class="muted">(optional)</span></label>
-          <input id="pr-store" type="text" name="store" placeholder="e.g. Local Grocer, Supermarket">
+          <label for="pr-store">{% trans "Store" %} <span class="muted">({% trans "optional" %})</span></label>
+          <input id="pr-store" type="text" name="store" placeholder="{% trans 'e.g. Local Grocer, Supermarket' %}">
         </div>
       </div>
 
       <div class="field">
-        <label for="pr-notes">Note <span class="muted">(optional)</span></label>
-        <input id="pr-notes" type="text" name="notes" placeholder="e.g. On sale, weekly deal">
+        <label for="pr-notes">{% trans "Note" %} <span class="muted">({% trans "optional" %})</span></label>
+        <input id="pr-notes" type="text" name="notes" placeholder="{% trans 'e.g. On sale, weekly deal' %}">
       </div>
 
       <div class="inline-actions">
-        <button type="submit" class="btn btn-primary btn-sm">Save Price</button>
-        <button type="button" class="btn btn-secondary btn-sm" @click="openRecordPrice = false">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">{% trans "Save Price" %}</button>
+        <button type="button" class="btn btn-secondary btn-sm" @click="openRecordPrice = false">{% trans "Cancel" %}</button>
       </div>
     </form>
   </div>
 
   {% if price_analytics.has_multiple_variations %}
-    <div class="filter-chips" role="tablist" aria-label="Filter price history by variation">
+    <div class="filter-chips" role="tablist" aria-label="{% trans 'Filter price history by variation' %}">
       <a
         href="{% url 'inventory:product_detail' pk=product.pk %}"
         hx-get="{% url 'inventory:product_detail' pk=product.pk %}"
         hx-target="#product-price-section"
         hx-swap="outerHTML"
         class="chip{% if price_analytics.selected_variation_id is None %} active{% endif %}"
-      >All variations</a>
+      >{% trans "All variations" %}</a>
       {% for vs in price_analytics.variation_summaries %}
         <a
           href="{% url 'inventory:product_detail' pk=product.pk %}?variation={{ vs.variation_id }}"
@@ -123,41 +133,41 @@
   {% endif %}
 
   {% if price_analytics.count > 0 %}
-    <div class="stat-grid stat-grid-5" aria-label="Price summary">
+    <div class="stat-grid stat-grid-5" aria-label="{% trans 'Price summary' %}">
       <div class="card stat-card stat-card-subtle">
-        <span class="stat-label">Latest</span>
+        <span class="stat-label">{% trans "Latest" %}</span>
         <span class="stat-value stat-value-sm">{{ price_analytics.latest.base_unit_price|fmt_unit_price:currency_code }}</span>
-        <span class="muted">per {{ product.unit }}</span>
+        <span class="muted">{% blocktrans with unit=product.get_unit_display %}per {{ unit }}{% endblocktrans %}</span>
       </div>
       <div class="card stat-card stat-card-subtle">
-        <span class="stat-label">Average</span>
+        <span class="stat-label">{% trans "Average" %}</span>
         <span class="stat-value stat-value-sm">{{ price_analytics.avg_price|fmt_unit_price:currency_code }}</span>
-        <span class="muted">per {{ product.unit }} · {{ price_analytics.count }} record{{ price_analytics.count|pluralize }}</span>
+        <span class="muted">{% blocktrans with unit=product.get_unit_display %}per {{ unit }}{% endblocktrans %} · {% blocktrans count counter=price_analytics.count %}{{ counter }} record{% plural %}{{ counter }} records{% endblocktrans %}</span>
       </div>
       <div class="card stat-card stat-card-subtle">
-        <span class="stat-label">Stock Value</span>
+        <span class="stat-label">{% trans "Stock Value" %}</span>
         <span class="stat-value stat-value-sm">{% if price_analytics.stock_value is not None %}{% if price_analytics.stock_value_is_estimated %}~{% endif %}{{ price_analytics.stock_value|fmt_price:currency_code }}{% else %}—{% endif %}</span>
-        <span class="muted">{{ price_analytics.stock_qty|fmt_qty }} {{ product.unit }} on hand{% if price_analytics.stock_value_is_estimated %} (est.){% endif %}</span>
+        <span class="muted">{% blocktrans with qty=price_analytics.stock_qty|fmt_qty unit=product.get_unit_display %}{{ qty }} {{ unit }} on hand{% endblocktrans %}{% if price_analytics.stock_value_is_estimated %} ({% trans "est." %}){% endif %}</span>
       </div>
       <div class="card stat-card stat-card-subtle">
-        <span class="stat-label">Range</span>
+        <span class="stat-label">{% trans "Range" %}</span>
         <span class="stat-value stat-value-sm">{{ price_analytics.min_price|fmt_unit_price:currency_code }}</span>
-        <span class="muted">High: {{ price_analytics.max_price|fmt_unit_price:currency_code }}</span>
+        <span class="muted">{% trans "High:" %} {{ price_analytics.max_price|fmt_unit_price:currency_code }}</span>
       </div>
       <div class="card stat-card stat-card-subtle">
-        <span class="stat-label">Trend</span>
+        <span class="stat-label">{% trans "Trend" %}</span>
         {% if price_analytics.change_pct is not None %}
           <span class="stat-value stat-value-sm">{{ price_analytics.change_pct|fmt_pct }}</span>
           {% if price_analytics.change_pct > 0 %}
-            <span class="badge badge-price-up">Price up</span>
+            <span class="badge badge-price-up">{% trans "Price up" %}</span>
           {% elif price_analytics.change_pct < 0 %}
-            <span class="badge badge-price-down">Price down</span>
+            <span class="badge badge-price-down">{% trans "Price down" %}</span>
           {% else %}
-            <span class="badge badge-neutral">Unchanged</span>
+            <span class="badge badge-neutral">{% trans "Unchanged" %}</span>
           {% endif %}
         {% else %}
           <span class="stat-value stat-value-sm">—</span>
-          <span class="muted">Need 2+ entries</span>
+          <span class="muted">{% trans "Need 2+ entries" %}</span>
         {% endif %}
       </div>
     </div>
@@ -165,11 +175,11 @@
     {% include "inventory/partials/price_chart.html" with chart=price_analytics.chart %}
 
     {% if price_analytics.variation_summaries and price_analytics.selected_variation_id is None and price_analytics.has_multiple_variations %}
-      <div class="variation-summary-row" aria-label="Latest price by variation">
-        <span class="muted">By variation:</span>
+      <div class="variation-summary-row" aria-label="{% trans 'Latest price by variation' %}">
+        <span class="muted">{% trans "By variation:" %}</span>
         {% for vs in price_analytics.variation_summaries %}
           <span class="badge badge-variation">
-            {{ vs.label }} · {{ vs.latest_price|fmt_unit_price:currency_code }}/{{ product.unit }}
+            {{ vs.label }} · {{ vs.latest_price|fmt_unit_price:currency_code }}/{{ product.get_unit_display }}
           </span>
         {% endfor %}
       </div>
@@ -180,12 +190,12 @@
         <li class="activity-row">
           <div class="activity-main">
             <div class="meta-row">
-              <strong>{{ rec.base_unit_price|fmt_unit_price:currency_code }} / {{ product.unit }}</strong>
+              <strong>{{ rec.base_unit_price|fmt_unit_price:currency_code }} / {{ product.get_unit_display }}</strong>
               {% if rec.conversion_factor != 1 or rec.unit_label != product.unit %}
                 <span class="muted">({{ rec.price|fmt_price:currency_code }} / {{ rec.unit_label }})</span>
               {% endif %}
               {% if rec.total_spend is not None %}
-                <span class="badge badge-neutral">Batch: {{ rec.total_spend|fmt_price:currency_code }}</span>
+                <span class="badge badge-neutral">{% trans "Batch:" %} {{ rec.total_spend|fmt_price:currency_code }}</span>
               {% endif %}
               {% if rec.variation %}
                 <span class="badge badge-variation">{{ rec.variation.name }}</span>
@@ -195,8 +205,8 @@
               {% endif %}
             </div>
             <span class="activity-meta">
-              {{ rec.recorded_at|date:"Y-m-d" }}
-              {% if rec.quantity %} · {{ rec.quantity|fmt_qty }} {{ product.unit }} ({{ rec.total_spend|fmt_price:currency_code }}){% endif %}
+              {{ rec.recorded_at|fmt_date }}
+              {% if rec.quantity %} · {{ rec.quantity|fmt_qty }} {{ product.get_unit_display }} ({{ rec.total_spend|fmt_price:currency_code }}){% endif %}
               {% if rec.notes %} · {{ rec.notes }}{% endif %}
             </span>
           </div>
@@ -206,17 +216,17 @@
             hx-post="{% url 'inventory:price_record_delete' pk=product.pk price_pk=rec.pk %}"
             hx-target="#product-lots-section"
             hx-swap="outerHTML"
-            onsubmit="return confirm('Remove this price entry?');"
+            onsubmit="return confirm('{{ js_confirm_remove_price|escapejs }}');"
           >
             {% csrf_token %}
-            <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+            <button type="submit" class="btn btn-danger-ghost btn-sm">{% trans "Delete" %}</button>
           </form>
         </li>
       {% endfor %}
     </ul>
   {% elif price_analytics.all_count > 0 %}
-    <p class="muted">No price entries match the selected variation.</p>
+    <p class="muted">{% trans "No price entries match the selected variation." %}</p>
   {% else %}
-    <p class="muted">No prices recorded yet. Enter a price when placing stock, putting away groceries, or tap <strong>+ Record Price</strong> above.</p>
+    <p class="muted">{% blocktrans %}No prices recorded yet. Enter a price when placing stock, putting away groceries, or tap <strong>+ Record Price</strong> above.{% endblocktrans %}</p>
   {% endif %}
 </section>

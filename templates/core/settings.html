@@ -1,13 +1,58 @@
 {% extends "base.html" %}
-{% block title %}Settings · Horreum{% endblock %}
+{% load i18n inventory_tags %}
+{% block title %}{% trans "Settings" %} · Horreum{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Settings</h1>
-    <p class="muted">Manage household accounts and inspect instance details.</p>
+    <h1>{% trans "Settings" %}</h1>
+    <p class="muted">{% trans "Manage household accounts and inspect instance details." %}</p>
   </div>
 </div>
+
+{% trans "Could not detect browser timezone." as js_tz_detect_fail %}
+{% trans "Selected %(tz)s. Tap Save Timezone to apply." as js_tz_selected_tpl %}
+{% trans "Browser reported '%(tz)s', which is not in the list." as js_tz_unknown_tpl %}
+
+<section class="card stack-md">
+  <div class="card-header">
+    <h2>{% trans "Language" %}</h2>
+    <p class="muted">{% trans "Choose your personal display language or set the default for the whole household." %}</p>
+  </div>
+
+  <form method="post" action="{% url 'core:user_language_update' %}" class="inline-form-row">
+    {% csrf_token %}
+    <div class="field field-grow">
+      <label for="{{ user_language_form.language.id_for_label }}">{{ user_language_form.language.label }}</label>
+      <select id="{{ user_language_form.language.id_for_label }}" name="{{ user_language_form.language.html_name }}">
+        {% for value, label in user_language_form.language.field.choices %}
+          <option value="{{ value }}"{% if value == user_language %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">{% trans "Save Language" %}</button>
+  </form>
+
+  <div class="divider"></div>
+
+  {% if can_manage_users %}
+    <form method="post" action="{% url 'core:household_language_update' %}" class="inline-form-row">
+      {% csrf_token %}
+      <div class="field field-grow">
+        <label for="{{ household_language_form.language.id_for_label }}">{{ household_language_form.language.label }}</label>
+        <select id="{{ household_language_form.language.id_for_label }}" name="{{ household_language_form.language.html_name }}">
+          {% for value, label in household_language_form.language.field.choices %}
+            <option value="{{ value }}"{% if value == household_language %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-secondary">{% trans "Save Household Default" %}</button>
+    </form>
+  {% else %}
+    <p class="muted">{% blocktrans with language=household_language_label %}Household default language: <strong>{{ language }}</strong>{% endblocktrans %}</p>
+    <p class="field-help">{% trans "Only household admins can change the household default language." %}</p>
+  {% endif %}
+</section>
 
 <section class="card stack-md" x-data="{
   detectedHint: '',
@@ -15,23 +60,24 @@
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const select = this.$refs.tzSelect;
     if (!tz || !select) {
-      this.detectedHint = 'Could not detect browser timezone.';
+      this.detectedHint = '{{ js_tz_detect_fail|escapejs }}';
       return;
     }
     const hasOption = Array.from(select.options).some(opt => opt.value === tz);
     if (hasOption) {
       select.value = tz;
-      this.detectedHint = `Selected ${tz}. Tap Save Timezone to apply.`;
+      this.detectedHint = '{{ js_tz_selected_tpl|escapejs }}'.replace('%(tz)s', tz);
     } else {
-      this.detectedHint = `Browser reported '${tz}', which is not in the list.`;
+      this.detectedHint = '{{ js_tz_unknown_tpl|escapejs }}'.replace('%(tz)s', tz);
     }
   }
 }">
   <div class="card-header">
-    <h2>Display &amp; Timezone</h2>
-    <p class="muted">Timestamps remain stored in UTC and convert to the selected timezone across the UI.</p>
+    {% trans "Display & Timezone" as display_tz_heading %}
+    <h2>{{ display_tz_heading|force_escape }}</h2>
+    <p class="muted">{% trans "Timestamps remain stored in UTC and convert to the selected timezone across the UI." %}</p>
   </div>
-  <p class="muted">Current local time: <strong>{{ local_now|date:"Y-m-d H:i" }}</strong> ({{ effective_tz }}, {{ tz_offset }})</p>
+  <p class="muted">{% trans "Current local time:" %} <strong>{{ local_now|fmt_datetime }}</strong> ({{ effective_tz }}, {{ tz_offset }})</p>
   <form method="post" action="{% url 'core:timezone_update' %}" class="stack-sm">
     {% csrf_token %}
     <div class="field">
@@ -52,8 +98,8 @@
     </div>
     <p class="field-help" x-show="detectedHint" x-cloak x-text="detectedHint"></p>
     <div class="inline-actions">
-      <button type="submit" class="btn btn-primary">Save Timezone</button>
-      <button type="button" class="btn btn-secondary" @click="useBrowserTimezone()">Use browser timezone</button>
+      <button type="submit" class="btn btn-primary">{% trans "Save Timezone" %}</button>
+      <button type="button" class="btn btn-secondary" @click="useBrowserTimezone()">{% trans "Use browser timezone" %}</button>
     </div>
   </form>
 
@@ -69,14 +115,14 @@
         {% endfor %}
       </select>
     </div>
-    <button type="submit" class="btn btn-secondary">Save Currency</button>
+    <button type="submit" class="btn btn-secondary">{% trans "Save Currency" %}</button>
   </form>
 </section>
 
 <section class="card stack-md" x-data="{ channelTab: 'ntfy' }">
   <div class="card-header">
-    <h2>Barcode Lookup &amp; Expiration Alerts</h2>
-    <p class="muted">Configure OpenFoodFacts auto-fill and proactive alerts via ntfy, webhooks, or email.</p>
+    <h2>{% trans "Barcode Lookup & Expiration Alerts" %}</h2>
+    <p class="muted">{% trans "Configure OpenFoodFacts auto-fill and proactive alerts via ntfy, webhooks, or email." %}</p>
   </div>
 
   {% if can_manage_users %}
@@ -84,18 +130,18 @@
       {% csrf_token %}
 
       <div class="stack-xs">
-        <h3>Barcode Auto-Fill</h3>
+        <h3>{% trans "Barcode Auto-Fill" %}</h3>
         <label class="checkbox-field">
           {{ notif_form.openfoodfacts_enabled }}
           <span>{{ notif_form.openfoodfacts_enabled.label }}</span>
         </label>
-        <p class="field-help">Queries OpenFoodFacts when scanning an unknown EAN/UPC barcode. Existing local items always match locally first.</p>
+        <p class="field-help">{% trans "Queries OpenFoodFacts when scanning an unknown EAN/UPC barcode. Existing local items always match locally first." %}</p>
       </div>
 
       <div class="divider"></div>
 
       <div class="stack-sm">
-        <h3>Alert Schedule &amp; Rules</h3>
+        <h3>{% trans "Alert Schedule & Rules" %}</h3>
         <label class="checkbox-field">
           {{ notif_form.notifications_enabled }}
           <span>{{ notif_form.notifications_enabled.label }}</span>
@@ -123,7 +169,7 @@
           </div>
         </div>
         {% if household_settings.last_expiry_check_date %}
-          <p class="field-help">Last scheduled check date: <strong>{{ household_settings.last_expiry_check_date|date:"Y-m-d" }}</strong></p>
+          <p class="field-help">{% trans "Last scheduled check date:" %} <strong>{{ household_settings.last_expiry_check_date|fmt_date }}</strong></p>
         {% endif %}
       </div>
 
@@ -131,16 +177,16 @@
 
       <div class="stack-sm">
         <div class="card-header-row">
-          <h3>Notification Channels</h3>
-          <div class="segmented-control" role="tablist" aria-label="Notification channels">
+          <h3>{% trans "Notification Channels" %}</h3>
+          <div class="segmented-control" role="tablist" aria-label="{% trans 'Notification channels' %}">
             <button type="button" class="seg-btn" :class="{ active: channelTab === 'ntfy' }" @click="channelTab = 'ntfy'">
-              ntfy{% if household_settings.ntfy_enabled %} · On{% endif %}
+              ntfy{% if household_settings.ntfy_enabled %} · {% trans "On" %}{% endif %}
             </button>
             <button type="button" class="seg-btn" :class="{ active: channelTab === 'webhook' }" @click="channelTab = 'webhook'">
-              Webhook{% if household_settings.webhook_enabled %} · On{% endif %}
+              {% trans "Webhook" %}{% if household_settings.webhook_enabled %} · {% trans "On" %}{% endif %}
             </button>
             <button type="button" class="seg-btn" :class="{ active: channelTab === 'email' }" @click="channelTab = 'email'">
-              Email{% if household_settings.email_enabled %} · On{% endif %}
+              {% trans "Email" %}{% if household_settings.email_enabled %} · {% trans "On" %}{% endif %}
             </button>
           </div>
         </div>
@@ -165,7 +211,7 @@
             <label for="{{ notif_form.ntfy_token.id_for_label }}">
               {{ notif_form.ntfy_token.label }}
               {% if household_settings.ntfy_token %}
-                <span class="badge badge-ok">Saved</span>
+                <span class="badge badge-ok">{% trans "Saved" %}</span>
               {% endif %}
             </label>
             {{ notif_form.ntfy_token }}
@@ -187,17 +233,17 @@
           <div class="field">
             <label for="{{ notif_form.webhook_url.id_for_label }}">{{ notif_form.webhook_url.label }}</label>
             {{ notif_form.webhook_url }}
-            <span class="field-help">Receives JSON with <code>event</code>, <code>title</code>, <code>message</code>, <code>text</code>, <code>content</code>, and structured <code>lots</code>.</span>
+            <span class="field-help">{% blocktrans %}Receives JSON with <code>event</code>, <code>title</code>, <code>message</code>, <code>text</code>, <code>content</code>, and structured <code>lots</code>.{% endblocktrans %}</span>
           </div>
           <div class="field">
             <label for="{{ notif_form.webhook_secret.id_for_label }}">
               {{ notif_form.webhook_secret.label }}
               {% if household_settings.webhook_secret %}
-                <span class="badge badge-ok">Saved</span>
+                <span class="badge badge-ok">{% trans "Saved" %}</span>
               {% endif %}
             </label>
             {{ notif_form.webhook_secret }}
-            <span class="field-help">If set, requests include an <code>X-Horreum-Signature: sha256=...</code> header.</span>
+            <span class="field-help">{% blocktrans %}If set, requests include an <code>X-Horreum-Signature: sha256=...</code> header.{% endblocktrans %}</span>
           </div>
           {% if household_settings.webhook_secret %}
             <label class="checkbox-field">
@@ -236,7 +282,7 @@
               <label for="{{ notif_form.smtp_password.id_for_label }}">
                 {{ notif_form.smtp_password.label }}
                 {% if household_settings.smtp_password %}
-                  <span class="badge badge-ok">Saved</span>
+                  <span class="badge badge-ok">{% trans "Saved" %}</span>
                 {% endif %}
               </label>
               {{ notif_form.smtp_password }}
@@ -265,39 +311,39 @@
             </div>
           </div>
           {% if effective_smtp.source == "env" %}
-            <p class="field-help">Using SMTP host from environment variable: <code>{{ effective_smtp.host }}:{{ effective_smtp.port }}</code>.</p>
+            <p class="field-help">{% blocktrans with host=effective_smtp.host port=effective_smtp.port %}Using SMTP host from environment variable: <code>{{ host }}:{{ port }}</code>.{% endblocktrans %}</p>
           {% endif %}
         </div>
       </div>
 
       <div class="inline-actions">
-        <button type="submit" class="btn btn-primary">Save Alert Settings</button>
+        <button type="submit" class="btn btn-primary">{% trans "Save Alert Settings" %}</button>
       </div>
     </form>
 
     <div class="divider"></div>
 
     <div class="stack-sm">
-      <h3>Test &amp; Manual Check</h3>
+      <h3>{% trans "Test & Manual Check" %}</h3>
       <div class="inline-actions">
         <form method="post" action="{% url 'core:notifications_test' %}">
           {% csrf_token %}
           <input type="hidden" name="channel" value="ntfy">
-          <button type="submit" class="btn btn-secondary btn-sm">Send Test ntfy</button>
+          <button type="submit" class="btn btn-secondary btn-sm">{% trans "Send Test ntfy" %}</button>
         </form>
         <form method="post" action="{% url 'core:notifications_test' %}">
           {% csrf_token %}
           <input type="hidden" name="channel" value="webhook">
-          <button type="submit" class="btn btn-secondary btn-sm">Send Test Webhook</button>
+          <button type="submit" class="btn btn-secondary btn-sm">{% trans "Send Test Webhook" %}</button>
         </form>
         <form method="post" action="{% url 'core:notifications_test' %}">
           {% csrf_token %}
           <input type="hidden" name="channel" value="email">
-          <button type="submit" class="btn btn-secondary btn-sm">Send Test Email</button>
+          <button type="submit" class="btn btn-secondary btn-sm">{% trans "Send Test Email" %}</button>
         </form>
         <form method="post" action="{% url 'core:notifications_run' %}">
           {% csrf_token %}
-          <button type="submit" class="btn btn-primary btn-sm">Run Expiration Check Now</button>
+          <button type="submit" class="btn btn-primary btn-sm">{% trans "Run Expiration Check Now" %}</button>
         </form>
       </div>
     </div>
@@ -305,7 +351,7 @@
     {% if recent_dispatches %}
       <div class="divider"></div>
       <div class="stack-sm">
-        <h3>Recent Notification Log</h3>
+        <h3>{% trans "Recent Notification Log" %}</h3>
         <ul class="activity-list">
           {% for log in recent_dispatches %}
             <li class="activity-row">
@@ -314,14 +360,14 @@
                   <span class="badge {% if log.status == 'sent' %}badge-ok{% else %}badge-danger{% endif %}">{{ log.get_status_display }}</span>
                   <span class="badge badge-neutral">{{ log.get_channel_display }}</span>
                   {% if log.is_test %}
-                    <span class="badge badge-variation">Test</span>
+                    <span class="badge badge-variation">{% trans "Test" %}</span>
                   {% endif %}
                   <strong>{{ log.summary }}</strong>
                 </div>
                 {% if log.error_message %}
                   <span class="field-help notif-error-text">{{ log.error_message }}</span>
                 {% endif %}
-                <span class="activity-meta">{{ log.created_at|date:"Y-m-d H:i" }}{% if log.lot_count %} · {{ log.lot_count }} lot{{ log.lot_count|pluralize }}{% endif %}</span>
+                <span class="activity-meta">{{ log.created_at|fmt_datetime }}{% if log.lot_count %} · {% blocktrans count counter=log.lot_count %}{{ counter }} lot{% plural %}{{ counter }} lots{% endblocktrans %}{% endif %}</span>
               </div>
             </li>
           {% endfor %}
@@ -331,41 +377,41 @@
   {% else %}
     <dl class="info-list">
       <div>
-        <dt>OpenFoodFacts auto-fill</dt>
-        <dd>{% if household_settings.openfoodfacts_enabled %}Enabled{% else %}Disabled{% endif %}</dd>
+        <dt>{% trans "OpenFoodFacts auto-fill" %}</dt>
+        <dd>{% if household_settings.openfoodfacts_enabled %}{% trans "Enabled" %}{% else %}{% trans "Disabled" %}{% endif %}</dd>
       </div>
       <div>
-        <dt>Scheduled expiration alerts</dt>
-        <dd>{% if household_settings.notifications_enabled %}Enabled ({{ household_settings.notify_days_before }}d lead time){% else %}Disabled{% endif %}</dd>
+        <dt>{% trans "Scheduled expiration alerts" %}</dt>
+        <dd>{% if household_settings.notifications_enabled %}{% blocktrans with days=household_settings.notify_days_before %}Enabled ({{ days }}d lead time){% endblocktrans %}{% else %}{% trans "Disabled" %}{% endif %}</dd>
       </div>
       <div>
-        <dt>Active channels</dt>
+        <dt>{% trans "Active channels" %}</dt>
         <dd>
           {% if household_settings.ntfy_enabled or household_settings.webhook_enabled or household_settings.email_enabled %}
             {% if household_settings.ntfy_enabled %}ntfy {% endif %}
-            {% if household_settings.webhook_enabled %}Webhook {% endif %}
-            {% if household_settings.email_enabled %}Email{% endif %}
+            {% if household_settings.webhook_enabled %}{% trans "Webhook" %} {% endif %}
+            {% if household_settings.email_enabled %}{% trans "Email" %}{% endif %}
           {% else %}
-            None
+            {% trans "None" %}
           {% endif %}
         </dd>
       </div>
     </dl>
-    <p class="field-help">Only household admins can edit notification credentials and settings.</p>
+    <p class="field-help">{% trans "Only household admins can edit notification credentials and settings." %}</p>
   {% endif %}
 </section>
 
 <section class="card stack-md">
   <div class="card-header">
-    <h2>Household Members</h2>
-    <p class="muted">Everyone in this list shares the same home inventory.</p>
+    <h2>{% trans "Household Members" %}</h2>
+    <p class="muted">{% trans "Everyone in this list shares the same home inventory." %}</p>
   </div>
   {% include "core/partials/user_list.html" %}
 </section>
 
 <section class="card stack-md">
   <div class="card-header">
-    <h2>Instance Info</h2>
+    <h2>{% trans "Instance Info" %}</h2>
   </div>
   <dl class="info-list">
     <div>
@@ -381,19 +427,23 @@
       <dd>{{ instance_info.django_version }}</dd>
     </div>
     <div>
-      <dt>Database</dt>
+      <dt>{% trans "Database" %}</dt>
       <dd>{{ instance_info.db_engine }}</dd>
     </div>
     <div>
-      <dt>Timezone</dt>
+      <dt>{% trans "Language" %}</dt>
+      <dd>{{ instance_info.language }}</dd>
+    </div>
+    <div>
+      <dt>{% trans "Timezone" %}</dt>
       <dd>{{ instance_info.timezone }}</dd>
     </div>
     <div>
-      <dt>Currency</dt>
+      <dt>{% trans "Currency" %}</dt>
       <dd>{{ instance_info.currency }}</dd>
     </div>
     <div>
-      <dt>Base URL (QR links)</dt>
+      <dt>{% trans "Base URL (QR links)" %}</dt>
       <dd>{{ instance_info.base_url }}</dd>
     </div>
   </dl>

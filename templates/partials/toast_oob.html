@@ -1,4 +1,4 @@
-<div id="toast-region" class="toast-region no-print" hx-swap-oob="true" aria-live="polite" aria-atomic="false">
+{% load i18n %}<div id="toast-region" class="toast-region no-print" hx-swap-oob="true" aria-live="polite" aria-atomic="false">
   {% if toast %}
     <div
       class="toast toast-success{% if undo_event %} toast-undo{% endif %}"
@@ -23,10 +23,10 @@
             {% if undo_location_code %}
               <input type="hidden" name="location_code" value="{{ undo_location_code }}">
             {% endif %}
-            <button type="submit" class="btn btn-secondary btn-sm toast-undo-btn">Undo</button>
+            <button type="submit" class="btn btn-secondary btn-sm toast-undo-btn">{% trans "Undo" %}</button>
           </form>
         {% endif %}
-        <button type="button" class="toast-close" @click="open = false" aria-label="Dismiss">&times;</button>
+        <button type="button" class="toast-close" @click="open = false" aria-label="{% trans 'Dismiss' %}">&times;</button>
       </div>
     </div>
   {% endif %}

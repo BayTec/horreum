@@ -1,4 +1,4 @@
-{% load inventory_tags %}
+{% load i18n inventory_tags %}
 <div id="shopping-board" class="stack-md">
   {% if error %}
     <div class="alert alert-error" role="alert">{{ error }}</div>
@@ -43,11 +43,11 @@
     }"
   >
     <div class="card-header-row">
-      <h2>Add Item</h2>
+      <h2>{% trans "Add Item" %}</h2>
       {% if products %}
-        <div class="segmented-control" role="tablist" aria-label="Add mode">
-          <button type="button" class="seg-btn" :class="{ active: mode === 'adhoc' }" @click="mode = 'adhoc'">Quick Item</button>
-          <button type="button" class="seg-btn" :class="{ active: mode === 'product' }" @click="mode = 'product'">From Catalog</button>
+        <div class="segmented-control" role="tablist" aria-label="{% trans 'Add mode' %}">
+          <button type="button" class="seg-btn" :class="{ active: mode === 'adhoc' }" @click="mode = 'adhoc'">{% trans "Quick Item" %}</button>
+          <button type="button" class="seg-btn" :class="{ active: mode === 'product' }" @click="mode = 'product'">{% trans "From Catalog" %}</button>
         </div>
       {% endif %}
     </div>
@@ -66,17 +66,17 @@
       <div class="stack-sm" x-show="mode === 'adhoc'">
         <div class="form-row-2">
           <div class="field">
-            <label for="shop-name">Item name</label>
-            <input id="shop-name" type="text" name="name" placeholder="e.g. Lemons, Dish Soap">
+            <label for="shop-name">{% trans "Item name" %}</label>
+            <input id="shop-name" type="text" name="name" placeholder="{% trans 'e.g. Lemons, Dish Soap' %}">
           </div>
           <div class="inline-form-row">
             <div class="field field-short">
-              <label for="shop-qty-adhoc">Qty</label>
+              <label for="shop-qty-adhoc">{% trans "Qty" %}</label>
               <input id="shop-qty-adhoc" type="number" name="quantity" value="1" min="0.01" step="any" inputmode="decimal">
             </div>
             <div class="field field-grow">
-              <label for="shop-unit">Unit <span class="muted">(optional)</span></label>
-              <input id="shop-unit" type="text" name="unit" list="shop-unit-options" placeholder="pcs, pack, L...">
+              <label for="shop-unit">{% trans "Unit" %} <span class="muted">({% trans "optional" %})</span></label>
+              <input id="shop-unit" type="text" name="unit" list="shop-unit-options" placeholder="{% trans 'pcs, pack, L...' %}">
               <datalist id="shop-unit-options">
                 {% for u in unit_choices %}
                   <option value="{{ u }}"></option>
@@ -90,23 +90,23 @@
       {% if products %}
         <div class="form-row-2" x-show="mode === 'product'" x-cloak>
           <div class="field">
-            <label for="shop-product">Product</label>
+            <label for="shop-product">{% trans "Product" %}</label>
             <select id="shop-product" name="product" @change="onProductChange($event.target)">
-              <option value="">— Select a product —</option>
+              <option value="">{% trans "— Select a product —" %}</option>
               {% for prod in products %}
-                <option value="{{ prod.pk }}">{{ prod.name }} ({{ prod.unit }}){% if prod.category %} · {{ prod.category.name }}{% endif %}</option>
+                <option value="{{ prod.pk }}">{{ prod.name }} ({{ prod.get_unit_display }}){% if prod.category %} · {{ prod.category.name }}{% endif %}</option>
               {% endfor %}
             </select>
           </div>
           <div class="inline-form-row">
             <div class="field field-short">
-              <label for="shop-qty-prod">Quantity</label>
+              <label for="shop-qty-prod">{% trans "Quantity" %}</label>
               <input id="shop-qty-prod" type="number" name="quantity" value="1" min="0.01" step="any" inputmode="decimal" :disabled="mode !== 'product'">
             </div>
             <div class="field field-grow" x-show="availableUnits().length > 0" x-cloak>
-              <label for="shop-prod-unit">Unit</label>
+              <label for="shop-prod-unit">{% trans "Unit" %}</label>
               <select id="shop-prod-unit" name="purchase_unit" x-model="selectedUnitId" :disabled="mode !== 'product'">
-                <option value="" x-text="baseUnit()">base</option>
+                <option value="" x-text="baseUnit()">{% trans "base" %}</option>
                 <template x-for="u in availableUnits()" :key="u.id">
                   <option :value="u.id" x-text="`${u.name} (${u.factor} ${baseUnit()})`"></option>
                 </template>
@@ -118,10 +118,10 @@
 
       <div class="inline-form-row">
         <div class="field field-grow">
-          <label for="shop-notes" class="sr-only">Note</label>
-          <input id="shop-notes" type="text" name="notes" placeholder="Optional note (e.g. organic, brand, store aisle)">
+          <label for="shop-notes" class="sr-only">{% trans "Note" %}</label>
+          <input id="shop-notes" type="text" name="notes" placeholder="{% trans 'Optional note (e.g. organic, brand, store aisle)' %}">
         </div>
-        <button type="submit" class="btn btn-primary">+ Add</button>
+        <button type="submit" class="btn btn-primary">{% trans "+ Add" %}</button>
       </div>
     </form>
   </section>
@@ -129,7 +129,7 @@
   <!-- To Buy List -->
   <section class="card stack-sm">
     <div class="card-header-row">
-      <h2>To Buy <span class="muted">({{ unchecked_items|length }})</span></h2>
+      <h2>{% trans "To Buy" %} <span class="muted">({{ unchecked_items|length }})</span></h2>
     </div>
 
     {% if unchecked_items %}
@@ -144,7 +144,7 @@
               hx-swap="outerHTML"
             >
               {% csrf_token %}
-              <button type="submit" class="shop-check-btn" aria-label="Check off {{ item.display_name }}"></button>
+              <button type="submit" class="shop-check-btn" aria-label="{% blocktrans with name=item.display_name %}Check off {{ name }}{% endblocktrans %}"></button>
             </form>
 
             <div class="shop-item-main">
@@ -155,9 +155,9 @@
                   <span class="shop-item-name">{{ item.display_name }}</span>
                 {% endif %}
                 {% if item.source == "low_stock" %}
-                  <span class="badge badge-warning">Low stock</span>
+                  <span class="badge badge-warning">{% trans "Low stock" %}</span>
                 {% elif item.source == "expiring" %}
-                  <span class="badge badge-danger">Expiring</span>
+                  <span class="badge badge-danger">{% trans "Expiring" %}</span>
                 {% endif %}
               </div>
               {% if item.notes %}
@@ -166,7 +166,7 @@
             </div>
 
             <div class="shop-item-actions">
-              <div class="qty-stepper" aria-label="Quantity stepper">
+              <div class="qty-stepper" aria-label="{% trans 'Quantity stepper' %}">
                 <form
                   method="post"
                   action="{% url 'shopping:item_quantity' pk=item.pk %}"
@@ -176,7 +176,7 @@
                 >
                   {% csrf_token %}
                   <input type="hidden" name="delta" value="-1">
-                  <button type="submit" class="qty-stepper-btn" aria-label="Decrease quantity"{% if item.quantity <= 1 %} disabled{% endif %}>−</button>
+                  <button type="submit" class="qty-stepper-btn" aria-label="{% trans 'Decrease quantity' %}"{% if item.quantity <= 1 %} disabled{% endif %}>−</button>
                 </form>
                 <span class="qty-stepper-val">{{ item.quantity|fmt_qty }}{% if item.display_unit %} <span class="qty-unit">{{ item.display_unit }}</span>{% endif %}</span>
                 <form
@@ -188,7 +188,7 @@
                 >
                   {% csrf_token %}
                   <input type="hidden" name="delta" value="1">
-                  <button type="submit" class="qty-stepper-btn" aria-label="Increase quantity">+</button>
+                  <button type="submit" class="qty-stepper-btn" aria-label="{% trans 'Increase quantity' %}">+</button>
                 </form>
               </div>
               <form
@@ -199,34 +199,35 @@
                 hx-swap="outerHTML"
               >
                 {% csrf_token %}
-                <button type="submit" class="icon-btn" aria-label="Remove {{ item.display_name }}">&times;</button>
+                <button type="submit" class="icon-btn" aria-label="{% blocktrans with name=item.display_name %}Remove {{ name }}{% endblocktrans %}">&times;</button>
               </form>
             </div>
           </li>
         {% endfor %}
       </ul>
     {% else %}
-      <p class="muted">Your list is empty. Add an item above{% if suggestions %} or pick from the suggestions below{% endif %}.</p>
+      <p class="muted">{% if suggestions %}{% trans "Your list is empty. Add an item above or pick from the suggestions below." %}{% else %}{% trans "Your list is empty. Add an item above." %}{% endif %}</p>
     {% endif %}
   </section>
 
   <!-- Checked Items / Put Away -->
   {% if checked_items %}
+    {% blocktrans count counter=checked_items|length asvar confirm_clear_checked %}Remove {{ counter }} checked item without adding it to inventory?{% plural %}Remove all {{ counter }} checked items without adding them to inventory?{% endblocktrans %}
     <section class="card stack-sm">
       <div class="card-header-row">
-        <h2>Checked <span class="muted">({{ checked_items|length }})</span></h2>
+        <h2>{% trans "Checked" %} <span class="muted">({{ checked_items|length }})</span></h2>
         <div class="inline-actions">
-          <a href="{% url 'shopping:put_away' %}" class="btn btn-primary btn-sm">Put Away ({{ checked_items|length }})</a>
+          <a href="{% url 'shopping:put_away' %}" class="btn btn-primary btn-sm">{% trans "Put Away" %} ({{ checked_items|length }})</a>
           <form
             method="post"
             action="{% url 'shopping:clear_checked' %}"
             hx-post="{% url 'shopping:clear_checked' %}"
             hx-target="#shopping-board"
             hx-swap="outerHTML"
-            hx-confirm="Remove all {{ checked_items|length }} checked item(s) without adding them to inventory?"
+            hx-confirm="{{ confirm_clear_checked }}"
           >
             {% csrf_token %}
-            <button type="submit" class="btn btn-danger-ghost btn-sm">Clear Checked</button>
+            <button type="submit" class="btn btn-danger-ghost btn-sm">{% trans "Clear Checked" %}</button>
           </form>
         </div>
       </div>
@@ -242,7 +243,7 @@
               hx-swap="outerHTML"
             >
               {% csrf_token %}
-              <button type="submit" class="shop-check-btn checked" aria-label="Uncheck {{ item.display_name }}">✓</button>
+              <button type="submit" class="shop-check-btn checked" aria-label="{% blocktrans with name=item.display_name %}Uncheck {{ name }}{% endblocktrans %}">✓</button>
             </form>
 
             <div class="shop-item-main">
@@ -258,7 +259,7 @@
               hx-swap="outerHTML"
             >
               {% csrf_token %}
-              <button type="submit" class="icon-btn" aria-label="Remove {{ item.display_name }}">&times;</button>
+              <button type="submit" class="icon-btn" aria-label="{% blocktrans with name=item.display_name %}Remove {{ name }}{% endblocktrans %}">&times;</button>
             </form>
           </li>
         {% endfor %}
@@ -271,8 +272,8 @@
     <section class="card stack-sm">
       <div class="card-header-row">
         <div>
-          <h2>Suggestions <span class="muted">({{ suggestions|length }})</span></h2>
-          <p class="muted">Based on low-stock minimums and expiring batches not yet on your list.</p>
+          <h2>{% trans "Suggestions" %} <span class="muted">({{ suggestions|length }})</span></h2>
+          <p class="muted">{% trans "Based on low-stock minimums and expiring batches not yet on your list." %}</p>
         </div>
         <form
           method="post"
@@ -282,7 +283,7 @@
           hx-swap="outerHTML"
         >
           {% csrf_token %}
-          <button type="submit" class="btn btn-secondary btn-sm">Add All</button>
+          <button type="submit" class="btn btn-secondary btn-sm">{% trans "Add All" %}</button>
         </form>
       </div>
 
@@ -293,11 +294,11 @@
               <div class="meta-row">
                 <a href="{% url 'inventory:product_detail' pk=s.product.pk %}" class="lot-name-link">{{ s.product.name }}</a>
                 {% if s.source == "low_stock" %}
-                  <span class="badge badge-warning">Low stock</span>
+                  <span class="badge badge-warning">{% trans "Low stock" %}</span>
                 {% else %}
-                  <span class="badge badge-danger">Expiring</span>
+                  <span class="badge badge-danger">{% trans "Expiring" %}</span>
                 {% endif %}
-                <span class="qty-pill">{{ s.suggested_quantity|fmt_qty }} <span class="qty-unit">{{ s.product.unit }}</span></span>
+                <span class="qty-pill">{{ s.suggested_quantity|fmt_qty }} <span class="qty-unit">{{ s.product.get_unit_display }}</span></span>
               </div>
               <span class="activity-meta">{{ s.reason }}</span>
             </div>
@@ -309,9 +310,9 @@
               hx-swap="outerHTML"
             >
               {% csrf_token %}
-              <input type="hidden" name="quantity" value="{{ s.suggested_quantity|fmt_qty }}">
+              <input type="hidden" name="quantity" value="{{ s.suggested_quantity|fmt_input_qty }}">
               <input type="hidden" name="source" value="{{ s.source }}">
-              <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+              <button type="submit" class="btn btn-primary btn-sm">{% trans "+ Add" %}</button>
             </form>
           </li>
         {% endfor %}

@@ -1,7 +1,8 @@
-{% if chart.has_data %}
+{% load i18n %}{% if chart.has_data %}
+  {% trans "Unspecified" as unspecified_var_label %}
   <div class="chart-wrap" x-data="{ activePoint: null }">
     {% if chart.legend %}
-      <div class="chart-legend" aria-label="Variations">
+      <div class="chart-legend" aria-label="{% trans 'Variations' %}">
         {% for item in chart.legend %}
           <span class="chart-legend-item">
             <span class="chart-legend-swatch chart-swatch-{{ item.series_idx }}" aria-hidden="true"></span>
@@ -16,7 +17,7 @@
         viewBox="{{ chart.viewbox }}"
         class="chart-svg"
         role="img"
-        aria-label="Price trend per {{ chart.unit_label }}"
+        aria-label="{% blocktrans with unit=chart.unit_label %}Price trend per {{ unit }}{% endblocktrans %}"
         preserveAspectRatio="xMidYMid meet"
       >
         {% for tick in chart.y_ticks %}
@@ -79,7 +80,7 @@
               @mouseleave="activePoint = null"
               @blur="activePoint = null"
             >
-              <title>{{ p.date_label }} · {{ p.unit_price_label }}/{{ chart.unit_label }}{% if p.variation != "Unspecified" %} ({{ p.variation }}){% endif %}{% if p.store %} @ {{ p.store }}{% endif %}</title>
+              <title>{{ p.date_label }} · {{ p.unit_price_label }}/{{ chart.unit_label }}{% if p.variation != unspecified_var_label %} ({{ p.variation }}){% endif %}{% if p.store %} @ {{ p.store }}{% endif %}</title>
             </circle>
           {% endfor %}
         {% endfor %}
@@ -92,7 +93,7 @@
           <strong x-text="activePoint.date"></strong>
           · <strong x-text="`${activePoint.unitPrice}/{{ chart.unit_label|escapejs }}`"></strong>
           <span class="muted" x-text="`(${activePoint.recorded})`"></span>
-          <template x-if="activePoint.variation && activePoint.variation !== 'Unspecified'">
+          <template x-if="activePoint.variation && activePoint.variation !== '{{ unspecified_var_label|escapejs }}'">
             <span class="badge badge-variation" x-text="activePoint.variation"></span>
           </template>
           <template x-if="activePoint.store">
@@ -101,10 +102,10 @@
         </span>
       </template>
       <template x-if="!activePoint">
-        <span class="muted">Tap or hover a point to inspect the price details.</span>
+        <span class="muted">{% trans "Tap or hover a point to inspect the price details." %}</span>
       </template>
     </div>
   </div>
 {% else %}
-  <p class="muted">Record at least one price to see the trend chart.</p>
+  <p class="muted">{% trans "Record at least one price to see the trend chart." %}</p>
 {% endif %}

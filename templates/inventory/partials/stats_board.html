@@ -1,33 +1,33 @@
-{% load inventory_tags %}
+{% load i18n inventory_tags %}
 <div id="stats-board" class="stack-md">
-  <section class="stat-grid" aria-label="Household statistics summary">
+  <section class="stat-grid" aria-label="{% trans 'Household statistics summary' %}">
     <div class="card stat-card">
-      <span class="stat-label">Take Events</span>
+      <span class="stat-label">{% trans "Take Events" %}</span>
       <span class="stat-value">{{ stats.total_take_events }}</span>
-      <span class="badge badge-neutral">Last {{ stats.months }} mo</span>
+      <span class="badge badge-neutral">{% blocktrans with months=stats.months %}Last {{ months }} mo{% endblocktrans %}</span>
     </div>
     <div class="card stat-card">
-      <span class="stat-label">Active Products</span>
+      <span class="stat-label">{% trans "Active Products" %}</span>
       <span class="stat-value">{{ stats.active_products_count }}</span>
-      <span class="badge badge-ok">Used in window</span>
+      <span class="badge badge-ok">{% trans "Used in window" %}</span>
     </div>
     <div class="card stat-card">
-      <span class="stat-label">Recorded Spend</span>
+      <span class="stat-label">{% trans "Recorded Spend" %}</span>
       <span class="stat-value stat-value-sm">{{ stats.total_spend|fmt_price:currency_code }}</span>
-      <span class="badge badge-neutral">Last {{ stats.months }} mo</span>
+      <span class="badge badge-neutral">{% blocktrans with months=stats.months %}Last {{ months }} mo{% endblocktrans %}</span>
     </div>
     <div class="card stat-card">
-      <span class="stat-label">Avg Turnover</span>
+      <span class="stat-label">{% trans "Avg Turnover" %}</span>
       <span class="stat-value">{{ stats.avg_turnover|fmt_qty }}×</span>
-      <span class="badge badge-neutral">cycles / month</span>
+      <span class="badge badge-neutral">{% trans "cycles / month" %}</span>
     </div>
   </section>
 
   {% if stats.priced_lots_count > 0 %}
     <section class="card stats-value-banner">
       <div>
-        <span class="stat-label">Estimated Value of Priced Stock On Hand</span>
-        <p class="muted">{{ stats.priced_lots_count }} priced stock lot{{ stats.priced_lots_count|pluralize }} currently tracked</p>
+        <span class="stat-label">{% trans "Estimated Value of Priced Stock On Hand" %}</span>
+        <p class="muted">{% blocktrans count counter=stats.priced_lots_count %}{{ counter }} priced stock lot currently tracked{% plural %}{{ counter }} priced stock lots currently tracked{% endblocktrans %}</p>
       </div>
       <span class="stat-value stat-value-sm">{{ stats.priced_stock_value|fmt_price:currency_code }}</span>
     </section>
@@ -36,38 +36,41 @@
   <div class="stats-chart-grid">
     <section class="card stack-sm">
       <div class="card-header">
-        <h2>Monthly Take Activity</h2>
-        <p class="muted">Number of take events recorded each month.</p>
+        <h2>{% trans "Monthly Take Activity" %}</h2>
+        <p class="muted">{% trans "Number of take events recorded each month." %}</p>
       </div>
-      {% include "inventory/partials/usage_chart.html" with chart=stats.activity_chart aria_label="Monthly take activity chart" %}
+      {% trans "Monthly take activity chart" as activity_chart_aria %}
+      {% include "inventory/partials/usage_chart.html" with chart=stats.activity_chart aria_label=activity_chart_aria %}
     </section>
 
     <section class="card stack-sm">
       <div class="card-header">
-        <h2>Monthly Recorded Spend</h2>
-        <p class="muted">Total purchase cost from priced stock entries.</p>
+        <h2>{% trans "Monthly Recorded Spend" %}</h2>
+        <p class="muted">{% trans "Total purchase cost from priced stock entries." %}</p>
       </div>
-      {% include "inventory/partials/usage_chart.html" with chart=stats.spend_chart aria_label="Monthly recorded spend chart" %}
+      {% trans "Monthly recorded spend chart" as spend_chart_aria %}
+      {% include "inventory/partials/usage_chart.html" with chart=stats.spend_chart aria_label=spend_chart_aria %}
     </section>
   </div>
 
   <section class="card stack-sm">
     <div class="card-header">
-      <h2>Top Consumed &amp; Turnover</h2>
-      <p class="muted">Sorted by average monthly usage over the last {{ stats.months }} months.</p>
+      {% trans "Top Consumed & Turnover" as top_consumed_heading %}
+      <h2>{{ top_consumed_heading|force_escape }}</h2>
+      <p class="muted">{% blocktrans with months=stats.months %}Sorted by average monthly usage over the last {{ months }} months.{% endblocktrans %}</p>
     </div>
     {% if stats.product_usage_rows %}
       <div class="stats-table-wrap">
         <table class="stats-table">
           <thead>
             <tr>
-              <th>Product</th>
-              <th>Monthly Avg</th>
-              <th>Consumed</th>
-              <th>Turnover</th>
-              <th>On Hand</th>
-              <th>Latest Price</th>
-              <th>Stock Value</th>
+              <th>{% trans "Product" %}</th>
+              <th>{% trans "Monthly Avg" %}</th>
+              <th>{% trans "Consumed" %}</th>
+              <th>{% trans "Turnover" %}</th>
+              <th>{% trans "On Hand" %}</th>
+              <th>{% trans "Latest Price" %}</th>
+              <th>{% trans "Stock Value" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -79,13 +82,13 @@
                     <div class="activity-meta">{{ row.product.category.name }}</div>
                   {% endif %}
                 </td>
-                <td><strong>{{ row.monthly_avg|fmt_qty }}</strong> {{ row.product.unit }}/mo</td>
-                <td>{{ row.consumed|fmt_qty }} {{ row.product.unit }}</td>
-                <td>{% if row.turnover_rate > 0 %}{{ row.turnover_rate|fmt_qty }}×/mo{% else %}—{% endif %}</td>
-                <td>{{ row.current_stock|fmt_qty }} {{ row.product.unit }}</td>
+                <td><strong>{{ row.monthly_avg|fmt_qty }}</strong> {{ row.product.get_unit_display }}/{% trans "mo" %}</td>
+                <td>{{ row.consumed|fmt_qty }} {{ row.product.get_unit_display }}</td>
+                <td>{% if row.turnover_rate > 0 %}{{ row.turnover_rate|fmt_qty }}×/{% trans "mo" %}{% else %}—{% endif %}</td>
+                <td>{{ row.current_stock|fmt_qty }} {{ row.product.get_unit_display }}</td>
                 <td>
                   {% if row.latest_unit_price is not None %}
-                    {{ row.latest_unit_price|fmt_unit_price:currency_code }}/{{ row.product.unit }}
+                    {{ row.latest_unit_price|fmt_unit_price:currency_code }}/{{ row.product.get_unit_display }}
                   {% else %}
                     <span class="muted">—</span>
                   {% endif %}
@@ -103,14 +106,14 @@
         </table>
       </div>
     {% else %}
-      <p class="muted">No consumption or stock data recorded for this filter yet.</p>
+      <p class="muted">{% trans "No consumption or stock data recorded for this filter yet." %}</p>
     {% endif %}
   </section>
 
   <section class="card stack-sm">
     <div class="card-header">
-      <h2>Price Changes</h2>
-      <p class="muted">Products with at least two price entries in the last {{ stats.months }} months.</p>
+      <h2>{% trans "Price Changes" %}</h2>
+      <p class="muted">{% blocktrans with months=stats.months %}Products with at least two price entries in the last {{ months }} months.{% endblocktrans %}</p>
     </div>
     {% if stats.price_mover_rows %}
       <ul class="activity-list">
@@ -128,25 +131,25 @@
                 {% endif %}
               </div>
               <span class="activity-meta">
-                {{ mover.earliest_price|fmt_unit_price:currency_code }} → {{ mover.latest_price|fmt_unit_price:currency_code }} / {{ mover.product.unit }}
-                · {{ mover.record_count }} entries
+                {{ mover.earliest_price|fmt_unit_price:currency_code }} → {{ mover.latest_price|fmt_unit_price:currency_code }} / {{ mover.product.get_unit_display }}
+                · {% blocktrans count counter=mover.record_count %}{{ counter }} entry{% plural %}{{ counter }} entries{% endblocktrans %}
                 {% if mover.store %} · {{ mover.store }}{% endif %}
               </span>
             </div>
-            <span class="muted">{{ mover.latest_date|date:"Y-m-d" }}</span>
+            <span class="muted">{{ mover.latest_date|fmt_date }}</span>
           </li>
         {% endfor %}
       </ul>
     {% else %}
-      <p class="muted">Record at least two prices for a product within this window to spot price trends.</p>
+      <p class="muted">{% trans "Record at least two prices for a product within this window to spot price trends." %}</p>
     {% endif %}
   </section>
 
   {% if stats.latest_price_rows %}
     <section class="card stack-sm">
       <div class="card-header">
-        <h2>Latest Tracked Prices</h2>
-        <p class="muted">Most recent unit price recorded for each product.</p>
+        <h2>{% trans "Latest Tracked Prices" %}</h2>
+        <p class="muted">{% trans "Most recent unit price recorded for each product." %}</p>
       </div>
       <ul class="activity-list">
         {% for item in stats.latest_price_rows %}
@@ -161,9 +164,9 @@
                   <span class="badge badge-neutral">{{ item.record.store }}</span>
                 {% endif %}
               </div>
-              <span class="activity-meta">{{ item.record.recorded_at|date:"Y-m-d" }}</span>
+              <span class="activity-meta">{{ item.record.recorded_at|fmt_date }}</span>
             </div>
-            <span class="qty-pill">{{ item.record.base_unit_price|fmt_unit_price:currency_code }} <span class="qty-unit">/ {{ item.product.unit }}</span></span>
+            <span class="qty-pill">{{ item.record.base_unit_price|fmt_unit_price:currency_code }} <span class="qty-unit">/ {{ item.product.get_unit_display }}</span></span>
           </li>
         {% endfor %}
       </ul>

@@ -2305,3 +2305,12 @@ h3 {
   align-items: center;
   gap: 0.3rem;
 }
+
+.auth-lang-switcher {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+

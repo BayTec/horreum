@@ -2,58 +2,88 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
+from django.utils.translation import gettext_lazy as _
 
 from .models import HouseholdSettings
 from .notifications import parse_email_recipients, validate_http_url
-from .services import CURRENCY_CHOICES, get_timezone_choices, is_valid_currency, is_valid_timezone
+from .services import (
+    CURRENCY_CHOICES,
+    get_supported_languages,
+    get_timezone_choices,
+    is_valid_currency,
+    is_valid_language,
+    is_valid_timezone,
+    normalize_language_code,
+)
 
 User = get_user_model()
 
 
 class SetupForm(forms.Form):
     username = forms.CharField(
+        label=_("Username"),
         max_length=150,
         widget=forms.TextInput(
             attrs={
                 "autocomplete": "username",
-                "placeholder": "admin",
+                "placeholder": _("admin"),
                 "autofocus": True,
             }
         ),
     )
     email = forms.EmailField(
+        label=_("Email"),
         required=False,
         widget=forms.EmailInput(
             attrs={
                 "autocomplete": "email",
-                "placeholder": "you@example.com (optional)",
+                "placeholder": _("you@example.com (optional)"),
             }
         ),
     )
+    language = forms.ChoiceField(
+        label=_("Household language"),
+        required=False,
+        choices=(),
+    )
     password = forms.CharField(
+        label=_("Password"),
         strip=False,
         widget=forms.PasswordInput(
             attrs={
                 "autocomplete": "new-password",
-                "placeholder": "Create a strong password",
+                "placeholder": _("Create a strong password"),
             }
         ),
     )
     password_confirm = forms.CharField(
-        label="Confirm password",
+        label=_("Confirm password"),
         strip=False,
         widget=forms.PasswordInput(
             attrs={
                 "autocomplete": "new-password",
-                "placeholder": "Repeat password",
+                "placeholder": _("Repeat password"),
             }
         ),
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["language"].choices = get_supported_languages()
+
+    def clean_language(self):
+        raw = (self.cleaned_data.get("language") or "").strip()
+        if not raw:
+            return ""
+        clean = normalize_language_code(raw)
+        if not clean:
+            raise forms.ValidationError(_("Select a valid language."))
+        return clean
+
     def clean_username(self):
         username = self.cleaned_data["username"].strip()
         if User.objects.filter(username=username).exists():
-            raise forms.ValidationError("That username is already taken.")
+            raise forms.ValidationError(_("That username is already taken."))
         return username
 
     def clean(self):
@@ -61,7 +91,7 @@ class SetupForm(forms.Form):
         password = cleaned.get("password")
         password_confirm = cleaned.get("password_confirm")
         if password and password_confirm and password != password_confirm:
-            self.add_error("password_confirm", "Passwords do not match.")
+            self.add_error("password_confirm", _("Passwords do not match."))
         elif password:
             temp_user = User(
                 username=cleaned.get("username", ""),
@@ -76,21 +106,23 @@ class SetupForm(forms.Form):
 
 class LoginForm(AuthenticationForm):
     username = forms.CharField(
+        label=_("Username"),
         max_length=150,
         widget=forms.TextInput(
             attrs={
                 "autocomplete": "username",
-                "placeholder": "Username",
+                "placeholder": _("Username"),
                 "autofocus": True,
             }
         ),
     )
     password = forms.CharField(
+        label=_("Password"),
         strip=False,
         widget=forms.PasswordInput(
             attrs={
                 "autocomplete": "current-password",
-                "placeholder": "Password",
+                "placeholder": _("Password"),
             }
         ),
     )
@@ -98,34 +130,36 @@ class LoginForm(AuthenticationForm):
 
 class HouseholdUserCreateForm(forms.Form):
     username = forms.CharField(
+        label=_("Username"),
         max_length=150,
         widget=forms.TextInput(
             attrs={
                 "autocomplete": "off",
-                "placeholder": "e.g. alex",
+                "placeholder": _("e.g. alex"),
             }
         ),
     )
     password = forms.CharField(
+        label=_("Password"),
         strip=False,
         widget=forms.PasswordInput(
             attrs={
                 "autocomplete": "new-password",
-                "placeholder": "Password",
+                "placeholder": _("Password"),
             }
         ),
     )
     is_staff = forms.BooleanField(
-        label="Household admin (can manage members)",
+        label=_("Household admin (can manage members)"),
         required=False,
     )
 
     def clean_username(self):
         username = self.cleaned_data["username"].strip()
         if not username:
-            raise forms.ValidationError("Username is required.")
+            raise forms.ValidationError(_("Username is required."))
         if User.objects.filter(username=username).exists():
-            raise forms.ValidationError("A member with that username already exists.")
+            raise forms.ValidationError(_("A member with that username already exists."))
         return username
 
     def clean_password(self):
@@ -136,7 +170,7 @@ class HouseholdUserCreateForm(forms.Form):
 
 
 class TimezoneSettingsForm(forms.Form):
-    timezone = forms.ChoiceField(label="Display timezone", choices=())
+    timezone = forms.ChoiceField(label=_("Display timezone"), choices=())
 
     def __init__(self, *args, current_tz: str | None = None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -145,50 +179,83 @@ class TimezoneSettingsForm(forms.Form):
     def clean_timezone(self):
         tz_name = (self.cleaned_data["timezone"] or "").strip()
         if not is_valid_timezone(tz_name):
-            raise forms.ValidationError("Select a valid timezone.")
+            raise forms.ValidationError(_("Select a valid timezone."))
         return tz_name
 
 
 class CurrencySettingsForm(forms.Form):
-    currency_code = forms.ChoiceField(label="Display currency", choices=CURRENCY_CHOICES)
+    currency_code = forms.ChoiceField(label=_("Display currency"), choices=CURRENCY_CHOICES)
 
     def clean_currency_code(self):
         code = (self.cleaned_data["currency_code"] or "").strip().upper()
         if not is_valid_currency(code):
-            raise forms.ValidationError("Select a valid currency.")
+            raise forms.ValidationError(_("Select a valid currency."))
         return code
+
+
+class HouseholdLanguageForm(forms.Form):
+    language = forms.ChoiceField(label=_("Household default language"), choices=())
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["language"].choices = get_supported_languages()
+
+    def clean_language(self):
+        code = (self.cleaned_data["language"] or "").strip()
+        if not is_valid_language(code):
+            raise forms.ValidationError(_("Select a valid language."))
+        return normalize_language_code(code)
+
+
+class UserLanguageForm(forms.Form):
+    language = forms.ChoiceField(label=_("Your language"), required=False, choices=())
+
+    def __init__(self, *args, household_language_label: str = "English", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["language"].choices = [
+            ("", _("Use household default (%(language)s)") % {"language": household_language_label}),
+            *get_supported_languages(),
+        ]
+
+    def clean_language(self):
+        raw = (self.cleaned_data.get("language") or "").strip()
+        if raw == "":
+            return ""
+        if not is_valid_language(raw):
+            raise forms.ValidationError(_("Select a valid language."))
+        return normalize_language_code(raw)
 
 
 class NotificationSettingsForm(forms.Form):
     openfoodfacts_enabled = forms.BooleanField(
-        label="Enable OpenFoodFacts barcode auto-fill",
+        label=_("Enable OpenFoodFacts barcode auto-fill"),
         required=False,
     )
     notifications_enabled = forms.BooleanField(
-        label="Enable scheduled expiration alerts",
+        label=_("Enable scheduled expiration alerts"),
         required=False,
     )
     notify_days_before = forms.IntegerField(
-        label="Days before expiry",
+        label=_("Days before expiry"),
         min_value=0,
         max_value=365,
         initial=7,
         widget=forms.NumberInput(attrs={"min": 0, "max": 365, "inputmode": "numeric"}),
     )
     notify_include_expired = forms.BooleanField(
-        label="Include already expired batches",
+        label=_("Include already expired batches"),
         required=False,
         initial=True,
     )
     notify_check_hour = forms.IntegerField(
-        label="Daily check hour (local)",
+        label=_("Daily check hour (local)"),
         min_value=0,
         max_value=23,
         initial=8,
         widget=forms.NumberInput(attrs={"min": 0, "max": 23, "inputmode": "numeric"}),
     )
     notify_cooldown_days = forms.IntegerField(
-        label="Repeat cooldown (days)",
+        label=_("Repeat cooldown (days)"),
         min_value=1,
         max_value=30,
         initial=3,
@@ -196,59 +263,65 @@ class NotificationSettingsForm(forms.Form):
     )
 
     # ntfy
-    ntfy_enabled = forms.BooleanField(label="Enable ntfy alerts", required=False)
+    ntfy_enabled = forms.BooleanField(label=_("Enable ntfy alerts"), required=False)
     ntfy_url = forms.CharField(
-        label="ntfy topic URL",
+        label=_("ntfy topic URL"),
         max_length=500,
         required=False,
         widget=forms.URLInput(attrs={"placeholder": "https://ntfy.example.com/horreum-alerts"}),
     )
     ntfy_token = forms.CharField(
-        label="Access token",
+        label=_("Access token"),
         max_length=255,
         required=False,
-        widget=forms.PasswordInput(render_value=False, attrs={"placeholder": "Leave blank to keep saved token", "autocomplete": "new-password"}),
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={"placeholder": _("Leave blank to keep saved token"), "autocomplete": "new-password"},
+        ),
     )
-    clear_ntfy_token = forms.BooleanField(label="Clear saved ntfy token", required=False)
+    clear_ntfy_token = forms.BooleanField(label=_("Clear saved ntfy token"), required=False)
     ntfy_priority = forms.ChoiceField(
-        label="Priority",
+        label=_("Priority"),
         choices=HouseholdSettings.NtfyPriority.choices,
         required=False,
         initial=HouseholdSettings.NtfyPriority.DEFAULT,
     )
 
     # Webhook
-    webhook_enabled = forms.BooleanField(label="Enable webhook alerts", required=False)
+    webhook_enabled = forms.BooleanField(label=_("Enable webhook alerts"), required=False)
     webhook_url = forms.CharField(
-        label="Webhook URL",
+        label=_("Webhook URL"),
         max_length=500,
         required=False,
         widget=forms.URLInput(attrs={"placeholder": "https://hooks.example.com/horreum"}),
     )
     webhook_secret = forms.CharField(
-        label="HMAC signing secret",
+        label=_("HMAC signing secret"),
         max_length=255,
         required=False,
-        widget=forms.PasswordInput(render_value=False, attrs={"placeholder": "Leave blank to keep saved secret", "autocomplete": "new-password"}),
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={"placeholder": _("Leave blank to keep saved secret"), "autocomplete": "new-password"},
+        ),
     )
-    clear_webhook_secret = forms.BooleanField(label="Clear saved webhook secret", required=False)
+    clear_webhook_secret = forms.BooleanField(label=_("Clear saved webhook secret"), required=False)
 
     # Email / SMTP
-    email_enabled = forms.BooleanField(label="Enable email alerts", required=False)
+    email_enabled = forms.BooleanField(label=_("Enable email alerts"), required=False)
     email_recipients = forms.CharField(
-        label="Recipient email(s)",
+        label=_("Recipient email(s)"),
         max_length=500,
         required=False,
         widget=forms.TextInput(attrs={"placeholder": "household@example.com, alex@example.com"}),
     )
     smtp_host = forms.CharField(
-        label="SMTP host",
+        label=_("SMTP host"),
         max_length=255,
         required=False,
-        widget=forms.TextInput(attrs={"placeholder": "Optional — falls back to EMAIL_HOST env var"}),
+        widget=forms.TextInput(attrs={"placeholder": _("Optional — falls back to EMAIL_HOST env var")}),
     )
     smtp_port = forms.IntegerField(
-        label="SMTP port",
+        label=_("SMTP port"),
         min_value=1,
         max_value=65535,
         required=False,
@@ -256,25 +329,28 @@ class NotificationSettingsForm(forms.Form):
         widget=forms.NumberInput(attrs={"min": 1, "max": 65535, "inputmode": "numeric"}),
     )
     smtp_username = forms.CharField(
-        label="SMTP username",
+        label=_("SMTP username"),
         max_length=255,
         required=False,
         widget=forms.TextInput(attrs={"autocomplete": "off"}),
     )
     smtp_password = forms.CharField(
-        label="SMTP password",
+        label=_("SMTP password"),
         max_length=255,
         required=False,
-        widget=forms.PasswordInput(render_value=False, attrs={"placeholder": "Leave blank to keep saved password", "autocomplete": "new-password"}),
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={"placeholder": _("Leave blank to keep saved password"), "autocomplete": "new-password"},
+        ),
     )
-    clear_smtp_password = forms.BooleanField(label="Clear saved SMTP password", required=False)
-    smtp_use_tls = forms.BooleanField(label="Use STARTTLS", required=False, initial=True)
-    smtp_use_ssl = forms.BooleanField(label="Use SSL/TLS", required=False, initial=False)
+    clear_smtp_password = forms.BooleanField(label=_("Clear saved SMTP password"), required=False)
+    smtp_use_tls = forms.BooleanField(label=_("Use STARTTLS"), required=False, initial=True)
+    smtp_use_ssl = forms.BooleanField(label=_("Use SSL/TLS"), required=False, initial=False)
     smtp_from_email = forms.EmailField(
-        label="From email",
+        label=_("From email"),
         max_length=255,
         required=False,
-        widget=forms.EmailInput(attrs={"placeholder": "horreum@example.com (optional)"}),
+        widget=forms.EmailInput(attrs={"placeholder": _("horreum@example.com (optional)")}),
     )
 
     def clean_ntfy_url(self):
@@ -310,5 +386,5 @@ class NotificationSettingsForm(forms.Form):
     def clean(self):
         cleaned = super().clean()
         if cleaned.get("smtp_use_tls") and cleaned.get("smtp_use_ssl"):
-            self.add_error("smtp_use_ssl", "Enable either STARTTLS or SSL/TLS, not both.")
+            self.add_error("smtp_use_ssl", _("Enable either STARTTLS or SSL/TLS, not both."))
         return cleaned

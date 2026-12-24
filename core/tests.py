@@ -15,14 +15,28 @@ from unittest.mock import MagicMock, patch
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import call_command
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from horreum import __version__
 from inventory.models import Product, StockEvent, StockLot
 from locations.models import Location
-from .models import HouseholdSettings, NotificationDispatch, NotifiedLotState
+from shopping.models import ShoppingListItem
+from .models import HouseholdSettings, NotificationDispatch, NotifiedLotState, UserPreference
+from .notifications import run_expiration_notifications, send_test_notification
+from .services import (
+    format_localized_quantity,
+    format_price,
+    format_unit_price,
+    get_effective_household_language_code,
+    get_user_language_code,
+    update_household_currency,
+    update_household_language,
+    update_household_timezone,
+    update_user_language,
+)
 from .notifications import (
     build_expiration_digest,
     run_expiration_notifications,
@@ -640,7 +654,7 @@ class ExpirationNotificationsTests(TestCase):
         with patch("core.notifications.urllib.request.urlopen", return_value=self._mock_ok_response()):
             run_res = self.client.post(reverse("core:notifications_run"), follow=True)
         self.assertRedirects(run_res, reverse("core:settings"))
-        self.assertContains(run_res, "Expiration check sent via 1 channel(s).")
+        self.assertContains(run_res, "Expiration check sent via 1 channel.")
 
 
 class CurrencySettingsTests(TestCase):
@@ -700,7 +714,7 @@ class VersionSyncTests(TestCase):
     def test_pyproject_version_matches_package_version(self):
         pyproject_path = Path(__file__).resolve().parent.parent / "pyproject.toml"
         data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
-        self.assertTrue(__version__)
+        self.assertEqual(__version__, "1.5.0")
         self.assertEqual(data["project"]["version"], __version__)
 
     def test_settings_displays_current_version(self):
@@ -712,3 +726,268 @@ class VersionSyncTests(TestCase):
         res = self.client.get(reverse("core:settings"))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, f"v{__version__}")
+
+
+class InternationalizationTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            username="admin_i18n",
+            email="admin@example.com",
+            password="Admin!Password#1",
+        )
+        self.member = User.objects.create_user(
+            username="member_i18n",
+            password="Member!Password#1",
+        )
+
+    def test_language_precedence_unauthenticated_and_authenticated(self):
+        login_url = reverse("core:login")
+        dash_url = reverse("core:dashboard")
+
+        # Default English when no household/cookie/header set
+        res = self.client.get(login_url)
+        self.assertEqual(res.headers.get("Content-Language"), "en")
+        self.assertContains(res, '<html lang="en">')
+        self.assertContains(res, "Sign in")
+
+        # Browser Accept-Language: de fallback on login
+        res = self.client.get(login_url, HTTP_ACCEPT_LANGUAGE="de-DE,de;q=0.9,en;q=0.5")
+        self.assertEqual(res.headers.get("Content-Language"), "de")
+        self.assertContains(res, '<html lang="de">')
+        self.assertContains(res, "Anmelden")
+
+        # Household default language overrides browser Accept-Language
+        update_household_language("de")
+        res = self.client.get(login_url, HTTP_ACCEPT_LANGUAGE="en-US,en;q=0.9")
+        self.assertEqual(res.headers.get("Content-Language"), "de")
+        self.assertContains(res, "Anmelden")
+
+        # Unauthenticated language cookie overrides household default on /login/
+        cookie_res = self.client.post(
+            reverse("core:set_language_cookie"),
+            {"language": "en", "next": login_url},
+        )
+        self.assertRedirects(cookie_res, login_url)
+        res = self.client.get(login_url)
+        self.assertEqual(res.headers.get("Content-Language"), "en")
+        self.assertContains(res, "Sign in")
+
+        # Logged-in member follows household default (de) even with en cookie
+        self.client.force_login(self.member)
+        res = self.client.get(dash_url)
+        self.assertEqual(res.headers.get("Content-Language"), "de")
+        self.assertContains(res, '<html lang="de">')
+        self.assertContains(res, "Startseite")
+
+        # Per-user override (en) overrides household default (de)
+        update_user_language(self.member, "en")
+        res = self.client.get(dash_url)
+        self.assertEqual(res.headers.get("Content-Language"), "en")
+        self.assertContains(res, "Home")
+
+        # Clearing per-user override falls back to household default (de)
+        update_user_language(self.member, "")
+        self.assertEqual(get_user_language_code(self.member), "")
+        res = self.client.get(dash_url)
+        self.assertEqual(res.headers.get("Content-Language"), "de")
+        self.assertContains(res, "Startseite")
+
+        # Middleware deactivates active language cleanly after request (falls back to default 'en')
+        from django.utils.translation import trans_real
+        self.assertIsNone(getattr(trans_real._active, "value", None))
+
+    def test_language_update_permissions_and_views(self):
+        # Non-staff member can update own language
+        self.client.force_login(self.member)
+        res = self.client.post(
+            reverse("core:user_language_update"),
+            {"language": "de"},
+            follow=True,
+        )
+        self.assertRedirects(res, reverse("core:settings"))
+        self.assertEqual(get_user_language_code(self.member), "de")
+        self.assertContains(res, "Deine Sprache wurde auf Deutsch gesetzt.")
+
+        # Non-staff member cannot update household default language
+        res_forbidden = self.client.post(
+            reverse("core:household_language_update"),
+            {"language": "de"},
+        )
+        self.assertEqual(res_forbidden.status_code, 403)
+        self.assertEqual(get_effective_household_language_code(), "en")
+
+        # Admin can update household default language
+        self.client.force_login(self.admin)
+        res_admin = self.client.post(
+            reverse("core:household_language_update"),
+            {"language": "de"},
+            follow=True,
+        )
+        self.assertRedirects(res_admin, reverse("core:settings"))
+        self.assertEqual(get_effective_household_language_code(), "de")
+        self.assertContains(res_admin, "Standardsprache des Haushalts auf Deutsch gesetzt.")
+
+        # Admin can reset user language override back to household default
+        res_reset = self.client.post(
+            reverse("core:user_language_update"),
+            {"language": ""},
+            follow=True,
+        )
+        self.assertRedirects(res_reset, reverse("core:settings"))
+        self.assertContains(res_reset, "Deine Sprache folgt nun dem Haushaltsstandard (Deutsch).")
+
+    def test_german_setup_language_switcher(self):
+        User.objects.all().delete()
+        setup_url = reverse("core:setup")
+        self.client.post(
+            reverse("core:set_language_cookie"),
+            {"language": "de", "next": setup_url},
+        )
+        res = self.client.get(setup_url)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.headers.get("Content-Language"), "de")
+        self.assertContains(res, "Willkommen bei Horreum")
+        self.assertContains(res, "Admin-Konto erstellen")
+
+    def test_german_l10n_formatting_and_canonical_inputs(self):
+        update_household_language("de")
+        update_household_currency("EUR")
+        update_household_timezone("UTC")
+
+        loc = Location.objects.create(name="Pantry", kind=Location.Kind.SHELF, code="P1")
+        prod = Product.objects.create(
+            name="Hafermilch",
+            unit=Product.Unit.L,
+            min_quantity=Decimal("2.50"),
+            default_location=loc,
+        )
+        lot = StockLot.objects.create(
+            product=prod,
+            location=loc,
+            quantity=Decimal("1.50"),
+            unit_price=Decimal("2.5000"),
+            expires_at=datetime(2026, 12, 31).date(),
+        )
+        fixed_utc = datetime(2026, 6, 15, 22, 30, tzinfo=dt_timezone.utc)
+        ev = StockEvent.objects.create(
+            product=prod,
+            location=loc,
+            lot=lot,
+            action=StockEvent.Action.ADD,
+            delta=Decimal("1.50"),
+            user=self.admin,
+        )
+        StockEvent.objects.filter(pk=ev.pk).update(created_at=fixed_utc)
+
+        ShoppingListItem.objects.create(
+            product=prod,
+            name=prod.name,
+            quantity=Decimal("1.50"),
+            checked=True,
+        )
+
+        # Direct service formatting in German vs English
+        with translation.override("de"):
+            self.assertEqual(format_localized_quantity(Decimal("1.50")), "1,5")
+            self.assertEqual(format_price(Decimal("2.50"), "EUR"), "2,50 €")
+            self.assertEqual(format_price(Decimal("1234.50"), "EUR"), "1.234,50 €")
+            self.assertEqual(format_unit_price(Decimal("0.0025"), "EUR"), "0,0025 €")
+
+        with translation.override("en"):
+            self.assertEqual(format_localized_quantity(Decimal("1.50")), "1.5")
+            self.assertEqual(format_price(Decimal("2.50"), "EUR"), "€2.50")
+
+        self.client.force_login(self.admin)
+
+        # Dashboard: German text, event datetime, decimal quantity, short date
+        dash = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(dash.status_code, 200)
+        self.assertContains(dash, "Startseite")
+        self.assertContains(dash, "15. Jun, 22:30")
+        self.assertContains(dash, "1,5")
+        self.assertContains(dash, "31.12.2026")
+
+        # Product detail: German display values AND canonical dot-decimal inputs + ISO dates
+        detail = self.client.get(reverse("inventory:product_detail", args=[prod.pk]))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "Chargen")
+        self.assertContains(detail, "31.12.2026")
+        self.assertContains(detail, "2,50 €")
+        self.assertContains(detail, 'value="1.5"')
+        self.assertContains(detail, 'max="1.5"')
+        self.assertContains(detail, 'value="2026-12-31"')
+        self.assertNotContains(detail, 'value="1,5"')
+        self.assertNotContains(detail, 'max="1,5"')
+
+        # Put-away: German UI AND canonical number input value
+        put_away = self.client.get(reverse("shopping:put_away"))
+        self.assertEqual(put_away.status_code, 200)
+        self.assertContains(put_away, "Erledigte Artikel einräumen")
+        self.assertContains(put_away, 'value="1.5"')
+        self.assertNotContains(put_away, 'value="1,5"')
+
+        # Smoke-check remaining key pages render cleanly in German
+        for url in [
+            reverse("core:settings"),
+            reverse("inventory:list"),
+            reverse("inventory:stats"),
+            reverse("inventory:category_list"),
+            reverse("locations:list"),
+            reverse("locations:scan"),
+            reverse("shopping:list"),
+        ]:
+            with self.subTest(url=url):
+                r = self.client.get(url)
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual(r.headers.get("Content-Language"), "de")
+                self.assertContains(r, '<html lang="de">')
+
+    def test_notifications_respect_household_language(self):
+        update_household_language("de")
+        update_household_timezone("UTC")
+        cfg = HouseholdSettings.objects.get_or_create(pk=1)[0]
+        cfg.notifications_enabled = True
+        cfg.webhook_enabled = True
+        cfg.webhook_url = "https://hooks.example.com/horreum"
+        cfg.save()
+
+        loc = Location.objects.create(name="Kühlschrank", code="K1")
+        prod = Product.objects.create(name="Milch", unit=Product.Unit.L)
+        exp_date = datetime(2026, 6, 18).date()
+        StockLot.objects.create(
+            product=prod,
+            location=loc,
+            quantity=Decimal("1.50"),
+            expires_at=exp_date,
+        )
+
+        captured_digests = []
+
+        def fake_webhook(settings_obj, digest):
+            captured_digests.append(digest)
+
+        with patch.dict(
+            "core.notifications.CHANNEL_SENDERS",
+            {NotificationDispatch.Channel.WEBHOOK: fake_webhook},
+        ):
+            run_expiration_notifications(
+                force=True,
+                now=datetime(2026, 6, 15, 10, 0, tzinfo=dt_timezone.utc),
+            )
+            send_test_notification("webhook")
+
+        self.assertEqual(len(captured_digests), 2)
+        alert_digest, test_digest = captured_digests
+        self.assertIn("läuft bald ab", alert_digest["title"])
+        self.assertIn("1,5 L", alert_digest["body"])
+        self.assertIn("18.06.2026", alert_digest["body"])
+        # Machine-readable webhook JSON keeps canonical ISO date & dot-decimal quantity
+        lot_json = alert_digest["webhook_payload"]["lots"][0]
+        self.assertEqual(lot_json["expires_at"], "2026-06-18")
+        self.assertEqual(lot_json["quantity"], "1.5")
+
+        self.assertEqual(test_digest["title"], "Horreum: Testbenachrichtigung")
+        self.assertIn("korrekt eingerichtet", test_digest["body"])
+
+    def test_compile_translations_check_passes(self):
+        call_command("compile_translations", "--check")

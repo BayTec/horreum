@@ -1,19 +1,20 @@
 {% extends "base.html" %}
-{% block title %}Categories · Horreum{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Categories" %} · Horreum{% endblock %}
 
 {% block content %}
-<nav class="breadcrumb" aria-label="Breadcrumb">
-  <a href="{% url 'inventory:list' %}">Inventory</a>
+<nav class="breadcrumb" aria-label="{% trans 'Breadcrumb' %}">
+  <a href="{% url 'inventory:list' %}">{% trans "Inventory" %}</a>
   <span class="breadcrumb-sep" aria-hidden="true">/</span>
-  <span class="breadcrumb-current">Categories</span>
+  <span class="breadcrumb-current">{% trans "Categories" %}</span>
 </nav>
 
 <div class="page-header page-header-wrap">
   <div>
-    <h1>Categories</h1>
-    <p class="muted">Group products for faster filtering across your inventory.</p>
+    <h1>{% trans "Categories" %}</h1>
+    <p class="muted">{% trans "Group products for faster filtering across your inventory." %}</p>
   </div>
-  <a href="{% url 'inventory:list' %}" class="btn btn-secondary btn-sm">Back to Inventory</a>
+  <a href="{% url 'inventory:list' %}" class="btn btn-secondary btn-sm">{% trans "Back to Inventory" %}</a>
 </div>
 
 {% include "inventory/partials/category_list.html" %}

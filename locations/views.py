@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext as _, ngettext
 from django.views.decorators.http import require_GET, require_POST
 
 from .forms import BulkGridForm, LocationForm
@@ -39,7 +40,7 @@ def _get_location_by_code(code: str) -> Location:
         .first()
     )
     if location is None:
-        raise Http404("Location not found.")
+        raise Http404(_("Location not found."))
     return location
 
 
@@ -48,9 +49,10 @@ def _build_grid_rows(children: list[Location]) -> list[dict] | None:
     if not children or not any((c.row.strip() or c.column.strip()) for c in children):
         return None
 
+    unassigned_label = _("Unassigned")
     grouped: dict[str, list[Location]] = {}
     for child in children:
-        row_key = child.row.strip() or "Unassigned"
+        row_key = child.row.strip() or unassigned_label
         grouped.setdefault(row_key, []).append(child)
 
     def sort_key(val: str):
@@ -128,7 +130,11 @@ def location_create(request):
         form = LocationForm(request.POST)
         if form.is_valid():
             location = form.save()
-            messages.success(request, f"Created location '{location.name}' [{location.code}].")
+            messages.success(
+                request,
+                _("Created location '%(name)s' [%(code)s].")
+                % {"name": location.name, "code": location.code},
+            )
             return redirect("qr_spot", code=location.code)
     else:
         form = LocationForm(initial=initial)
@@ -152,7 +158,7 @@ def location_edit(request, code: str):
         form = LocationForm(request.POST, instance=location)
         if form.is_valid():
             location = form.save()
-            messages.success(request, f"Updated '{location.name}'.")
+            messages.success(request, _("Updated '%(name)s'.") % {"name": location.name})
             return redirect("qr_spot", code=location.code)
     else:
         form = LocationForm(instance=location)
@@ -182,10 +188,15 @@ def location_delete(request, code: str):
     if descendant_count:
         messages.success(
             request,
-            f"Deleted '{name}' and {descendant_count} nested location(s).",
+            ngettext(
+                "Deleted '%(name)s' and %(count)d nested location.",
+                "Deleted '%(name)s' and %(count)d nested locations.",
+                descendant_count,
+            )
+            % {"name": name, "count": descendant_count},
         )
     else:
-        messages.success(request, f"Deleted '{name}'.")
+        messages.success(request, _("Deleted '%(name)s'.") % {"name": name})
 
     if parent is not None:
         return redirect("qr_spot", code=parent.code)
@@ -214,7 +225,12 @@ def location_bulk_grid(request, code: str):
             else:
                 messages.success(
                     request,
-                    f"Created {len(created)} spot(s) inside '{parent.name}'.",
+                    ngettext(
+                        "Created %(count)d spot inside '%(name)s'.",
+                        "Created %(count)d spots inside '%(name)s'.",
+                        len(created),
+                    )
+                    % {"count": len(created), "name": parent.name},
                 )
                 return redirect("qr_spot", code=parent.code)
     else:
@@ -388,9 +404,9 @@ def scan_resolve(request):
         return redirect(target_url)
 
     msg = (
-        f"No location or barcode found matching '{raw_value}'."
+        _("No location or barcode found matching '%(value)s'.") % {"value": raw_value}
         if raw_value
-        else "Please enter or scan a valid location code or barcode."
+        else _("Please enter or scan a valid location code or barcode.")
     )
     if _expects_json(request):
         return JsonResponse({"ok": False, "error": msg}, status=404)

@@ -3,9 +3,9 @@ from zoneinfo import ZoneInfo
 from django.contrib.auth import get_user_model
 from django.shortcuts import redirect
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
-from .services import get_effective_timezone_name
+from .services import get_effective_timezone_name, resolve_request_language
 
 EXEMPT_PREFIXES = (
     "/setup/",
@@ -14,9 +14,10 @@ EXEMPT_PREFIXES = (
     "/manifest.webmanifest",
     "/sw.js",
     "/favicon.ico",
+    "/language/",
 )
 
-TIMEZONE_EXEMPT_PREFIXES = (
+REQUEST_CONTEXT_EXEMPT_PREFIXES = (
     "/static/",
     "/health/",
     "/manifest.webmanifest",
@@ -47,7 +48,7 @@ class HouseholdTimezoneMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.path_info.startswith(TIMEZONE_EXEMPT_PREFIXES):
+        if request.path_info.startswith(REQUEST_CONTEXT_EXEMPT_PREFIXES):
             return self.get_response(request)
 
         tz_name = get_effective_timezone_name()
@@ -56,3 +57,25 @@ class HouseholdTimezoneMiddleware:
             return self.get_response(request)
         finally:
             timezone.deactivate()
+
+
+class HorreumLanguageMiddleware:
+    """Activate the effective UI language (user override, household default, cookie, browser)."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.path_info.startswith(REQUEST_CONTEXT_EXEMPT_PREFIXES):
+            return self.get_response(request)
+
+        lang_code = resolve_request_language(request)
+        translation.activate(lang_code)
+        request.LANGUAGE_CODE = lang_code
+        try:
+            response = self.get_response(request)
+        finally:
+            translation.deactivate()
+
+        response.headers.setdefault("Content-Language", lang_code)
+        return response

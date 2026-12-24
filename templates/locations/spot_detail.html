@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% load static inventory_tags %}
+{% load i18n static inventory_tags %}
 {% block title %}{{ location.name }} [{{ location.code }}] · Horreum{% endblock %}
 
 {% block content %}
-<nav class="breadcrumb" aria-label="Breadcrumb">
-  <a href="{% url 'locations:list' %}">Locations</a>
+<nav class="breadcrumb" aria-label="{% trans 'Breadcrumb' %}">
+  <a href="{% url 'locations:list' %}">{% trans "Locations" %}</a>
   {% for crumb in breadcrumb %}
     <span class="breadcrumb-sep" aria-hidden="true">/</span>
     {% if forloop.last %}
@@ -30,10 +30,10 @@
     {% endif %}
   </div>
   <div class="inline-actions">
-    <a href="{% url 'locations:create' %}?parent={{ location.pk }}" class="btn btn-secondary btn-sm">+ Add Child</a>
-    <a href="{% url 'locations:bulk_grid' code=location.code %}" class="btn btn-secondary btn-sm">Bulk Grid</a>
-    <a href="{% url 'locations:labels' %}?root={{ location.code }}" class="btn btn-secondary btn-sm">Print Labels</a>
-    <a href="{% url 'locations:edit' code=location.code %}" class="btn btn-secondary btn-sm">Edit</a>
+    <a href="{% url 'locations:create' %}?parent={{ location.pk }}" class="btn btn-secondary btn-sm">{% trans "+ Add Child" %}</a>
+    <a href="{% url 'locations:bulk_grid' code=location.code %}" class="btn btn-secondary btn-sm">{% trans "Bulk Grid" %}</a>
+    <a href="{% url 'locations:labels' %}?root={{ location.code }}" class="btn btn-secondary btn-sm">{% trans "Print Labels" %}</a>
+    <a href="{% url 'locations:edit' code=location.code %}" class="btn btn-secondary btn-sm">{% trans "Edit" %}</a>
   </div>
 </div>
 
@@ -44,11 +44,11 @@
 {% if children %}
   <section class="card stack-md" {% if grid_rows %}x-data="{ view: 'grid' }"{% endif %}>
     <div class="card-header-row">
-      <h2>Inside {{ location.name }} <span class="muted">({{ children|length }})</span></h2>
+      <h2>{% blocktrans with name=location.name %}Inside {{ name }}{% endblocktrans %} <span class="muted">({{ children|length }})</span></h2>
       {% if grid_rows %}
-        <div class="segmented-control" role="tablist" aria-label="View mode">
-          <button type="button" class="seg-btn" :class="{ active: view === 'grid' }" @click="view = 'grid'">Grid</button>
-          <button type="button" class="seg-btn" :class="{ active: view === 'list' }" @click="view = 'list'">List</button>
+        <div class="segmented-control" role="tablist" aria-label="{% trans 'View mode' %}">
+          <button type="button" class="seg-btn" :class="{ active: view === 'grid' }" @click="view = 'grid'">{% trans "Grid" %}</button>
+          <button type="button" class="seg-btn" :class="{ active: view === 'list' }" @click="view = 'list'">{% trans "List" %}</button>
         </div>
       {% endif %}
     </div>
@@ -57,17 +57,17 @@
       <div class="shelf-grid" x-show="view === 'grid'">
         {% for row in grid_rows %}
           <div class="shelf-row">
-            <div class="shelf-row-label">Row {{ row.label }}</div>
+            <div class="shelf-row-label">{% blocktrans with label=row.label %}Row {{ label }}{% endblocktrans %}</div>
             <div class="shelf-row-cells">
               {% for child in row.items %}
                 <a href="{% url 'qr_spot' code=child.code %}" class="spot-tile">
                   <span class="spot-tile-name">{{ child.name }}</span>
                   <span class="code-pill">{{ child.code }}</span>
                   <span class="spot-tile-pos">
-                    {% if child.column %}Col {{ child.column }}{% endif %}
+                    {% if child.column %}{% blocktrans with col=child.column %}Col {{ col }}{% endblocktrans %}{% endif %}
                     {% with count=child_lot_counts|get_item:child.pk %}
                       {% if count %}
-                        {% if child.column %} · {% endif %}{{ count }} lot{{ count|pluralize }}
+                        {% if child.column %} · {% endif %}{% blocktrans count counter=count %}{{ counter }} lot{% plural %}{{ counter }} lots{% endblocktrans %}
                       {% endif %}
                     {% endwith %}
                   </span>
@@ -92,7 +92,7 @@
               {% endif %}
               {% with count=child_lot_counts|get_item:child.pk %}
                 {% if count %}
-                  <span class="badge badge-ok">{{ count }} lot{{ count|pluralize }}</span>
+                  <span class="badge badge-ok">{% blocktrans count counter=count %}{{ counter }} lot{% plural %}{{ counter }} lots{% endblocktrans %}</span>
                 {% endif %}
               {% endwith %}
             </span>
@@ -104,13 +104,15 @@
 {% endif %}
 
 <!-- QR Code Card -->
+{% trans "Hide QR" as js_hide_qr %}
+{% trans "Show QR" as js_show_qr %}
 <section class="card stack-md" x-data="{ showQr: false }">
   <div class="card-header-row">
     <div>
-      <h2>QR Code Label</h2>
-      <p class="muted">Scan with your phone camera to jump straight here.</p>
+      <h2>{% trans "QR Code Label" %}</h2>
+      <p class="muted">{% trans "Scan with your phone camera to jump straight here." %}</p>
     </div>
-    <button type="button" class="btn btn-secondary btn-sm" @click="showQr = !showQr" x-text="showQr ? 'Hide QR' : 'Show QR'"></button>
+    <button type="button" class="btn btn-secondary btn-sm" @click="showQr = !showQr" x-text="showQr ? '{{ js_hide_qr|escapejs }}' : '{{ js_show_qr|escapejs }}'"></button>
   </div>
 
   <div class="qr-preview-panel" x-show="showQr" x-cloak x-transition>
@@ -120,27 +122,32 @@
     <div class="stack-xs">
       <p class="qr-url-text">{{ qr_url }}</p>
       <div class="inline-actions">
-        <a href="{% url 'locations:qr_svg' code=location.code %}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Open SVG</a>
-        <a href="{% url 'locations:labels' %}?codes={{ location.code }}" class="btn btn-primary btn-sm">Print This Label</a>
-        <a href="{% url 'locations:labels' %}?root={{ location.code }}" class="btn btn-secondary btn-sm">Print Branch Labels</a>
+        <a href="{% url 'locations:qr_svg' code=location.code %}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">{% trans "Open SVG" %}</a>
+        <a href="{% url 'locations:labels' %}?codes={{ location.code }}" class="btn btn-primary btn-sm">{% trans "Print This Label" %}</a>
+        <a href="{% url 'locations:labels' %}?root={{ location.code }}" class="btn btn-secondary btn-sm">{% trans "Print Branch Labels" %}</a>
       </div>
     </div>
   </div>
 </section>
 
 <!-- Danger Zone -->
+{% if children %}
+  {% blocktrans with name=location.name asvar confirm_delete_loc %}Delete '{{ name }}' and all nested locations?{% endblocktrans %}
+{% else %}
+  {% blocktrans with name=location.name asvar confirm_delete_loc %}Delete '{{ name }}'?{% endblocktrans %}
+{% endif %}
 <section class="card danger-zone-row">
   <div>
-    <h3>Delete Location</h3>
-    <p class="muted">Removes this location{% if children %} and all nested child locations{% endif %}.</p>
+    <h3>{% trans "Delete Location" %}</h3>
+    <p class="muted">{% if children %}{% trans "Removes this location and all nested child locations." %}{% else %}{% trans "Removes this location." %}{% endif %}</p>
   </div>
   <form
     method="post"
     action="{% url 'locations:delete' code=location.code %}"
-    onsubmit="return confirm('Delete \'{{ location.name|escapejs }}\'{% if children %} and all nested locations{% endif %}?');"
+    onsubmit="return confirm('{{ confirm_delete_loc|escapejs }}');"
   >
     {% csrf_token %}
-    <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+    <button type="submit" class="btn btn-danger-ghost btn-sm">{% trans "Delete" %}</button>
   </form>
 </section>
 

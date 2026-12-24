@@ -10,7 +10,9 @@ from django.db import connection
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _, ngettext
 from django.views.decorators.http import require_GET, require_POST
 
 from horreum import __version__
@@ -18,11 +20,13 @@ from inventory.services import get_dashboard_summary
 
 from .forms import (
     CurrencySettingsForm,
+    HouseholdLanguageForm,
     HouseholdUserCreateForm,
     LoginForm,
     NotificationSettingsForm,
     SetupForm,
     TimezoneSettingsForm,
+    UserLanguageForm,
 )
 from .models import NotificationDispatch
 from .notifications import (
@@ -34,11 +38,19 @@ from .notifications import (
 from .services import (
     get_currency_symbol,
     get_effective_currency_code,
+    get_effective_household_language_code,
     get_effective_timezone_name,
     get_household_settings,
+    get_language_label,
+    get_supported_languages,
     get_timezone_offset_label,
+    get_user_language_code,
+    is_valid_language,
+    normalize_language_code,
     update_household_currency,
+    update_household_language,
     update_household_timezone,
+    update_user_language,
 )
 
 User = get_user_model()
@@ -62,19 +74,24 @@ def setup_view(request):
     if User.objects.exists():
         return redirect("core:dashboard" if request.user.is_authenticated else "core:login")
 
+    active_lang = translation.get_language() or settings.LANGUAGE_CODE
     if request.method == "POST":
         form = SetupForm(request.POST)
         if form.is_valid():
+            chosen_lang = form.cleaned_data.get("language") or ""
+            if chosen_lang:
+                update_household_language(chosen_lang)
+                translation.activate(chosen_lang)
             user = User.objects.create_superuser(
                 username=form.cleaned_data["username"],
                 email=form.cleaned_data["email"],
                 password=form.cleaned_data["password"],
             )
             login(request, user)
-            messages.success(request, "Welcome to Horreum! Your household account is ready.")
+            messages.success(request, _("Welcome to Horreum! Your household account is ready."))
             return redirect("core:dashboard")
     else:
-        form = SetupForm()
+        form = SetupForm(initial={"language": normalize_language_code(active_lang) or "en"})
 
     return render(request, "core/setup.html", {"form": form})
 
@@ -87,6 +104,33 @@ class HorreumLoginView(LoginView):
 
 class HorreumLogoutView(LogoutView):
     http_method_names = ["post", "options"]
+
+
+@require_POST
+def set_language_cookie_view(request):
+    raw_lang = request.POST.get("language", "").strip()
+    next_url = request.POST.get("next", "").strip()
+    fallback = "core:dashboard" if request.user.is_authenticated else "core:login"
+
+    if next_url and url_has_allowed_host_and_scheme(
+        url=next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        response = redirect(next_url)
+    else:
+        response = redirect(fallback)
+
+    if is_valid_language(raw_lang):
+        lang_code = normalize_language_code(raw_lang)
+        cookie_name = getattr(settings, "LANGUAGE_COOKIE_NAME", "horreum_lang")
+        response.set_cookie(
+            cookie_name,
+            lang_code,
+            max_age=365 * 24 * 60 * 60,
+            samesite="Lax",
+        )
+    return response
 
 
 @login_required
@@ -112,6 +156,18 @@ def settings_view(request):
     local_now = timezone.localtime(timezone.now())
     tz_form = TimezoneSettingsForm(initial={"timezone": effective_tz}, current_tz=effective_tz)
     currency_form = CurrencySettingsForm(initial={"currency_code": effective_currency})
+
+    household_language = get_effective_household_language_code()
+    household_language_label = get_language_label(household_language)
+    user_language = get_user_language_code(request.user)
+    effective_language = normalize_language_code(translation.get_language()) or household_language
+    effective_language_label = get_language_label(effective_language)
+    household_language_form = HouseholdLanguageForm(initial={"language": household_language})
+    user_language_form = UserLanguageForm(
+        initial={"language": user_language},
+        household_language_label=household_language_label,
+    )
+
     household_settings = get_household_settings()
     notif_form = NotificationSettingsForm(
         initial={
@@ -143,6 +199,14 @@ def settings_view(request):
         "currency_form": currency_form,
         "effective_currency": effective_currency,
         "currency_symbol": currency_symbol,
+        "household_language": household_language,
+        "household_language_label": household_language_label,
+        "user_language": user_language,
+        "effective_language": effective_language,
+        "effective_language_label": effective_language_label,
+        "household_language_form": household_language_form,
+        "user_language_form": user_language_form,
+        "supported_languages": get_supported_languages(),
         "notif_form": notif_form,
         "household_settings": household_settings,
         "effective_smtp": get_effective_smtp_config(household_settings),
@@ -157,11 +221,76 @@ def settings_view(request):
             "db_engine": "SQLite (WAL)" if db_engine == "sqlite" else db_engine.title(),
             "timezone": f"{effective_tz} ({tz_offset})",
             "currency": f"{effective_currency} ({currency_symbol})",
-            "base_url": settings.HORREUM_BASE_URL or "Auto (from request)",
+            "language": f"{effective_language_label} ({effective_language})",
+            "base_url": settings.HORREUM_BASE_URL or _("Auto (from request)"),
         },
     }
     context.update(_household_context(request))
     return render(request, "core/settings.html", context)
+
+
+@login_required
+@require_POST
+def user_language_update_view(request):
+    household_language = get_effective_household_language_code()
+    household_language_label = get_language_label(household_language)
+    form = UserLanguageForm(request.POST, household_language_label=household_language_label)
+    if form.is_valid():
+        lang_code = form.cleaned_data["language"]
+        try:
+            update_user_language(request.user, lang_code)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            effective = lang_code or household_language
+            translation.activate(effective)
+            if lang_code:
+                messages.success(
+                    request,
+                    _("Your language is set to %(language)s.")
+                    % {"language": get_language_label(lang_code)},
+                )
+            else:
+                messages.success(
+                    request,
+                    _("Your language now follows the household default (%(language)s).")
+                    % {"language": household_language_label},
+                )
+        return redirect("core:settings")
+
+    for field_errors in form.errors.values():
+        for error in field_errors:
+            messages.error(request, error)
+    return redirect("core:settings")
+
+
+@login_required
+@require_POST
+def household_language_update_view(request):
+    if not (request.user.is_staff or request.user.is_superuser):
+        return HttpResponse(_("Forbidden"), status=403)
+
+    form = HouseholdLanguageForm(request.POST)
+    if form.is_valid():
+        lang_code = form.cleaned_data["language"]
+        try:
+            update_household_language(lang_code)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            if not get_user_language_code(request.user):
+                translation.activate(lang_code)
+            messages.success(
+                request,
+                _("Household default language set to %(language)s.")
+                % {"language": get_language_label(lang_code)},
+            )
+        return redirect("core:settings")
+
+    for field_errors in form.errors.values():
+        for error in field_errors:
+            messages.error(request, error)
+    return redirect("core:settings")
 
 
 @login_required
@@ -175,7 +304,10 @@ def timezone_update_view(request):
         except ValueError as exc:
             messages.error(request, str(exc))
         else:
-            messages.success(request, f"Display timezone set to {tz_name}.")
+            messages.success(
+                request,
+                _("Display timezone set to %(timezone)s.") % {"timezone": tz_name},
+            )
         return redirect("core:settings")
 
     for field_errors in form.errors.values():
@@ -195,7 +327,10 @@ def currency_update_view(request):
         except ValueError as exc:
             messages.error(request, str(exc))
         else:
-            messages.success(request, f"Display currency set to {currency_code}.")
+            messages.success(
+                request,
+                _("Display currency set to %(currency)s.") % {"currency": currency_code},
+            )
         return redirect("core:settings")
 
     for field_errors in form.errors.values():
@@ -208,7 +343,7 @@ def currency_update_view(request):
 @require_POST
 def notifications_update_view(request):
     if not (request.user.is_staff or request.user.is_superuser):
-        return HttpResponse("Forbidden", status=403)
+        return HttpResponse(_("Forbidden"), status=403)
 
     form = NotificationSettingsForm(request.POST)
     if not form.is_valid():
@@ -222,7 +357,7 @@ def notifications_update_view(request):
     except ValueError as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(request, "Saved barcode lookup and notification settings.")
+        messages.success(request, _("Saved barcode lookup and notification settings."))
     return redirect("core:settings")
 
 
@@ -230,7 +365,7 @@ def notifications_update_view(request):
 @require_POST
 def notifications_test_view(request):
     if not (request.user.is_staff or request.user.is_superuser):
-        return HttpResponse("Forbidden", status=403)
+        return HttpResponse(_("Forbidden"), status=403)
 
     channel = request.POST.get("channel", "").strip().lower()
     try:
@@ -240,11 +375,15 @@ def notifications_test_view(request):
         return redirect("core:settings")
 
     if dispatch.status == NotificationDispatch.Status.SENT:
-        messages.success(request, f"Sent test notification via {dispatch.get_channel_display()}.")
+        messages.success(
+            request,
+            _("Sent test notification via %(channel)s.") % {"channel": dispatch.get_channel_display()},
+        )
     else:
         messages.error(
             request,
-            f"Test notification via {dispatch.get_channel_display()} failed: {dispatch.error_message}",
+            _("Test notification via %(channel)s failed: %(error)s")
+            % {"channel": dispatch.get_channel_display(), "error": dispatch.error_message},
         )
     return redirect("core:settings")
 
@@ -253,14 +392,17 @@ def notifications_test_view(request):
 @require_POST
 def notifications_run_view(request):
     if not (request.user.is_staff or request.user.is_superuser):
-        return HttpResponse("Forbidden", status=403)
+        return HttpResponse(_("Forbidden"), status=403)
 
     outcome = run_expiration_notifications(force=True)
     if outcome["skipped"]:
         if outcome["reason"] == "no_channels":
-            messages.warning(request, "Enable at least one notification channel first.")
+            messages.warning(request, _("Enable at least one notification channel first."))
         else:
-            messages.info(request, f"Expiration check skipped ({outcome['reason']}).")
+            messages.info(
+                request,
+                _("Expiration check skipped (%(reason)s).") % {"reason": outcome["reason"]},
+            )
         return redirect("core:settings")
 
     sent = sum(1 for r in outcome["results"] if r["status"] == "sent")
@@ -268,14 +410,23 @@ def notifications_run_view(request):
     skipped = sum(1 for r in outcome["results"] if r["status"] == "skipped")
 
     if sent and not failed:
-        messages.success(request, f"Expiration check sent via {sent} channel(s).")
+        messages.success(
+            request,
+            ngettext(
+                "Expiration check sent via %(count)d channel.",
+                "Expiration check sent via %(count)d channels.",
+                sent,
+            )
+            % {"count": sent},
+        )
     elif failed:
         messages.warning(
             request,
-            f"Expiration check finished: {sent} sent, {failed} failed. Check the log below.",
+            _("Expiration check finished: %(sent)d sent, %(failed)d failed. Check the log below.")
+            % {"sent": sent, "failed": failed},
         )
     elif skipped:
-        messages.info(request, "No expiring or expired stock lots found to notify.")
+        messages.info(request, _("No expiring or expired stock lots found to notify."))
     return redirect("core:settings")
 
 
@@ -283,7 +434,7 @@ def notifications_run_view(request):
 @require_POST
 def user_add_view(request):
     if not (request.user.is_staff or request.user.is_superuser):
-        return HttpResponse("Forbidden", status=403)
+        return HttpResponse(_("Forbidden"), status=403)
 
     form = HouseholdUserCreateForm(request.POST)
     if form.is_valid():
@@ -301,7 +452,10 @@ def user_add_view(request):
                 "core/partials/user_list.html",
                 _household_context(request),
             )
-        messages.success(request, f"Added household member '{user.username}'.")
+        messages.success(
+            request,
+            _("Added household member '%(username)s'.") % {"username": user.username},
+        )
         return redirect("core:settings")
 
     if _is_htmx(request):
@@ -321,15 +475,15 @@ def user_add_view(request):
 @require_POST
 def user_delete_view(request, user_id: int):
     if not (request.user.is_staff or request.user.is_superuser):
-        return HttpResponse("Forbidden", status=403)
+        return HttpResponse(_("Forbidden"), status=403)
 
     target = get_object_or_404(User, pk=user_id)
     error = None
 
     if target.pk == request.user.pk:
-        error = "You cannot remove your own account while signed in."
+        error = _("You cannot remove your own account while signed in.")
     elif target.is_superuser and User.objects.filter(is_superuser=True).count() <= 1:
-        error = "Cannot remove the last remaining superuser."
+        error = _("Cannot remove the last remaining superuser.")
 
     if error:
         if _is_htmx(request):
@@ -351,7 +505,10 @@ def user_delete_view(request, user_id: int):
             "core/partials/user_list.html",
             _household_context(request),
         )
-    messages.success(request, f"Removed household member '{username}'.")
+    messages.success(
+        request,
+        _("Removed household member '%(username)s'.") % {"username": username},
+    )
     return redirect("core:settings")
 
 
