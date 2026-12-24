@@ -18,6 +18,7 @@ COPY core ./core
 COPY locations ./locations
 COPY inventory ./inventory
 COPY shopping ./shopping
+COPY api ./api
 COPY templates ./templates
 COPY static ./static
 COPY locale ./locale

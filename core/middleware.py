@@ -1,6 +1,7 @@
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
+from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -37,6 +38,11 @@ class FirstRunSetupMiddleware:
         if not path.startswith(EXEMPT_PREFIXES):
             User = get_user_model()
             if not User.objects.exists():
+                if path.startswith("/api/"):
+                    return JsonResponse(
+                        {"detail": "Initial household setup is required."},
+                        status=503,
+                    )
                 return redirect(reverse("core:setup"))
         return self.get_response(request)
 

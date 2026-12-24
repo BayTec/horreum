@@ -93,7 +93,10 @@
     <div class="card-header-row">
       {% trans "Expiring & Expired" as expiring_heading %}
       <h2>{{ expiring_heading|force_escape }}</h2>
-      <a href="{% url 'inventory:list' %}?status={% if summary.expired_count > 0 %}expired{% else %}expiring{% endif %}" class="btn btn-secondary btn-sm">{% trans "View all" %}</a>
+      <div class="inline-actions">
+        <a href="{% url 'core:meals' %}" class="btn btn-primary btn-sm">{% trans "Meal Ideas" %}</a>
+        <a href="{% url 'inventory:list' %}?status={% if summary.expired_count > 0 %}expired{% else %}expiring{% endif %}" class="btn btn-secondary btn-sm">{% trans "View all" %}</a>
+      </div>
     </div>
     <ul class="activity-list">
       {% for lot in summary.expiring_attention_lots %}

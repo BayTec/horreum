@@ -67,6 +67,11 @@ HORREUM_OPENFOODFACTS_BASE_URL = os.environ.get(
     "HORREUM_OPENFOODFACTS_BASE_URL", "https://world.openfoodfacts.org"
 ).strip().rstrip("/")
 
+HORREUM_AI_PROVIDER = os.environ.get("HORREUM_AI_PROVIDER", "").strip().lower()
+HORREUM_AI_BASE_URL = os.environ.get("HORREUM_AI_BASE_URL", "").strip().rstrip("/")
+HORREUM_AI_API_KEY = os.environ.get("HORREUM_AI_API_KEY", "").strip()
+HORREUM_AI_MODEL = os.environ.get("HORREUM_AI_MODEL", "").strip()
+
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "").strip()
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587") or 587)
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "").strip()
@@ -86,6 +91,8 @@ INSTALLED_APPS = [
     "locations",
     "inventory",
     "shopping",
+    "ninja",
+    "api",
 ]
 
 MIDDLEWARE = [

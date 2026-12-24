@@ -24,7 +24,7 @@ from horreum import __version__
 from inventory.models import Product, StockEvent, StockLot
 from locations.models import Location
 from shopping.models import ShoppingListItem
-from .models import HouseholdSettings, NotificationDispatch, NotifiedLotState, UserPreference
+from .models import ApiToken, HouseholdSettings, NotificationDispatch, NotifiedLotState, SavedRecipe, UserPreference
 from .notifications import run_expiration_notifications, send_test_notification
 from .services import (
     format_localized_quantity,
@@ -714,7 +714,7 @@ class VersionSyncTests(TestCase):
     def test_pyproject_version_matches_package_version(self):
         pyproject_path = Path(__file__).resolve().parent.parent / "pyproject.toml"
         data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
-        self.assertEqual(__version__, "1.5.0")
+        self.assertEqual(__version__, "1.6.0")
         self.assertEqual(data["project"]["version"], __version__)
 
     def test_settings_displays_current_version(self):
@@ -991,3 +991,176 @@ class InternationalizationTests(TestCase):
 
     def test_compile_translations_check_passes(self):
         call_command("compile_translations", "--check")
+
+
+class ApiTokensAndMealsUiTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            username="meals_admin",
+            email="admin@example.com",
+            password="Admin!Password#1",
+        )
+        self.member = User.objects.create_user(
+            username="meals_member",
+            password="Member!Password#1",
+        )
+        self.fridge = Location.objects.create(name="Fridge", code="FRDG")
+        self.eggs = Product.objects.create(name="Eggs", unit=Product.Unit.PCS)
+        self.cheese = Product.objects.create(name="Cheese", unit=Product.Unit.G)
+        StockLot.objects.create(
+            product=self.eggs,
+            location=self.fridge,
+            quantity=Decimal("6"),
+            expires_at=timezone.localdate() + timedelta(days=2),
+        )
+        StockLot.objects.create(
+            product=self.cheese,
+            location=self.fridge,
+            quantity=Decimal("200"),
+            expires_at=timezone.localdate() + timedelta(days=5),
+        )
+
+    def test_api_token_create_one_time_reveal_and_revoke_permissions(self):
+        self.client.force_login(self.member)
+        res = self.client.post(
+            reverse("core:api_token_create"),
+            {"name": "Phone App", "scope": "read", "expires_in_days": "30"},
+            follow=True,
+        )
+        self.assertRedirects(res, reverse("core:settings"))
+        self.assertContains(res, "New token created")
+        self.assertContains(res, "hrm_")
+        token = ApiToken.objects.get(name="Phone App")
+
+        # Raw token is cleared on reload
+        reload_res = self.client.get(reverse("core:settings"))
+        self.assertNotContains(reload_res, "New token created")
+
+        # Admin can revoke member's token
+        self.client.force_login(self.admin)
+        rev = self.client.post(
+            reverse("core:api_token_revoke", args=[token.pk]),
+            follow=True,
+        )
+        self.assertRedirects(rev, reverse("core:settings"))
+        self.assertFalse(ApiToken.objects.filter(pk=token.pk).exists())
+
+    def test_ai_settings_key_preservation_and_connection_test(self):
+        # Non-admin blocked
+        self.client.force_login(self.member)
+        denied = self.client.post(
+            reverse("core:ai_settings_update"),
+            {"ai_provider": "openai_compatible", "ai_api_key": "sk-no"},
+        )
+        self.assertEqual(denied.status_code, 403)
+
+        # Admin saves config with API key
+        self.client.force_login(self.admin)
+        res = self.client.post(
+            reverse("core:ai_settings_update"),
+            {
+                "ai_provider": "openai_compatible",
+                "ai_base_url": "https://api.openai.com/v1",
+                "ai_api_key": "sk-secret-123",
+                "ai_model": "gpt-4o-mini",
+                "ai_dietary_notes": "vegetarian",
+            },
+            follow=True,
+        )
+        self.assertRedirects(res, reverse("core:settings"))
+        cfg = HouseholdSettings.objects.get(pk=1)
+        self.assertEqual(cfg.ai_api_key, "sk-secret-123")
+
+        # Updating without re-entering key preserves saved key
+        self.client.post(
+            reverse("core:ai_settings_update"),
+            {
+                "ai_provider": "openai_compatible",
+                "ai_base_url": "https://api.openai.com/v1",
+                "ai_api_key": "",
+                "ai_model": "gpt-4o",
+                "ai_dietary_notes": "vegetarian",
+            },
+        )
+        cfg.refresh_from_db()
+        self.assertEqual(cfg.ai_api_key, "sk-secret-123")
+        self.assertEqual(cfg.ai_model, "gpt-4o")
+
+        with patch("core.views.test_ai_connection", return_value={"ok": True, "provider": "openai_compatible", "model": "gpt-4o", "reply": "OK"}):
+            test_res = self.client.post(reverse("core:ai_settings_test"), follow=True)
+        self.assertRedirects(test_res, reverse("core:settings"))
+        self.assertContains(test_res, "AI connection succeeded")
+
+    def test_meals_page_suggest_save_delete_add_missing_and_german(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("core:meals"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Meal Ideas")
+        self.assertContains(page, "Eggs")
+
+        # HTMX local suggestion
+        sugg = self.client.post(
+            reverse("core:meals_suggest"),
+            {
+                "meal_type": "any",
+                "servings": "2",
+                "count": "3",
+                "expiring_days": "7",
+                "focus_expiring": "on",
+                "include_missing_ingredients": "on",
+                "mode": "local",
+            },
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(sugg.status_code, 200)
+        self.assertContains(sugg, "Local pantry matcher")
+        self.assertContains(sugg, "Omelette")
+
+        # Add missing ingredient via HTMX
+        add_res = self.client.post(
+            reverse("core:meals_add_missing"),
+            {"recipe_title": "Omelette", "name": "Chives", "quantity": "1", "unit": "bunch"},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(add_res.status_code, 200)
+        self.assertTrue(ShoppingListItem.objects.filter(name="Chives").exists())
+
+        # Save & delete recipe via HTMX
+        payload = json.dumps(
+            {
+                "title": "Cheese Omelette",
+                "description": "Fluffy eggs",
+                "meal_type": "breakfast",
+                "prep_minutes": 10,
+                "servings": 2,
+                "ingredients_have": ["Eggs", "Cheese"],
+                "ingredients_missing": [],
+                "expiring_used": ["Eggs"],
+                "steps": ["Whisk eggs.", "Cook with cheese."],
+            }
+        )
+        save_res = self.client.post(
+            reverse("core:saved_recipe_add"),
+            {"recipe_json": payload, "source_label": "Local matcher"},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(save_res.status_code, 200)
+        self.assertContains(save_res, "Cheese Omelette")
+        recipe = SavedRecipe.objects.get(title="Cheese Omelette")
+
+        del_res = self.client.post(
+            reverse("core:saved_recipe_delete", args=[recipe.pk]),
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(del_res.status_code, 200)
+        self.assertFalse(SavedRecipe.objects.filter(pk=recipe.pk).exists())
+
+        # German rendering check for /meals/ and /settings/
+        update_household_language("de")
+        de_meals = self.client.get(reverse("core:meals"))
+        self.assertEqual(de_meals.status_code, 200)
+        self.assertContains(de_meals, "Mahlzeiten-Ideen")
+        de_settings = self.client.get(reverse("core:settings"))
+        self.assertEqual(de_settings.status_code, 200)
+        self.assertContains(de_settings, "REST-API &amp; Zugriffstokens")
+        self.assertContains(de_settings, "KI-Mahlzeitenvorschläge")

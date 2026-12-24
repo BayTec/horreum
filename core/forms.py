@@ -4,7 +4,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 from django.utils.translation import gettext_lazy as _
 
-from .models import HouseholdSettings
+from .models import ApiToken, HouseholdSettings
 from .notifications import parse_email_recipients, validate_http_url
 from .services import (
     CURRENCY_CHOICES,
@@ -388,3 +388,163 @@ class NotificationSettingsForm(forms.Form):
         if cleaned.get("smtp_use_tls") and cleaned.get("smtp_use_ssl"):
             self.add_error("smtp_use_ssl", _("Enable either STARTTLS or SSL/TLS, not both."))
         return cleaned
+
+
+class ApiTokenCreateForm(forms.Form):
+    EXPIRY_CHOICES = [
+        ("", _("Never expires")),
+        ("30", _("30 days")),
+        ("90", _("90 days")),
+        ("365", _("1 year")),
+    ]
+
+    name = forms.CharField(
+        label=_("Token name"),
+        max_length=100,
+        widget=forms.TextInput(attrs={"placeholder": _("e.g. Home Assistant, Shopping App")}),
+    )
+    scope = forms.ChoiceField(
+        label=_("Permissions"),
+        choices=ApiToken.Scope.choices,
+        initial=ApiToken.Scope.READ_WRITE,
+    )
+    expires_in_days = forms.ChoiceField(
+        label=_("Expiration"),
+        choices=EXPIRY_CHOICES,
+        required=False,
+        initial="",
+    )
+
+    def clean_name(self):
+        value = (self.cleaned_data.get("name") or "").strip()
+        if not value:
+            raise forms.ValidationError(_("Enter a token name."))
+        return value
+
+    def clean_expires_in_days(self):
+        raw = (self.cleaned_data.get("expires_in_days") or "").strip()
+        if not raw:
+            return None
+        try:
+            days = int(raw)
+        except ValueError as exc:
+            raise forms.ValidationError(_("Select a valid expiration.")) from exc
+        if days not in (30, 90, 365):
+            raise forms.ValidationError(_("Select a valid expiration."))
+        return days
+
+
+class AiSettingsForm(forms.Form):
+    ai_provider = forms.ChoiceField(
+        label=_("AI provider"),
+        choices=HouseholdSettings.AiProvider.choices,
+        initial=HouseholdSettings.AiProvider.DISABLED,
+    )
+    ai_base_url = forms.CharField(
+        label=_("API base URL"),
+        max_length=500,
+        required=False,
+        widget=forms.URLInput(
+            attrs={"placeholder": _("Optional — e.g. http://ollama:11434/v1 or https://api.openai.com/v1")}
+        ),
+    )
+    ai_api_key = forms.CharField(
+        label=_("API key"),
+        max_length=255,
+        required=False,
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={"placeholder": _("Leave blank to keep saved key (optional for local Ollama)"), "autocomplete": "new-password"},
+        ),
+    )
+    clear_ai_api_key = forms.BooleanField(label=_("Clear saved API key"), required=False)
+    ai_model = forms.CharField(
+        label=_("Model name"),
+        max_length=120,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": _("e.g. gpt-4o-mini, llama3.2, claude-3-5-haiku-latest")}),
+    )
+    ai_dietary_notes = forms.CharField(
+        label=_("Household dietary notes"),
+        max_length=300,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": _("e.g. vegetarian, no peanuts, kid-friendly")}),
+    )
+
+    def clean_ai_base_url(self):
+        value = (self.cleaned_data.get("ai_base_url") or "").strip()
+        if not value:
+            return ""
+        try:
+            return validate_http_url(value)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
+
+class MealSuggestionForm(forms.Form):
+    MEAL_TYPE_CHOICES = [
+        ("any", _("Any meal")),
+        ("breakfast", _("Breakfast")),
+        ("lunch", _("Lunch")),
+        ("dinner", _("Dinner")),
+        ("snack", _("Snack")),
+        ("dessert", _("Dessert")),
+    ]
+    MODE_CHOICES = [
+        ("auto", _("Automatic (AI if configured, else local)")),
+        ("local", _("Local pantry matcher (offline)")),
+        ("llm", _("External AI provider only")),
+    ]
+
+    meal_type = forms.ChoiceField(label=_("Meal type"), choices=MEAL_TYPE_CHOICES, initial="any")
+    max_prep_minutes = forms.IntegerField(
+        label=_("Max prep time (min)"),
+        required=False,
+        min_value=5,
+        max_value=240,
+        widget=forms.NumberInput(attrs={"min": 5, "max": 240, "placeholder": _("Any"), "inputmode": "numeric"}),
+    )
+    servings = forms.IntegerField(
+        label=_("Servings"),
+        min_value=1,
+        max_value=20,
+        initial=2,
+        widget=forms.NumberInput(attrs={"min": 1, "max": 20, "inputmode": "numeric"}),
+    )
+    count = forms.IntegerField(
+        label=_("Suggestions"),
+        min_value=1,
+        max_value=6,
+        initial=3,
+        widget=forms.NumberInput(attrs={"min": 1, "max": 6, "inputmode": "numeric"}),
+    )
+    expiring_days = forms.IntegerField(
+        label=_("Expiring window (days)"),
+        min_value=0,
+        max_value=60,
+        initial=7,
+        widget=forms.NumberInput(attrs={"min": 0, "max": 60, "inputmode": "numeric"}),
+    )
+    focus_expiring = forms.BooleanField(
+        label=_("Prioritize soon-to-expire ingredients"),
+        required=False,
+        initial=True,
+    )
+    include_missing_ingredients = forms.BooleanField(
+        label=_("Allow recipes with missing items to buy"),
+        required=False,
+        initial=True,
+    )
+    dietary_preferences = forms.CharField(
+        label=_("Dietary preferences"),
+        max_length=200,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": _("e.g. vegetarian, vegan, quick")}),
+    )
+    custom_prompt = forms.CharField(
+        label=_("Extra instructions (AI)"),
+        max_length=300,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": _("e.g. one-pot meal, spicy, high protein")}),
+    )
+    mode = forms.ChoiceField(label=_("Engine"), choices=MODE_CHOICES, initial="auto")

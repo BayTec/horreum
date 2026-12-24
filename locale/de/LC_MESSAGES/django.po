@@ -3768,3 +3768,481 @@ msgstr "→ Fügt %%(total)s %%(unit)s zum Bestand hinzu"
 #: templates/shopping/put_away.html:23
 msgid "→ Places %%(total)s %%(unit)s into stock"
 msgstr "→ Lagert %%(total)s %%(unit)s ein"
+
+# Milestone 10 — Platform & AI Ecosystem (v1.6.0)
+
+msgid "+ Add all to Shop"
+msgstr "+ Alle zur Einkaufsliste"
+
+msgid "1 year"
+msgstr "1 Jahr"
+
+msgid "30 days"
+msgstr "30 Tage"
+
+msgid "90 days"
+msgstr "90 Tage"
+
+msgid "AI Meal Suggestions"
+msgstr "KI-Mahlzeitenvorschläge"
+
+msgid "AI Settings"
+msgstr "KI-Einstellungen"
+
+msgid "AI connection succeeded (%(model)s): %(reply)s"
+msgstr "KI-Verbindung erfolgreich (%(model)s): %(reply)s"
+
+msgid "AI connection test failed: %(error)s"
+msgstr "KI-Verbindungstest fehlgeschlagen: %(error)s"
+
+msgid "AI engine"
+msgstr "KI-Engine"
+
+msgid "AI pantry prompt"
+msgstr "KI-Vorrats-Prompt"
+
+msgid "AI provider"
+msgstr "KI-Anbieter"
+
+msgid "AI provider did not return any usable recipes."
+msgstr "KI-Anbieter hat keine verwertbaren Rezepte zurückgegeben."
+
+msgid "AI provider returned HTTP %(status)d: %(detail)s"
+msgstr "KI-Anbieter meldete HTTP %(status)d: %(detail)s"
+
+msgid "AI provider returned an empty message."
+msgstr "KI-Anbieter hat eine leere Nachricht zurückgegeben."
+
+msgid "AI provider returned an empty response."
+msgstr "KI-Anbieter hat eine leere Antwort zurückgegeben."
+
+msgid "AI provider returned invalid JSON."
+msgstr "KI-Anbieter hat ungültiges JSON zurückgegeben."
+
+msgid "AI response JSON did not include a recipes list."
+msgstr "Die KI-JSON-Antwort enthielt keine Rezeptliste."
+
+msgid "AI response did not contain valid JSON."
+msgstr "Die KI-Antwort enthielt kein gültiges JSON."
+
+msgid "API base URL"
+msgstr "API-Basis-URL"
+
+msgid "API key"
+msgstr "API-Schlüssel"
+
+msgid "API token"
+msgstr "API-Token"
+
+msgid "API tokens"
+msgstr "API-Tokens"
+
+msgid "Added '%(name)s' to the shopping list."
+msgstr "'%(name)s' zur Einkaufsliste hinzugefügt."
+
+msgid "Allow recipes with missing items to buy"
+msgstr "Rezepte mit fehlenden Zutaten zum Einkaufen erlauben"
+
+msgid "Anthropic Claude"
+msgstr "Anthropic Claude"
+
+msgid "Anthropic returned an empty response."
+msgstr "Anthropic hat eine leere Antwort zurückgegeben."
+
+msgid "Any"
+msgstr "Beliebig"
+
+msgid "Any meal"
+msgstr "Beliebige Mahlzeit"
+
+msgid "Automatic (AI if configured, else local)"
+msgstr "Automatisch (KI falls konfiguriert, sonst lokal)"
+
+msgid "Bookmark favorites from AI or local suggestions."
+msgstr "Speichere Favoriten aus KI- oder lokalen Vorschlägen."
+
+msgid "Breakfast"
+msgstr "Frühstück"
+
+msgid "Clear saved API key"
+msgstr "Gespeicherten API-Schlüssel löschen"
+
+msgid "Configure and save an AI provider before testing."
+msgstr "Konfiguriere und speichere zuerst einen KI-Anbieter."
+
+msgid "Connect shopping-list apps, Home Assistant, automations, or AI agents via Bearer tokens."
+msgstr "Verbinde Einkaufslisten-Apps, Home Assistant, Automationen oder KI-Agenten per Bearer-Token."
+
+msgid "Cook from what is already in your pantry — prioritizing ingredients that expire soon."
+msgstr "Koche mit dem, was schon im Vorrat ist — bald ablaufende Zutaten werden bevorzugt."
+
+msgid "Cooking up ideas…"
+msgstr "Ideen werden erstellt…"
+
+msgid "Copied!"
+msgstr "Kopiert!"
+
+msgid "Copy Prompt for External AI"
+msgstr "Prompt für externe KI kopieren"
+
+msgid "Copy curl"
+msgstr "curl kopieren"
+
+msgid "Copy prompt"
+msgstr "Prompt kopieren"
+
+msgid "Copy this token now. For security, it is stored hashed and will not be shown again."
+msgstr "Kopiere dieses Token jetzt. Aus Sicherheitsgründen wird es gehasht gespeichert und nicht erneut angezeigt."
+
+msgid "Copy token"
+msgstr "Token kopieren"
+
+msgid "Could not parse recipes JSON from AI response."
+msgstr "Rezepte-JSON aus der KI-Antwort konnte nicht gelesen werden."
+
+msgid "Could not reach AI provider: %(error)s"
+msgstr "KI-Anbieter nicht erreichbar: %(error)s"
+
+msgid "Create API Token"
+msgstr "API-Token erstellen"
+
+msgid "Created"
+msgstr "Erstellt"
+
+msgid "Created API token '%(name)s'. Copy it now — it will not be shown again."
+msgstr "API-Token '%(name)s' erstellt. Jetzt kopieren — es wird nicht erneut angezeigt."
+
+msgid "Dessert"
+msgstr "Dessert"
+
+msgid "Dietary notes"
+msgstr "Ernährungshinweise"
+
+msgid "Dietary notes: %(notes)s"
+msgstr "Ernährungshinweise: %(notes)s"
+
+msgid "Dietary preferences"
+msgstr "Ernährungsvorlieben"
+
+msgid "Dinner"
+msgstr "Abendessen"
+
+msgid "Disabled (local matcher only)"
+msgstr "Deaktiviert (nur lokaler Abgleich)"
+
+msgid "Engine"
+msgstr "Engine"
+
+msgid "Enter a token name."
+msgstr "Gib einen Token-Namen ein."
+
+msgid "Enter an API key for Anthropic Claude."
+msgstr "Gib einen API-Schlüssel für Anthropic Claude ein."
+
+msgid "Enter an API key for non-local OpenAI-compatible endpoints."
+msgstr "Gib einen API-Schlüssel für nicht-lokale OpenAI-kompatible Endpunkte ein."
+
+msgid "Expiration"
+msgstr "Ablauf"
+
+msgid "Expiration must be a whole number of days."
+msgstr "Die Ablaufzeit muss eine ganze Zahl an Tagen sein."
+
+msgid "Expiration must be between 1 and 3650 days."
+msgstr "Die Ablaufzeit muss zwischen 1 und 3650 Tagen liegen."
+
+msgid "Expires"
+msgstr "Läuft ab"
+
+msgid "Expiring soon (prioritized):"
+msgstr "Läuft bald ab (priorisiert):"
+
+msgid "Expiring window (days)"
+msgstr "Ablauf-Zeitraum (Tage)"
+
+msgid "External AI provider only"
+msgstr "Nur externer KI-Anbieter"
+
+msgid "Extra instructions (AI)"
+msgstr "Zusätzliche Hinweise (KI)"
+
+msgid "For each recipe list prep time, ingredients I already have, any missing ingredients to buy, and short steps."
+msgstr "Liste für jedes Rezept Zubereitungszeit, vorhandene Zutaten, fehlende Zutaten zum Einkaufen und kurze Schritte auf."
+
+msgid "For recipe: %(title)s"
+msgstr "Für Rezept: %(title)s"
+
+msgid "Generate Meal Ideas"
+msgstr "Mahlzeiten-Ideen generieren"
+
+msgid "Generate Token"
+msgstr "Token generieren"
+
+msgid "Household dietary notes"
+msgstr "Ernährungshinweise des Haushalts"
+
+msgid "In your pantry"
+msgstr "Im Vorrat"
+
+msgid "Invalid recipe payload."
+msgstr "Ungültige Rezeptdaten."
+
+msgid "Last used"
+msgstr "Zuletzt genutzt"
+
+msgid "Leave blank to keep saved key (optional for local Ollama)"
+msgstr "Leer lassen, um den gespeicherten Schlüssel zu behalten (optional für lokales Ollama)"
+
+msgid "Local matcher"
+msgstr "Lokaler Abgleich"
+
+msgid "Local pantry matcher"
+msgstr "Lokaler Vorrats-Abgleich"
+
+msgid "Local pantry matcher (offline)"
+msgstr "Lokaler Vorrats-Abgleich (offline)"
+
+msgid "Lunch"
+msgstr "Mittagessen"
+
+msgid "Max prep time (min)"
+msgstr "Max. Zubereitungszeit (Min.)"
+
+msgid "Meal Ideas"
+msgstr "Mahlzeiten-Ideen"
+
+msgid "Meal type"
+msgstr "Mahlzeittyp"
+
+msgid "Meals"
+msgstr "Mahlzeiten"
+
+msgid "Missing (to buy)"
+msgstr "Fehlt (einkaufen)"
+
+msgid "Model name"
+msgstr "Modellname"
+
+msgid "Never expires"
+msgstr "Läuft nie ab"
+
+msgid "Never used"
+msgstr "Nie genutzt"
+
+msgid "New token created"
+msgstr "Neues Token erstellt"
+
+msgid "No AI provider is configured."
+msgstr "Es ist kein KI-Anbieter konfiguriert."
+
+msgid "No API tokens created yet."
+msgstr "Noch keine API-Tokens erstellt."
+
+msgid "No external AI provider is configured in Settings."
+msgstr "In den Einstellungen ist kein externer KI-Anbieter konfiguriert."
+
+msgid "No matching recipes found"
+msgstr "Keine passenden Rezepte gefunden"
+
+msgid "No saved recipes yet. Generate meal ideas above and click Save to keep your favorites."
+msgstr "Noch keine gespeicherten Rezepte. Generiere oben Ideen und klicke auf Speichern."
+
+msgid "No valid ingredients provided."
+msgstr "Keine gültigen Zutaten angegeben."
+
+msgid "Nothing is expiring in the next 7 days — recipes will draw from your full available stock."
+msgstr "In den nächsten 7 Tagen läuft nichts ab — Rezepte nutzen deinen gesamten verfügbaren Vorrat."
+
+msgid "Only household admins can edit AI provider credentials."
+msgstr "Nur Haushalts-Admins können KI-Zugangsdaten bearbeiten."
+
+msgid "Open Meals"
+msgstr "Mahlzeiten öffnen"
+
+msgid "OpenAI-compatible (OpenAI, Ollama, OpenRouter)"
+msgstr "OpenAI-kompatibel (OpenAI, Ollama, OpenRouter)"
+
+msgid "OpenAPI Docs"
+msgstr "OpenAPI-Doku"
+
+msgid "Optional — e.g. http://ollama:11434/v1 or https://api.openai.com/v1"
+msgstr "Optional — z. B. http://ollama:11434/v1 oder https://api.openai.com/v1"
+
+msgid "Optionally connect OpenAI, Ollama, OpenRouter, or Anthropic Claude for personalized recipes. Works offline with the built-in pantry matcher when disabled."
+msgstr "Verbinde optional OpenAI, Ollama, OpenRouter oder Anthropic Claude für personalisierte Rezepte. Funktioniert deaktiviert offline mit dem integrierten Vorrats-Abgleich."
+
+msgid "Other available stock:"
+msgstr "Weiterer verfügbarer Vorrat:"
+
+msgid "Paste your live pantry inventory directly into ChatGPT, Claude, or any assistant."
+msgstr "Füge deinen aktuellen Vorrat direkt in ChatGPT, Claude oder einen anderen Assistenten ein."
+
+msgid "Permissions"
+msgstr "Berechtigungen"
+
+msgid "Please check your meal suggestion options and try again."
+msgstr "Bitte überprüfe deine Optionen und versuche es erneut."
+
+msgid "Prioritize soon-to-expire ingredients"
+msgstr "Bald ablaufende Zutaten priorisieren"
+
+msgid "Prioritize these soon-to-expire ingredients:"
+msgstr "Priorisiere diese bald ablaufenden Zutaten:"
+
+msgid "REST API"
+msgstr "REST-API"
+
+msgid "REST API & Access Tokens"
+msgstr "REST-API & Zugriffstokens"
+
+msgid "Read & write"
+msgstr "Lesen & Schreiben"
+
+msgid "Read only"
+msgstr "Nur Lesen"
+
+msgid "Recipe title is required."
+msgstr "Ein Rezepttitel ist erforderlich."
+
+msgid "Removed saved recipe '%(title)s'."
+msgstr "Gespeichertes Rezept '%(title)s' entfernt."
+
+msgid "Revoke"
+msgstr "Widerrufen"
+
+msgid "Revoked API token '%(name)s'."
+msgstr "API-Token '%(name)s' widerrufen."
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Save AI Settings"
+msgstr "KI-Einstellungen speichern"
+
+msgid "Saved AI meal suggestion settings."
+msgstr "KI-Einstellungen für Mahlzeiten gespeichert."
+
+msgid "Saved Recipes"
+msgstr "Gespeicherte Rezepte"
+
+msgid "Saved recipe"
+msgstr "Gespeichertes Rezept"
+
+msgid "Saved recipe '%(title)s'."
+msgstr "Rezept '%(title)s' gespeichert."
+
+msgid "Saved recipes"
+msgstr "Gespeicherte Rezepte"
+
+msgid "Select a valid AI provider."
+msgstr "Wähle einen gültigen KI-Anbieter."
+
+msgid "Select a valid expiration."
+msgstr "Wähle eine gültige Ablaufzeit."
+
+msgid "Select a valid token scope."
+msgstr "Wähle eine gültige Berechtigung."
+
+msgid "Servings"
+msgstr "Portionen"
+
+msgid "Snack"
+msgstr "Snack"
+
+msgid "Steps"
+msgstr "Schritte"
+
+msgid "Suggest 3 practical recipes I can cook with my current Horreum home inventory."
+msgstr "Schlage 3 praktische Rezepte vor, die ich mit meinem aktuellen Horreum-Vorrat kochen kann."
+
+msgid "Suggest Meals"
+msgstr "Mahlzeiten vorschlagen"
+
+msgid "Suggestions ready"
+msgstr "Vorschläge bereit"
+
+msgid "Test AI Connection"
+msgstr "KI-Verbindung testen"
+
+msgid "Today"
+msgstr "Heute"
+
+msgid "Token name"
+msgstr "Token-Name"
+
+msgid "Token name must be 100 characters or fewer."
+msgstr "Der Token-Name darf höchstens 100 Zeichen lang sein."
+
+msgid "Try relaxing your filters, allowing missing ingredients, or adding more items to your inventory."
+msgstr "Lockere die Filter, erlaube fehlende Zutaten oder füge mehr Artikel zum Vorrat hinzu."
+
+msgid "Uses soon-to-expire:"
+msgstr "Verbraucht bald ablaufend:"
+
+msgid "Uses your configured AI provider automatically, or falls back to the offline pantry matcher."
+msgstr "Nutzt automatisch deinen konfigurierten KI-Anbieter oder den Offline-Vorrats-Abgleich."
+
+msgid "Your Pantry Snapshot"
+msgstr "Dein Vorrats-Überblick"
+
+msgid "Your pantry is empty right now. Add some products or stock lots to get tailored recipe suggestions."
+msgstr "Dein Vorrat ist aktuell leer. Füge Produkte oder Chargen hinzu, um passende Rezepte zu erhalten."
+
+msgid "e.g. Home Assistant, Shopping App"
+msgstr "z. B. Home Assistant, Einkaufs-App"
+
+msgid "e.g. gpt-4o-mini, llama3.2, claude-3-5-haiku-latest"
+msgstr "z. B. gpt-4o-mini, llama3.2, claude-3-5-haiku-latest"
+
+msgid "e.g. one-pot meal, spicy, high protein"
+msgstr "z. B. One-Pot, würzig, proteinreich"
+
+msgid "e.g. vegetarian, no peanuts, kid-friendly"
+msgstr "z. B. vegetarisch, ohne Erdnüsse, kinderfreundlich"
+
+msgid "e.g. vegetarian, vegan, quick"
+msgstr "z. B. vegetarisch, vegan, schnell"
+
+msgid "in %(days)d days"
+msgstr "in %(days)d Tagen"
+
+msgid "Revoke API token '%(name)s'? Any app using it will lose access immediately."
+msgstr "API-Token '%(name)s' widerrufen? Apps mit diesem Token verlieren sofort den Zugriff."
+
+msgid "Base URL: <code>%(url)s</code>"
+msgstr "Basis-URL: <code>%(url)s</code>"
+
+msgid "Using AI provider from environment variables: <code>%(provider)s</code> (<code>%(model)s</code>)."
+msgstr "KI-Anbieter aus Umgebungsvariablen aktiv: <code>%(provider)s</code> (<code>%(model)s</code>)."
+
+msgid "AI agents can also read this live via <code>GET /api/v1/ai/pantry-context</code> or request recipes via <code>POST /api/v1/ai/meal-suggestions</code>."
+msgstr "KI-Agenten können dies auch live über <code>GET /api/v1/ai/pantry-context</code> abrufen oder Rezepte über <code>POST /api/v1/ai/meal-suggestions</code> anfordern."
+
+msgid "External AI unavailable (%(reason)s). Showing offline local suggestions instead."
+msgstr "Externe KI nicht erreichbar (%(reason)s). Es werden stattdessen lokale Vorschläge angezeigt."
+
+msgid "%(mins)s min"
+msgstr "%(mins)s Min."
+
+msgid "Remove saved recipe '%(title)s'?"
+msgstr "Gespeichertes Rezept '%(title)s' entfernen?"
+
+msgid "Added %(count)d missing ingredient to the shopping list."
+msgid_plural "Added %(count)d missing ingredients to the shopping list."
+msgstr[0] "%(count)d fehlende Zutat zur Einkaufsliste hinzugefügt."
+msgstr[1] "%(count)d fehlende Zutaten zur Einkaufsliste hinzugefügt."
+
+msgid "%(counter)s product in stock"
+msgid_plural "%(counter)s products in stock"
+msgstr[0] "%(counter)s Produkt auf Lager"
+msgstr[1] "%(counter)s Produkte auf Lager"
+
+msgid "%(counter)s expiring item considered"
+msgid_plural "%(counter)s expiring items considered"
+msgstr[0] "%(counter)s bald ablaufender Artikel berücksichtigt"
+msgstr[1] "%(counter)s bald ablaufende Artikel berücksichtigt"
+
+msgid "%(counter)s serving"
+msgid_plural "%(counter)s servings"
+msgstr[0] "%(counter)s Portion"
+msgstr[1] "%(counter)s Portionen"

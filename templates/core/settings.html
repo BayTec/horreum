@@ -401,6 +401,188 @@
   {% endif %}
 </section>
 
+<section class="card stack-md" x-data="{ copiedToken: false, copiedCurl: false }">
+  <div class="card-header-row">
+    <div>
+      {% trans "REST API & Access Tokens" as api_tokens_heading %}
+      <h2>{{ api_tokens_heading|force_escape }}</h2>
+      <p class="muted">{% trans "Connect shopping-list apps, Home Assistant, automations, or AI agents via Bearer tokens." %}</p>
+    </div>
+    <div class="inline-actions">
+      <a href="/api/v1/docs" class="btn btn-secondary btn-sm" target="_blank" rel="noopener">{% trans "OpenAPI Docs" %}</a>
+      <a href="/api/v1/openapi.json" class="btn btn-secondary btn-sm" target="_blank" rel="noopener">JSON Schema</a>
+    </div>
+  </div>
+
+  {% if new_api_token %}
+    <div class="token-reveal stack-sm" role="status">
+      <div class="meta-row">
+        <span class="badge badge-ok">{% trans "New token created" %}</span>
+        <strong>{{ new_api_token.name }}</strong>
+        <span class="badge badge-neutral">{{ new_api_token.scope }}</span>
+      </div>
+      <p class="field-help">{% trans "Copy this token now. For security, it is stored hashed and will not be shown again." %}</p>
+      <div class="token-copy-row">
+        <code class="token-value" x-ref="newToken">{{ new_api_token.value }}</code>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          @click="navigator.clipboard?.writeText($refs.newToken.innerText); copiedToken = true; setTimeout(() => copiedToken = false, 2000)"
+        >
+          <span x-show="!copiedToken">{% trans "Copy token" %}</span>
+          <span x-show="copiedToken" x-cloak>{% trans "Copied!" %}</span>
+        </button>
+      </div>
+      <div class="token-copy-row">
+        <code class="code-snippet" x-ref="curlSnippet">curl -H "Authorization: Bearer {{ new_api_token.value }}" "{{ api_base_url }}/status"</code>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          @click="navigator.clipboard?.writeText($refs.curlSnippet.innerText); copiedCurl = true; setTimeout(() => copiedCurl = false, 2000)"
+        >
+          <span x-show="!copiedCurl">{% trans "Copy curl" %}</span>
+          <span x-show="copiedCurl" x-cloak>{% trans "Copied!" %}</span>
+        </button>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if api_tokens %}
+    <ul class="activity-list">
+      {% for tok in api_tokens %}
+        <li class="activity-row">
+          <div class="activity-main">
+            <div class="meta-row">
+              <strong>{{ tok.name }}</strong>
+              <code class="badge badge-neutral">{{ tok.prefix }}…</code>
+              <span class="badge {% if tok.scope == 'read_write' %}badge-warning{% else %}badge-neutral{% endif %}">{{ tok.get_scope_display }}</span>
+              {% if tok.is_expired %}
+                <span class="badge badge-danger">{% trans "Expired" %}</span>
+              {% elif not tok.is_active %}
+                <span class="badge badge-danger">{% trans "Disabled" %}</span>
+              {% endif %}
+            </div>
+            <span class="activity-meta">
+              {{ tok.user.username }}
+              · {% trans "Created" %} {{ tok.created_at|fmt_date }}
+              {% if tok.last_used_at %}· {% trans "Last used" %} {{ tok.last_used_at|fmt_datetime }}{% else %}· {% trans "Never used" %}{% endif %}
+              {% if tok.expires_at %}· {% trans "Expires" %} {{ tok.expires_at|fmt_date }}{% endif %}
+            </span>
+          </div>
+          {% blocktrans with name=tok.name asvar confirm_revoke_msg %}Revoke API token '{{ name }}'? Any app using it will lose access immediately.{% endblocktrans %}
+          <form method="post" action="{% url 'core:api_token_revoke' tok.pk %}" onsubmit="return confirm('{{ confirm_revoke_msg|escapejs }}');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger-ghost btn-sm">{% trans "Revoke" %}</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">{% trans "No API tokens created yet." %}</p>
+  {% endif %}
+
+  <div class="divider"></div>
+
+  <form method="post" action="{% url 'core:api_token_create' %}" class="stack-sm">
+    {% csrf_token %}
+    <h3>{% trans "Create API Token" %}</h3>
+    <div class="form-row-3">
+      <div class="field">
+        <label for="{{ api_token_form.name.id_for_label }}">{{ api_token_form.name.label }}</label>
+        {{ api_token_form.name }}
+      </div>
+      <div class="field">
+        <label for="{{ api_token_form.scope.id_for_label }}">{{ api_token_form.scope.label }}</label>
+        {{ api_token_form.scope }}
+      </div>
+      <div class="field">
+        <label for="{{ api_token_form.expires_in_days.id_for_label }}">{{ api_token_form.expires_in_days.label }}</label>
+        {{ api_token_form.expires_in_days }}
+      </div>
+    </div>
+    <div class="inline-actions">
+      <button type="submit" class="btn btn-primary">{% trans "Generate Token" %}</button>
+      <span class="field-help">{% blocktrans with url=api_base_url %}Base URL: <code>{{ url }}</code>{% endblocktrans %}</span>
+    </div>
+  </form>
+</section>
+
+<section class="card stack-md">
+  <div class="card-header-row">
+    <div>
+      <h2>{% trans "AI Meal Suggestions" %}</h2>
+      <p class="muted">{% trans "Optionally connect OpenAI, Ollama, OpenRouter, or Anthropic Claude for personalized recipes. Works offline with the built-in pantry matcher when disabled." %}</p>
+    </div>
+    <a href="{% url 'core:meals' %}" class="btn btn-secondary btn-sm">{% trans "Open Meals" %}</a>
+  </div>
+
+  {% if can_manage_users %}
+    <form method="post" action="{% url 'core:ai_settings_update' %}" class="stack-sm">
+      {% csrf_token %}
+      <div class="form-row-2">
+        <div class="field">
+          <label for="{{ ai_form.ai_provider.id_for_label }}">{{ ai_form.ai_provider.label }}</label>
+          {{ ai_form.ai_provider }}
+        </div>
+        <div class="field">
+          <label for="{{ ai_form.ai_model.id_for_label }}">{{ ai_form.ai_model.label }}</label>
+          {{ ai_form.ai_model }}
+        </div>
+      </div>
+      <div class="field">
+        <label for="{{ ai_form.ai_base_url.id_for_label }}">{{ ai_form.ai_base_url.label }}</label>
+        {{ ai_form.ai_base_url }}
+      </div>
+      <div class="field">
+        <label for="{{ ai_form.ai_api_key.id_for_label }}">
+          {{ ai_form.ai_api_key.label }}
+          {% if household_settings.ai_api_key %}
+            <span class="badge badge-ok">{% trans "Saved" %}</span>
+          {% endif %}
+        </label>
+        {{ ai_form.ai_api_key }}
+      </div>
+      {% if household_settings.ai_api_key %}
+        <label class="checkbox-field">
+          {{ ai_form.clear_ai_api_key }}
+          <span>{{ ai_form.clear_ai_api_key.label }}</span>
+        </label>
+      {% endif %}
+      <div class="field">
+        <label for="{{ ai_form.ai_dietary_notes.id_for_label }}">{{ ai_form.ai_dietary_notes.label }}</label>
+        {{ ai_form.ai_dietary_notes }}
+      </div>
+      {% if effective_ai.source == "env" %}
+        <p class="field-help">{% blocktrans with provider=effective_ai.provider model=effective_ai.model %}Using AI provider from environment variables: <code>{{ provider }}</code> (<code>{{ model }}</code>).{% endblocktrans %}</p>
+      {% endif %}
+      <div class="inline-actions">
+        <button type="submit" class="btn btn-primary">{% trans "Save AI Settings" %}</button>
+      </div>
+    </form>
+
+    {% if effective_ai.is_configured %}
+      <form method="post" action="{% url 'core:ai_settings_test' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary btn-sm">{% trans "Test AI Connection" %}</button>
+      </form>
+    {% endif %}
+  {% else %}
+    <dl class="info-list">
+      <div>
+        <dt>{% trans "AI engine" %}</dt>
+        <dd>{% if effective_ai.is_configured %}{{ effective_ai.provider }} ({{ effective_ai.model }}){% else %}{% trans "Local pantry matcher (offline)" %}{% endif %}</dd>
+      </div>
+      {% if household_settings.ai_dietary_notes %}
+        <div>
+          <dt>{% trans "Dietary notes" %}</dt>
+          <dd>{{ household_settings.ai_dietary_notes }}</dd>
+        </div>
+      {% endif %}
+    </dl>
+    <p class="field-help">{% trans "Only household admins can edit AI provider credentials." %}</p>
+  {% endif %}
+</section>
+
 <section class="card stack-md">
   <div class="card-header">
     <h2>{% trans "Household Members" %}</h2>

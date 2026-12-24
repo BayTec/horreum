@@ -58,7 +58,7 @@
 ### Milestone 9 — Multilanguage Support (i18n) (v1.5) (Done)
 - **Multilanguage support (i18n):** Internationalize UI strings and date/number formatting (Django i18n/l10n) with a selectable household or per-user language.
 
-### Milestone 10 — Platform & AI Ecosystem (v1.6)
+### Milestone 10 — Platform & AI Ecosystem (v1.6) (Done)
 - **REST API & external integrations:** Django Ninja API with OpenAPI docs for external shopping-list apps.
 - **AI agent integrations:** Recipe and meal suggestions based on available and soon-to-expire stock.
 

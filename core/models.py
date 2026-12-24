@@ -13,6 +13,11 @@ class HouseholdSettings(models.Model):
         HIGH = "high", _("High")
         URGENT = "urgent", _("Urgent")
 
+    class AiProvider(models.TextChoices):
+        DISABLED = "disabled", _("Disabled (local matcher only)")
+        OPENAI_COMPATIBLE = "openai_compatible", _("OpenAI-compatible (OpenAI, Ollama, OpenRouter)")
+        ANTHROPIC = "anthropic", _("Anthropic Claude")
+
     timezone = models.CharField(
         max_length=64,
         blank=True,
@@ -78,6 +83,17 @@ class HouseholdSettings(models.Model):
     smtp_use_tls = models.BooleanField(default=True)
     smtp_use_ssl = models.BooleanField(default=False)
     smtp_from_email = models.CharField(max_length=255, blank=True, default="")
+
+    # AI meal suggestion provider
+    ai_provider = models.CharField(
+        max_length=32,
+        choices=AiProvider.choices,
+        default=AiProvider.DISABLED,
+    )
+    ai_base_url = models.CharField(max_length=500, blank=True, default="")
+    ai_api_key = models.CharField(max_length=255, blank=True, default="")
+    ai_model = models.CharField(max_length=120, blank=True, default="")
+    ai_dietary_notes = models.CharField(max_length=300, blank=True, default="")
 
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -162,3 +178,72 @@ class NotifiedLotState(models.Model):
 
     def __str__(self) -> str:
         return f"{self.lot_id} · {self.channel} ({self.alert_stage})"
+
+
+class ApiToken(models.Model):
+    class Scope(models.TextChoices):
+        READ = "read", _("Read only")
+        READ_WRITE = "read_write", _("Read & write")
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="api_tokens",
+    )
+    name = models.CharField(max_length=100)
+    prefix = models.CharField(max_length=16, db_index=True)
+    token_hash = models.CharField(max_length=64, unique=True)
+    scope = models.CharField(
+        max_length=16,
+        choices=Scope.choices,
+        default=Scope.READ_WRITE,
+    )
+    is_active = models.BooleanField(default=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = _("API token")
+        verbose_name_plural = _("API tokens")
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.prefix}…)"
+
+    @property
+    def is_expired(self) -> bool:
+        return self.expires_at is not None and self.expires_at <= timezone.now()
+
+    @property
+    def is_usable(self) -> bool:
+        return self.is_active and not self.is_expired
+
+
+class SavedRecipe(models.Model):
+    title = models.CharField(max_length=160)
+    description = models.TextField(blank=True, default="")
+    meal_type = models.CharField(max_length=32, blank=True, default="")
+    prep_minutes = models.PositiveIntegerField(null=True, blank=True)
+    servings = models.PositiveSmallIntegerField(default=2)
+    ingredients_have = models.JSONField(default=list, blank=True)
+    ingredients_missing = models.JSONField(default=list, blank=True)
+    expiring_used = models.JSONField(default=list, blank=True)
+    steps = models.JSONField(default=list, blank=True)
+    source_label = models.CharField(max_length=120, blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="saved_recipes",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = _("Saved recipe")
+        verbose_name_plural = _("Saved recipes")
+
+    def __str__(self) -> str:
+        return self.title

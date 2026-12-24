@@ -1,3 +1,4 @@
+import json
 import platform
 
 import django
@@ -18,17 +19,31 @@ from django.views.decorators.http import require_GET, require_POST
 from horreum import __version__
 from inventory.services import get_dashboard_summary
 
+from .ai_services import (
+    add_missing_ingredients_to_shopping,
+    build_pantry_context,
+    delete_saved_recipe,
+    get_effective_ai_config,
+    save_recipe,
+    suggest_meals,
+    test_ai_connection,
+    update_ai_settings,
+)
+from .api_tokens import create_api_token, revoke_api_token
 from .forms import (
+    AiSettingsForm,
+    ApiTokenCreateForm,
     CurrencySettingsForm,
     HouseholdLanguageForm,
     HouseholdUserCreateForm,
     LoginForm,
+    MealSuggestionForm,
     NotificationSettingsForm,
     SetupForm,
     TimezoneSettingsForm,
     UserLanguageForm,
 )
-from .models import NotificationDispatch
+from .models import ApiToken, NotificationDispatch, SavedRecipe
 from .notifications import (
     get_effective_smtp_config,
     run_expiration_notifications,
@@ -169,6 +184,24 @@ def settings_view(request):
     )
 
     household_settings = get_household_settings()
+    can_manage_users = request.user.is_staff or request.user.is_superuser
+    api_tokens = (
+        ApiToken.objects.select_related("user").all()
+        if can_manage_users
+        else ApiToken.objects.select_related("user").filter(user=request.user)
+    )
+    new_api_token = request.session.pop("new_api_token", None)
+    base_url_origin = (settings.HORREUM_BASE_URL or request.build_absolute_uri("/").rstrip("/")).rstrip("/")
+    api_base_url = f"{base_url_origin}/api/v1"
+
+    ai_form = AiSettingsForm(
+        initial={
+            "ai_provider": household_settings.ai_provider,
+            "ai_base_url": household_settings.ai_base_url,
+            "ai_model": household_settings.ai_model,
+            "ai_dietary_notes": household_settings.ai_dietary_notes,
+        }
+    )
     notif_form = NotificationSettingsForm(
         initial={
             "openfoodfacts_enabled": household_settings.openfoodfacts_enabled,
@@ -211,6 +244,12 @@ def settings_view(request):
         "household_settings": household_settings,
         "effective_smtp": get_effective_smtp_config(household_settings),
         "recent_dispatches": list(NotificationDispatch.objects.all()[:10]),
+        "api_tokens": api_tokens,
+        "api_token_form": ApiTokenCreateForm(),
+        "new_api_token": new_api_token,
+        "api_base_url": api_base_url,
+        "ai_form": ai_form,
+        "effective_ai": get_effective_ai_config(household_settings),
         "effective_tz": effective_tz,
         "tz_offset": tz_offset,
         "local_now": local_now,
@@ -428,6 +467,312 @@ def notifications_run_view(request):
     elif skipped:
         messages.info(request, _("No expiring or expired stock lots found to notify."))
     return redirect("core:settings")
+
+
+@login_required
+@require_POST
+def api_token_create_view(request):
+    form = ApiTokenCreateForm(request.POST)
+    if not form.is_valid():
+        for field_errors in form.errors.values():
+            for error in field_errors:
+                messages.error(request, error)
+        return redirect("core:settings")
+
+    try:
+        token, raw_token = create_api_token(
+            user=request.user,
+            name=form.cleaned_data["name"],
+            scope=form.cleaned_data["scope"],
+            expires_in_days=form.cleaned_data["expires_in_days"],
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect("core:settings")
+
+    request.session["new_api_token"] = {
+        "name": token.name,
+        "value": raw_token,
+        "scope": token.get_scope_display(),
+    }
+    messages.success(
+        request,
+        _("Created API token '%(name)s'. Copy it now — it will not be shown again.") % {"name": token.name},
+    )
+    return redirect("core:settings")
+
+
+@login_required
+@require_POST
+def api_token_revoke_view(request, token_id: int):
+    token = get_object_or_404(ApiToken, pk=token_id)
+    can_manage = request.user.is_staff or request.user.is_superuser
+    if token.user_id != request.user.pk and not can_manage:
+        return HttpResponse(_("Forbidden"), status=403)
+    name = token.name
+    revoke_api_token(token=token)
+    messages.success(request, _("Revoked API token '%(name)s'.") % {"name": name})
+    return redirect("core:settings")
+
+
+@login_required
+@require_POST
+def ai_settings_update_view(request):
+    if not (request.user.is_staff or request.user.is_superuser):
+        return HttpResponse(_("Forbidden"), status=403)
+
+    form = AiSettingsForm(request.POST)
+    if not form.is_valid():
+        for field_errors in form.errors.values():
+            for error in field_errors:
+                messages.error(request, error)
+        return redirect("core:settings")
+
+    try:
+        update_ai_settings(form.cleaned_data)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, _("Saved AI meal suggestion settings."))
+    return redirect("core:settings")
+
+
+@login_required
+@require_POST
+def ai_settings_test_view(request):
+    if not (request.user.is_staff or request.user.is_superuser):
+        return HttpResponse(_("Forbidden"), status=403)
+
+    try:
+        res = test_ai_connection()
+    except ValueError as exc:
+        messages.error(request, _("AI connection test failed: %(error)s") % {"error": str(exc)})
+    else:
+        messages.success(
+            request,
+            _("AI connection succeeded (%(model)s): %(reply)s")
+            % {"model": res["model"], "reply": res["reply"] or "OK"},
+        )
+    return redirect("core:settings")
+
+
+def _meals_page_context(*, form=None, results=None, error=None, expiring_days=7):
+    cfg = get_household_settings()
+    pantry = build_pantry_context(expiring_days=expiring_days)
+    if form is None:
+        form = MealSuggestionForm(
+            initial={
+                "dietary_preferences": cfg.ai_dietary_notes,
+                "expiring_days": expiring_days,
+            }
+        )
+    return {
+        "active_nav": "meals",
+        "form": form,
+        "pantry": pantry,
+        "effective_ai": get_effective_ai_config(cfg),
+        "results": results,
+        "suggestion_error": error,
+        "saved_recipes": list(SavedRecipe.objects.all()),
+    }
+
+
+def _enrich_recipes_with_json(results: dict | None) -> dict | None:
+    if not results:
+        return results
+    for recipe in results.get("recipes", []):
+        recipe["payload_json"] = json.dumps(
+            {
+                "title": recipe["title"],
+                "description": recipe["description"],
+                "meal_type": recipe["meal_type"],
+                "prep_minutes": recipe["prep_minutes"],
+                "servings": recipe["servings"],
+                "ingredients_have": recipe["ingredients_have"],
+                "ingredients_missing": recipe["ingredients_missing"],
+                "expiring_used": recipe["expiring_used"],
+                "steps": recipe["steps"],
+            },
+            ensure_ascii=False,
+        )
+        recipe["missing_json"] = json.dumps(recipe["ingredients_missing"], ensure_ascii=False)
+    return results
+
+
+@login_required
+def meals_view(request):
+    return render(request, "core/meals.html", _meals_page_context())
+
+
+@login_required
+@require_POST
+def meals_suggest_view(request):
+    form = MealSuggestionForm(request.POST)
+    results = None
+    error = None
+    expiring_days = 7
+
+    if form.is_valid():
+        cd = form.cleaned_data
+        expiring_days = cd["expiring_days"]
+        try:
+            results = suggest_meals(
+                meal_type=cd["meal_type"],
+                max_prep_minutes=cd["max_prep_minutes"],
+                servings=cd["servings"],
+                dietary_preferences=cd["dietary_preferences"],
+                focus_expiring=cd["focus_expiring"],
+                include_missing_ingredients=cd["include_missing_ingredients"],
+                count=cd["count"],
+                custom_prompt=cd["custom_prompt"],
+                expiring_days=expiring_days,
+                mode=cd["mode"],
+            )
+            results = _enrich_recipes_with_json(results)
+        except ValueError as exc:
+            error = str(exc)
+    else:
+        error = _("Please check your meal suggestion options and try again.")
+
+    if _is_htmx(request):
+        return render(
+            request,
+            "core/partials/meal_results.html",
+            {
+                "results": results,
+                "suggestion_error": error,
+            },
+        )
+    return render(
+        request,
+        "core/meals.html",
+        _meals_page_context(form=form, results=results, error=error, expiring_days=expiring_days),
+    )
+
+
+@login_required
+@require_POST
+def meals_add_missing_view(request):
+    recipe_title = request.POST.get("recipe_title", "").strip()
+    ingredients_json = request.POST.get("ingredients_json", "").strip()
+    single_name = request.POST.get("name", "").strip()
+    ingredients: list[dict] = []
+
+    if ingredients_json:
+        try:
+            parsed = json.loads(ingredients_json)
+            if isinstance(parsed, list):
+                ingredients = parsed
+        except json.JSONDecodeError:
+            ingredients = []
+    elif single_name:
+        ingredients = [
+            {
+                "name": single_name,
+                "quantity": request.POST.get("quantity", "1").strip() or "1",
+                "unit": request.POST.get("unit", "").strip(),
+            }
+        ]
+
+    try:
+        added = add_missing_ingredients_to_shopping(
+            ingredients=ingredients,
+            recipe_title=recipe_title,
+            user=request.user,
+        )
+    except ValueError as exc:
+        msg = str(exc)
+        if _is_htmx(request):
+            return render(
+                request,
+                "partials/toast_oob.html",
+                {"toast_message": msg, "toast_level": "error"},
+                status=400,
+            )
+        messages.error(request, msg)
+        return redirect("core:meals")
+
+    if len(added) == 1:
+        msg = _("Added '%(name)s' to the shopping list.") % {"name": added[0].display_name}
+    else:
+        msg = ngettext(
+            "Added %(count)d missing ingredient to the shopping list.",
+            "Added %(count)d missing ingredients to the shopping list.",
+            len(added),
+        ) % {"count": len(added)}
+
+    if _is_htmx(request):
+        return render(
+            request,
+            "partials/toast_oob.html",
+            {"toast_message": msg, "toast_level": "success"},
+        )
+    messages.success(request, msg)
+    return redirect("core:meals")
+
+
+@login_required
+@require_POST
+def saved_recipe_add_view(request):
+    raw = request.POST.get("recipe_json", "").strip()
+    source_label = request.POST.get("source_label", "").strip()
+    try:
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise ValueError(_("Invalid recipe payload."))
+        recipe = save_recipe(recipe_data=data, source_label=source_label, user=request.user)
+    except (json.JSONDecodeError, ValueError) as exc:
+        msg = str(exc)
+        if _is_htmx(request):
+            return render(
+                request,
+                "partials/toast_oob.html",
+                {"toast_message": msg, "toast_level": "error"},
+                status=400,
+            )
+        messages.error(request, msg)
+        return redirect("core:meals")
+
+    msg = _("Saved recipe '%(title)s'.") % {"title": recipe.title}
+    if _is_htmx(request):
+        html_panel = render(
+            request,
+            "core/partials/saved_recipes.html",
+            {"saved_recipes": list(SavedRecipe.objects.all())},
+        ).content.decode("utf-8")
+        html_toast = render(
+            request,
+            "partials/toast_oob.html",
+            {"toast_message": msg, "toast_level": "success"},
+        ).content.decode("utf-8")
+        return HttpResponse(html_panel + html_toast)
+
+    messages.success(request, msg)
+    return redirect("core:meals")
+
+
+@login_required
+@require_POST
+def saved_recipe_delete_view(request, recipe_id: int):
+    recipe = get_object_or_404(SavedRecipe, pk=recipe_id)
+    title = recipe.title
+    delete_saved_recipe(recipe=recipe)
+    msg = _("Removed saved recipe '%(title)s'.") % {"title": title}
+    if _is_htmx(request):
+        html_panel = render(
+            request,
+            "core/partials/saved_recipes.html",
+            {"saved_recipes": list(SavedRecipe.objects.all())},
+        ).content.decode("utf-8")
+        html_toast = render(
+            request,
+            "partials/toast_oob.html",
+            {"toast_message": msg, "toast_level": "info"},
+        ).content.decode("utf-8")
+        return HttpResponse(html_panel + html_toast)
+
+    messages.success(request, msg)
+    return redirect("core:meals")
 
 
 @login_required

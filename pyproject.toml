@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "horreum"
-version = "1.5.0"
+version = "1.6.0"
 description = "Self-hosted home inventory manager with QR shelf labels, expiry tracking, and shopping lists."
 readme = "README.md"
 requires-python = ">=3.15"
@@ -15,7 +15,8 @@ dependencies = [
     "dj-database-url>=2.3",
     "segno>=1.6",
     "tzdata>=2024.1",
+    "django-ninja>=1.3",
 ]
 
 [tool.setuptools.packages.find]
-include = ["horreum*", "core*", "locations*", "inventory*", "shopping*"]
+include = ["horreum*", "core*", "locations*", "inventory*", "shopping*", "api*"]

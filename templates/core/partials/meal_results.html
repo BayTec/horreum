@@ -1,0 +1,138 @@
+{% load i18n %}<div id="meal-results" class="stack-md">
+  {% if suggestion_error %}
+    <div class="alert alert-error" role="alert">{{ suggestion_error }}</div>
+  {% endif %}
+
+  {% if results %}
+    <div class="card stack-xs">
+      <div class="meta-row">
+        <strong>{% trans "Suggestions ready" %}</strong>
+        {% if results.source == "local" %}
+          <span class="badge badge-neutral">{% trans "Local pantry matcher" %}</span>
+        {% else %}
+          <span class="badge badge-ok">{{ results.source }} · {{ results.model }}</span>
+        {% endif %}
+        <span class="muted">
+          {% blocktrans count counter=results.expiring_count %}{{ counter }} expiring item considered{% plural %}{{ counter }} expiring items considered{% endblocktrans %}
+        </span>
+      </div>
+      {% if results.fallback_reason %}
+        <p class="field-help">{% blocktrans with reason=results.fallback_reason %}External AI unavailable ({{ reason }}). Showing offline local suggestions instead.{% endblocktrans %}</p>
+      {% endif %}
+    </div>
+
+    {% if results.recipes %}
+      <div class="recipe-grid">
+        {% for recipe in results.recipes %}
+          <article class="card recipe-card stack-sm">
+            <div class="recipe-header">
+              <div class="stack-xs">
+                <h3>{{ recipe.title }}</h3>
+                <p class="muted">{{ recipe.description }}</p>
+              </div>
+              <form
+                method="post"
+                action="{% url 'core:saved_recipe_add' %}"
+                hx-post="{% url 'core:saved_recipe_add' %}"
+                hx-target="#saved-recipes-panel"
+                hx-swap="outerHTML"
+              >
+                {% csrf_token %}
+                <input type="hidden" name="recipe_json" value="{{ recipe.payload_json }}">
+                <input type="hidden" name="source_label" value="{% if results.source == 'local' %}{% trans 'Local matcher' %}{% else %}{{ results.model|default:results.source }}{% endif %}">
+                <button type="submit" class="btn btn-secondary btn-sm">{% trans "Save" %}</button>
+              </form>
+            </div>
+
+            <div class="meta-row">
+              {% if recipe.meal_type %}
+                <span class="badge badge-neutral">{{ recipe.meal_type|title }}</span>
+              {% endif %}
+              {% if recipe.prep_minutes %}
+                <span class="badge badge-neutral">{% blocktrans with mins=recipe.prep_minutes %}{{ mins }} min{% endblocktrans %}</span>
+              {% endif %}
+              <span class="badge badge-neutral">{% blocktrans count counter=recipe.servings %}{{ counter }} serving{% plural %}{{ counter }} servings{% endblocktrans %}</span>
+            </div>
+
+            {% if recipe.expiring_used %}
+              <div class="stack-xs">
+                <span class="recipe-section-label">{% trans "Uses soon-to-expire:" %}</span>
+                <div class="recent-pills">
+                  {% for item in recipe.expiring_used %}
+                    <span class="badge badge-warning">{{ item }}</span>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+
+            {% if recipe.ingredients_have %}
+              <div class="stack-xs">
+                <span class="recipe-section-label">{% trans "In your pantry" %}</span>
+                <div class="recent-pills">
+                  {% for item in recipe.ingredients_have %}
+                    <span class="badge badge-ok">{{ item }}</span>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+
+            {% if recipe.ingredients_missing %}
+              <div class="stack-xs">
+                <div class="card-header-row">
+                  <span class="recipe-section-label">{% trans "Missing (to buy)" %}</span>
+                  <form
+                    method="post"
+                    action="{% url 'core:meals_add_missing' %}"
+                    hx-post="{% url 'core:meals_add_missing' %}"
+                    hx-swap="none"
+                  >
+                    {% csrf_token %}
+                    <input type="hidden" name="recipe_title" value="{{ recipe.title }}">
+                    <input type="hidden" name="ingredients_json" value="{{ recipe.missing_json }}">
+                    <button type="submit" class="btn btn-primary btn-sm">{% trans "+ Add all to Shop" %}</button>
+                  </form>
+                </div>
+                <ul class="missing-list">
+                  {% for ing in recipe.ingredients_missing %}
+                    <li class="missing-row">
+                      <span>{{ ing.name }}{% if ing.quantity and ing.quantity != "1" or ing.unit %} ({{ ing.quantity }}{% if ing.unit %} {{ ing.unit }}{% endif %}){% endif %}</span>
+                      <form
+                        method="post"
+                        action="{% url 'core:meals_add_missing' %}"
+                        hx-post="{% url 'core:meals_add_missing' %}"
+                        hx-swap="none"
+                      >
+                        {% csrf_token %}
+                        <input type="hidden" name="recipe_title" value="{{ recipe.title }}">
+                        <input type="hidden" name="name" value="{{ ing.name }}">
+                        <input type="hidden" name="quantity" value="{{ ing.quantity|default:'1' }}">
+                        <input type="hidden" name="unit" value="{{ ing.unit|default:'' }}">
+                        <button type="submit" class="btn btn-secondary btn-sm">{% trans "+ Shop" %}</button>
+                      </form>
+                    </li>
+                  {% endfor %}
+                </ul>
+              </div>
+            {% endif %}
+
+            {% if recipe.steps %}
+              <div class="stack-xs">
+                <span class="recipe-section-label">{% trans "Steps" %}</span>
+                <ol class="recipe-steps">
+                  {% for step in recipe.steps %}
+                    <li>{{ step }}</li>
+                  {% endfor %}
+                </ol>
+              </div>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card empty-state stack-sm">
+        <h3>{% trans "No matching recipes found" %}</h3>
+        <p class="muted">{% trans "Try relaxing your filters, allowing missing ingredients, or adding more items to your inventory." %}</p>
+      </div>
+    {% endif %}
+  {% endif %}
+</div>
